@@ -1,20 +1,53 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button } from "./Button";
+import { CourtCard } from "./CourtCard";
 import { distanceKm } from "@/lib/distance";
 import type { SessionCardData } from "@/lib/queries/locations";
-import { formatDateLong } from "@/lib/dates";
 
 const CITIES = ["All", "Mississauga", "Brampton", "Bolton"] as const;
+const DAY_ORDER = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+const ALL_DAYS = "All days";
+
+function Pill({
+  active,
+  onClick,
+  children,
+  className = "",
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`min-h-12 border-2 border-ink px-5 text-lg font-bold ${
+        active ? "bg-ink text-white" : "bg-white text-ink hover:bg-court"
+      } ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
   const [city, setCity] = useState<(typeof CITIES)[number]>("All");
+  const [day, setDay] = useState<string>(ALL_DAYS);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
 
+  const days = useMemo(
+    () => [ALL_DAYS, ...DAY_ORDER.filter((d) => sessions.some((s) => s.dayLabel === d))],
+    [sessions]
+  );
+
   const list = useMemo(() => {
-    let l = sessions.filter((s) => city === "All" || s.city === city);
+    let l = sessions.filter(
+      (s) => (city === "All" || s.city === city) && (day === ALL_DAYS || s.dayLabel === day)
+    );
     if (me) {
       l = [...l].sort((a, b) => {
         const da = a.lat != null && a.lng != null ? distanceKm(me.lat, me.lng, a.lat, a.lng) : Infinity;
@@ -23,7 +56,7 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
       });
     }
     return l;
-  }, [sessions, city, me]);
+  }, [sessions, city, day, me]);
 
   function locate() {
     setGeoError(null);
@@ -39,58 +72,56 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3 mb-8" role="group" aria-label="Filter by city">
-        {CITIES.map((c) => (
-          <button
-            key={c}
-            onClick={() => setCity(c)}
-            aria-pressed={city === c}
-            className={`min-h-12 px-5 text-lg font-bold border-2 border-ink ${
-              city === c ? "bg-ink text-white" : "bg-white text-ink hover:bg-court"
-            }`}
-          >
-            {c}
-          </button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p data-testid="results-count" className="text-xl font-bold">
+          {list.length} {list.length === 1 ? "court" : "courts"} · {city === "All" ? "All cities" : city}
+        </p>
         <button
           onClick={locate}
-          className="min-h-12 px-5 text-lg font-bold border-2 border-brand text-brand hover:bg-brand hover:text-white"
+          className="min-h-12 border-2 border-brand px-5 text-lg font-bold text-brand hover:bg-brand hover:text-white"
         >
           📍 Sort by nearest
         </button>
       </div>
+
+      <div className="sticky top-0 z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Filter by city">
+          {CITIES.map((c) => (
+            <Pill key={c} active={city === c} onClick={() => setCity(c)}>
+              {c}
+            </Pill>
+          ))}
+        </div>
+        {days.length > 2 && (
+          <div className="mt-3 flex flex-wrap items-center gap-3" role="group" aria-label="Filter by day">
+            {days.map((d) => (
+              <Pill key={d} active={day === d} onClick={() => setDay(d)}>
+                {d}
+              </Pill>
+            ))}
+          </div>
+        )}
+      </div>
+
       {geoError && <p className="mb-6 text-lg">{geoError}</p>}
       {me && <p className="mb-6 text-lg">Sorted by distance from you — nearest first.</p>}
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="space-y-6">
         {list.map((s) => (
-          <div key={s.sessionId} className="border-2 border-ink p-6 flex flex-col gap-2">
-            <h3 className="font-display text-xl uppercase">{s.locationName}</h3>
-            <p className="text-lg font-bold">
-              {s.dayLabel} · {s.timeLabel}
-            </p>
-            <p className="text-lg text-ink/70">
-              {s.address}
-            </p>
-            <p className="text-lg">From ${(s.priceFromCents / 100).toFixed(0)} +tax</p>
-            {s.nextDate && (
-              <p className="text-lg">Next game: {formatDateLong(s.nextDate)}</p>
-            )}
-            {s.spotsLeftNext > 0 ? (
-              <p className="text-go font-bold text-lg">{s.spotsLeftNext} spots left</p>
-            ) : (
-              <p className="text-brand font-display text-lg uppercase">Full — drop-ins may open</p>
-            )}
-            <div className="mt-3">
-              <Button href={`/register/${s.sessionId}`} size="lg" className="w-full">
-                Register
-              </Button>
-            </div>
-          </div>
+          <CourtCard
+            key={s.sessionId}
+            s={s}
+            distance={
+              me && s.lat != null && s.lng != null ? distanceKm(me.lat, me.lng, s.lat, s.lng) : null
+            }
+          />
         ))}
       </div>
       {list.length === 0 && (
-        <p className="text-xl">No locations in {city} right now. Try another city or check back soon.</p>
+        <p className="text-xl">
+          No courts match{city !== "All" ? ` in ${city}` : ""}
+          {day !== ALL_DAYS ? ` on ${day}` : ""} right now. Try different filters or check back soon.
+        </p>
       )}
     </div>
   );
