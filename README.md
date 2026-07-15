@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DARE to LOVE Sports Club — daretolovesports.ca
 
-## Getting Started
+Seniors-first club website with online registration (Stripe + Interac e-transfer),
+admin dashboard, and partner portal. Next.js 16 + Supabase + Stripe + Resend, deployed on Vercel.
 
-First, run the development server:
+Spec: `docs/superpowers/specs/2026-07-15-daretolovesports-redesign-design.md`
+Plan: `docs/superpowers/plans/2026-07-15-daretolovesports-redesign.md`
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Setup
+
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill in:
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` — from a Supabase project
+   - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` — from Stripe (test mode first)
+   - `RESEND_API_KEY` — from Resend (verify the daretolovesports.ca sender domain)
+   - `ADMIN_NOTIFY_EMAIL` — where Lillian receives notifications and daily rosters
+   - `NEXT_PUBLIC_SITE_URL` — the site's public URL
+   - `CRON_SECRET` — any long random string (Vercel sends it to the cron route)
+3. Apply `supabase/migrations/0001_init.sql` in the Supabase SQL editor.
+4. `npm run seed` — inserts programs, the 18 pickleball locations, prices, and play dates.
+5. Create the admin user: Supabase Dashboard → Authentication → Add user (email + password),
+   then in SQL editor: `insert into profiles (user_id, role) values ('<user-uuid>', 'admin');`
+6. `npm run dev`
+
+## Commands
+
+- `npm run dev` / `npm run build` / `npm start`
+- `npm run test` — unit tests (Vitest)
+- `npx playwright test` — E2E (needs seeded DB; admin spec needs `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD`)
+- `npm run seed` — seed database from `scripts/seed.ts`
+
+## Stripe webhook (local)
+
 ```
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+Test card: 4242 4242 4242 4242.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Daily roster email
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`vercel.json` schedules `/api/cron/daily-roster` at 11:00 UTC (7:00 am EDT; 6:00 am EST in
+winter). Set `CRON_SECRET` in Vercel so the route accepts the scheduled call.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Launch checklist (needs Lillian)
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [ ] Supabase project created; migration applied; seed run; admin user created
+- [ ] Stripe account owned by the club; live keys + live webhook endpoint configured
+- [ ] Resend domain verification for `daretolovesports.ca` (sender: notify@daretolovesports.ca)
+- [ ] Existing registrant list obtained → Admin → Import (CSV)
+- [ ] Fall locations/prices confirmed → adjust in Admin → Calendar
+- [ ] Coaches entered and assigned (Admin → Coaches)
+- [ ] Real photos of club play swapped into home/program pages
+- [ ] DNS: point daretolovesports.ca to Vercel; keep WordPress export as archive
+- [ ] Waiver text legal review (carried over verbatim from old site)
