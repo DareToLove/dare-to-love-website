@@ -42,6 +42,7 @@ export function LocationFinder({
 }) {
   const [city, setCity] = useState<(typeof CITIES)[number]>("All");
   const [day, setDay] = useState<string>(ALL_DAYS);
+  const [query, setQuery] = useState("");
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
 
@@ -51,8 +52,14 @@ export function LocationFinder({
   );
 
   const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
     let l = sessions.filter(
-      (s) => (city === "All" || s.city === city) && (day === ALL_DAYS || s.dayLabel === day)
+      (s) =>
+        (city === "All" || s.city === city) &&
+        (day === ALL_DAYS || s.dayLabel === day) &&
+        (q === "" ||
+          s.locationName.toLowerCase().includes(q) ||
+          s.city.toLowerCase().includes(q))
     );
     if (me) {
       l = [...l].sort((a, b) => {
@@ -91,6 +98,27 @@ export function LocationFinder({
       </div>
 
       <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3">
+        <div className="mb-3 flex items-center gap-3">
+          <label htmlFor="court-search" className="sr-only">
+            Search by {itemLabel} or city
+          </label>
+          <input
+            id="court-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search by ${itemLabel} or city`}
+            className="w-full min-h-12 border-2 border-ink bg-white px-4 text-lg placeholder:text-ink/50"
+          />
+          {query !== "" && (
+            <button
+              onClick={() => setQuery("")}
+              className="min-h-12 shrink-0 border-2 border-ink px-4 text-lg font-bold hover:bg-court"
+            >
+              Clear
+            </button>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Filter by city">
           {CITIES.map((c) => (
             <Pill key={c} active={city === c} onClick={() => setCity(c)}>
@@ -125,7 +153,8 @@ export function LocationFinder({
       </div>
       {list.length === 0 && (
         <p className="text-xl">
-          No {itemLabel}s match{city !== "All" ? ` in ${city}` : ""}
+          No {itemLabel}s match{query.trim() !== "" ? ` “${query.trim()}”` : ""}
+          {city !== "All" ? ` in ${city}` : ""}
           {day !== ALL_DAYS ? ` on ${day}` : ""} right now. Try different filters or check back soon.
         </p>
       )}
