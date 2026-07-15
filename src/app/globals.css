@@ -6,6 +6,9 @@
   --paper: #ffffff;
   --court: #f5f4f1;
   --go-green: #1e7a46;
+  /* Header row (min-h-12 tallest child) + py-3, at the 18px root. Sticky
+     elements below the header offset by this so they can't drift apart. */
+  --header-h: 81px;
 }
 
 @theme inline {

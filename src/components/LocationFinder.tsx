@@ -90,7 +90,7 @@ export function LocationFinder({
         </button>
       </div>
 
-      <div className="sticky top-16 z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3">
+      <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3">
         <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Filter by city">
           {CITIES.map((c) => (
             <Pill key={c} active={city === c} onClick={() => setCity(c)}>
