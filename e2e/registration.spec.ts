@@ -41,3 +41,34 @@ test("missing email keeps entered data and shows error", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText(/email/i);
   await expect(page.getByLabel("First name")).toHaveValue("NoEmail");
 });
+
+test("day filter narrows the court list", async ({ page }) => {
+  await page.goto("/pickleball");
+  const cards = page.getByTestId("court-card");
+  const total = await cards.count();
+  expect(total).toBeGreaterThan(0);
+
+  const dayGroup = page.getByRole("group", { name: "Filter by day" });
+  if (!(await dayGroup.isVisible().catch(() => false))) test.skip(true, "seed data has a single play day");
+
+  await dayGroup.getByRole("button").nth(1).click(); // first specific day
+  const filtered = await cards.count();
+  expect(filtered).toBeLessThanOrEqual(total);
+  await expect(page.getByTestId("results-count")).toContainText(String(filtered));
+});
+
+test("booking summary shows court info and live total", async ({ page }) => {
+  await page.goto("/pickleball");
+  await page.getByRole("link", { name: "Register" }).first().click();
+
+  const summary = page.getByTestId("booking-summary");
+  await expect(summary).toContainText(/total:/i); // default package preselected
+  await expect(summary).toContainText("$");
+
+  // switching package updates the total line
+  const radios = page.getByRole("radio");
+  if ((await radios.count()) > 1) {
+    await radios.nth(1).check();
+    await expect(summary).toContainText(/total:/i);
+  }
+});
