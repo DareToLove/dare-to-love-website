@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { signIn } from "./actions";
+import { Button } from "@/components/Button";
+
+export const metadata: Metadata = { title: "Sign in | DARE to LOVE Sports Club" };
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  return (
+    <div className="mx-auto max-w-md px-4 py-24">
+      <h1 className="font-display text-3xl uppercase mb-8">Staff sign in</h1>
+      {error && (
+        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+          Wrong email or password. Please try again.
+        </p>
+      )}
+      <form action={signIn} className="space-y-6">
+        <div>
+          <label htmlFor="email" className="block font-bold text-lg mb-1">Email</label>
+          <input id="email" name="email" type="email" required autoComplete="email"
+            className="w-full min-h-12 border-2 border-ink px-4 text-lg" />
+        </div>
+        <div>
+          <label htmlFor="password" className="block font-bold text-lg mb-1">Password</label>
+          <input id="password" name="password" type="password" required autoComplete="current-password"
+            className="w-full min-h-12 border-2 border-ink px-4 text-lg" />
+        </div>
+        <Button type="submit" size="lg" className="w-full">Sign in</Button>
+      </form>
+    </div>
+  );
+}

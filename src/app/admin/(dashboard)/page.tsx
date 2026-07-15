@@ -1,0 +1,78 @@
+import { getRosterForDate } from "@/lib/queries/roster";
+import { todayToronto, formatDateLong } from "@/lib/dates";
+import { PrintButton } from "@/components/PrintButton";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminTodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ date?: string }>;
+}) {
+  const { date } = await searchParams;
+  const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayToronto();
+  const rosters = await getRosterForDate(day);
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-4 mb-8 no-print">
+        <h1 className="font-display text-3xl uppercase">Rosters</h1>
+        <form method="get" className="flex items-center gap-2">
+          <label htmlFor="date" className="font-bold text-lg">Date:</label>
+          <input id="date" type="date" name="date" defaultValue={day}
+            className="min-h-12 border-2 border-ink px-3 text-lg" />
+          <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Go</button>
+        </form>
+        <PrintButton />
+      </div>
+
+      <h2 className="text-xl font-bold mb-6">{formatDateLong(day)}</h2>
+
+      {rosters.length === 0 && (
+        <p className="text-xl">No locations are playing on this date.</p>
+      )}
+
+      <div className="space-y-10">
+        {rosters.map((r) => (
+          <section key={r.sessionId} className="border-2 border-ink">
+            <header className="bg-ink text-white px-4 py-3 flex flex-wrap justify-between gap-2">
+              <h3 className="font-display text-xl uppercase">{r.locationName}</h3>
+              <p className="text-lg">
+                {r.timeLabel} · <strong>{r.players.length} / {r.capacity}</strong>
+              </p>
+            </header>
+            <p className={`px-4 py-2 text-lg ${r.coachNames.length ? "" : "text-amber-700 font-bold"}`}>
+              Coach: {r.coachNames.length ? r.coachNames.join(", ") : "No coach assigned"}
+            </p>
+            {r.players.length > 0 ? (
+              <table className="w-full text-lg">
+                <thead>
+                  <tr className="text-left border-t-2 border-ink">
+                    <th className="px-4 py-2">Player</th>
+                    <th className="px-4 py-2">Skill</th>
+                    <th className="px-4 py-2">Age</th>
+                    <th className="px-4 py-2">Paid</th>
+                    <th className="px-4 py-2">Phone</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.players.map((p, i) => (
+                    <tr key={i} className={`border-t border-ink/20 ${p.status !== "paid" ? "bg-amber-50" : ""}`}>
+                      <td className="px-4 py-2 font-bold">{p.name}</td>
+                      <td className="px-4 py-2">{p.skill}</td>
+                      <td className="px-4 py-2">{p.ageBracket}</td>
+                      <td className="px-4 py-2">{p.status === "paid" ? "✓" : `⚠ pending (${p.method})`}</td>
+                      <td className="px-4 py-2">{p.phone}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="px-4 py-3 text-lg border-t-2 border-ink">No registrations yet.</p>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

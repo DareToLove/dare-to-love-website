@@ -1,0 +1,108 @@
+import { getSupabaseAdmin } from "@/lib/db/server";
+import { createManualRegistration } from "../actions";
+import { AGE_BRACKETS, SKILL_LEVELS, type PriceOption } from "@/lib/db/types";
+
+export const dynamic = "force-dynamic";
+
+export default async function NewRegistrationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  const db = getSupabaseAdmin();
+  const { data: sessions } = await db
+    .from("sessions")
+    .select("id, weekday, locations(name), price_options(*)")
+    .eq("active", true)
+    .order("weekday");
+
+  const inputCls = "w-full min-h-12 border-2 border-ink px-3 text-lg";
+  const labelCls = "block font-bold text-lg mb-1";
+
+  return (
+    <div className="max-w-2xl">
+      <h1 className="font-display text-3xl uppercase mb-6">Add person</h1>
+      <p className="text-lg mb-6">
+        For phone or paper registrations. Waiver is noted as collected verbally.
+      </p>
+      {error && (
+        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
+      )}
+      <form action={createManualRegistration} className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelCls} htmlFor="firstName">First name</label>
+            <input id="firstName" name="firstName" required className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="lastName">Last name</label>
+            <input id="lastName" name="lastName" required className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="email">Email (optional)</label>
+            <input id="email" name="email" type="email" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="phone">Phone</label>
+            <input id="phone" name="phone" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="ageBracket">Age group</label>
+            <select id="ageBracket" name="ageBracket" className={inputCls}>
+              {AGE_BRACKETS.map((b) => (
+                <option key={b.value} value={b.value}>{b.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="skillLevel">Skill level</label>
+            <select id="skillLevel" name="skillLevel" className={inputCls}>
+              {SKILL_LEVELS.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className={labelCls} htmlFor="sessionId">Location</label>
+          <select id="sessionId" name="sessionId" className={inputCls}>
+            {(sessions ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {(s.locations as unknown as { name: string }).name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className={labelCls} htmlFor="priceOptionId">Package</label>
+          <select id="priceOptionId" name="priceOptionId" className={inputCls}>
+            {(sessions ?? []).flatMap((s) =>
+              (s.price_options as PriceOption[])
+                .filter((p) => p.kind !== "dropin")
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {(s.locations as unknown as { name: string }).name} — {p.label} (${(p.amount_cents / 100).toFixed(0)})
+                  </option>
+                ))
+            )}
+          </select>
+          <p className="text-base mt-1 text-ink/70">
+            Package must belong to the chosen location.
+          </p>
+        </div>
+
+        <label className="flex items-center gap-3 text-lg">
+          <input type="checkbox" name="markPaid" className="h-6 w-6 accent-[#e22b2b]" defaultChecked />
+          Payment already received — mark paid
+        </label>
+
+        <button className="min-h-12 px-6 border-2 border-ink bg-brand text-white font-bold text-lg">
+          Save registration
+        </button>
+      </form>
+    </div>
+  );
+}
