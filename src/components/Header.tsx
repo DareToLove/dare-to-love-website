@@ -17,7 +17,7 @@ const NAV = [
 export function Header() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="bg-ink text-white sticky top-0 z-40">
+    <header className="bg-ink text-white sticky top-0 z-40 font-nav">
       <div className="mx-auto max-w-6xl px-4 flex items-center justify-between gap-4 py-3">
         <Link href="/" className="flex items-center gap-3 shrink-0">
           <Image src="/logo-white.png" alt="DARE to LOVE Sports Club" width={150} height={44} priority />

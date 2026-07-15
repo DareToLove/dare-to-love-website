@@ -16,8 +16,9 @@
   --color-ink: var(--ink);
   --color-court: var(--court);
   --color-go: var(--go-green);
-  --font-sans: var(--font-archivo);
+  --font-sans: var(--font-montserrat);
   --font-display: var(--font-archivo-black);
+  --font-nav: var(--font-montserrat);
 }
 
 html {
@@ -27,7 +28,7 @@ html {
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
 }
 
 /* Seniors-first: obvious keyboard focus everywhere */
