@@ -33,7 +33,13 @@ function Pill({
   );
 }
 
-export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
+export function LocationFinder({
+  sessions,
+  itemLabel = "court",
+}: {
+  sessions: SessionCardData[];
+  itemLabel?: string;
+}) {
   const [city, setCity] = useState<(typeof CITIES)[number]>("All");
   const [day, setDay] = useState<string>(ALL_DAYS);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
@@ -74,7 +80,7 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p data-testid="results-count" className="text-xl font-bold">
-          {list.length} {list.length === 1 ? "court" : "courts"} · {city === "All" ? "All cities" : city}
+          {list.length} {list.length === 1 ? itemLabel : `${itemLabel}s`} · {city === "All" ? "All cities" : city}
         </p>
         <button
           onClick={locate}
@@ -84,7 +90,7 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
         </button>
       </div>
 
-      <div className="sticky top-0 z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3">
+      <div className="sticky top-16 z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3">
         <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Filter by city">
           {CITIES.map((c) => (
             <Pill key={c} active={city === c} onClick={() => setCity(c)}>
@@ -119,7 +125,7 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
       </div>
       {list.length === 0 && (
         <p className="text-xl">
-          No courts match{city !== "All" ? ` in ${city}` : ""}
+          No {itemLabel}s match{city !== "All" ? ` in ${city}` : ""}
           {day !== ALL_DAYS ? ` on ${day}` : ""} right now. Try different filters or check back soon.
         </p>
       )}

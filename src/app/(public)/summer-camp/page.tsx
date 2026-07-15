@@ -34,7 +34,7 @@ export default async function SummerCampPage() {
           </div>
           <div className="mt-10">
             {sessions.length > 0 ? (
-              <LocationFinder sessions={sessions} />
+              <LocationFinder sessions={sessions} itemLabel="session" />
             ) : (
               <Button href="/contact" size="lg">Ask about camp registration</Button>
             )}

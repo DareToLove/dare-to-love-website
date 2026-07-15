@@ -20,7 +20,7 @@ export default async function PickleballPage() {
       </section>
       <section className="px-4 py-12">
         <div className="mx-auto max-w-6xl">
-          <LocationFinder sessions={sessions} />
+          <LocationFinder sessions={sessions} itemLabel="court" />
         </div>
       </section>
       <section className="bg-court px-4 py-10">

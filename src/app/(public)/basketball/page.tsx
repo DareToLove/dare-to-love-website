@@ -22,7 +22,7 @@ export default async function BasketballPage() {
       <section className="px-4 py-12">
         <div className="mx-auto max-w-6xl">
           {sessions.length > 0 ? (
-            <LocationFinder sessions={sessions} />
+            <LocationFinder sessions={sessions} itemLabel="court" />
           ) : (
             <div className="max-w-prose">
               <p className="text-xl">
