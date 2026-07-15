@@ -1,0 +1,59 @@
+import type { Registration } from "@/lib/db/types";
+
+export interface SessionSummary {
+  locationName: string;
+  address: string;
+  entryNotes: string;
+  dayLabel: string;
+  timeLabel: string;
+  packageLabel: string;
+}
+
+const wrap = (body: string) => `
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  ${body}
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div>`;
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)} +tax`;
+
+export function confirmationHtml(reg: Registration, s: SessionSummary): string {
+  return wrap(`
+  <h2>You're registered, ${reg.first_name}!</h2>
+  <p><strong>${s.locationName}</strong><br/>
+  ${s.dayLabel} · ${s.timeLabel}<br/>
+  ${s.address}${s.entryNotes ? `<br/>${s.entryNotes}` : ""}</p>
+  <p>Package: <strong>${s.packageLabel}</strong> — ${money(reg.amount_cents)}</p>
+  <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one
+  (we have loaners).</p>`);
+}
+
+export function etransferInstructionsHtml(reg: Registration, s: SessionSummary): string {
+  return wrap(`
+  <h2>One step left, ${reg.first_name} — send your e-transfer</h2>
+  <p>Your spot at <strong>${s.locationName}</strong> (${s.dayLabel} · ${s.timeLabel}) is saved
+  as <strong>pending</strong> and confirmed once your transfer arrives.</p>
+  <ol>
+    <li>Send an Interac e-Transfer of <strong>${money(reg.amount_cents)}</strong>
+        to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
+    <li>Put this code in the message field: <strong style="font-size: 22px;">${reg.etransfer_ref}</strong></li>
+  </ol>
+  <p>Package: ${s.packageLabel}</p>`);
+}
+
+export function adminNewRegistrationHtml(
+  reg: Registration,
+  s: SessionSummary,
+  headcount: number,
+  capacity: number
+): string {
+  return wrap(`
+  <h2>New registration — ${s.locationName}</h2>
+  <p><strong>${reg.first_name} ${reg.last_name}</strong> (${reg.age_bracket}, ${reg.skill_level})<br/>
+  ${reg.email} · ${reg.phone}</p>
+  <p>Package: ${s.packageLabel} — ${money(reg.amount_cents)}<br/>
+  Payment: ${reg.payment_method} — <strong>${reg.status === "paid" ? "PAID" : "PENDING"}</strong>
+  ${reg.etransfer_ref ? `(ref ${reg.etransfer_ref})` : ""}</p>
+  <p>Headcount: <strong>${headcount} / ${capacity}</strong></p>`);
+}
