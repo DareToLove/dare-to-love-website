@@ -8,7 +8,7 @@ test("register for pickleball via etransfer", async ({ page }) => {
   await page.getByRole("link", { name: "Play Pickleball" }).first().click();
   await expect(page.getByRole("heading", { name: /play pickleball/i })).toBeVisible();
 
-  await page.getByRole("link", { name: "Register" }).first().click();
+  await page.getByTestId("court-card").first().getByRole("link", { name: "Register" }).click();
   await expect(page.getByRole("heading", { name: /register —/i })).toBeVisible();
 
   // Season package is selected by default; fill personal details.
@@ -28,7 +28,7 @@ test("register for pickleball via etransfer", async ({ page }) => {
 
 test("missing email keeps entered data and shows error", async ({ page }) => {
   await page.goto("/pickleball");
-  await page.getByRole("link", { name: "Register" }).first().click();
+  await page.getByTestId("court-card").first().getByRole("link", { name: "Register" }).click();
 
   await page.getByLabel("First name").fill("NoEmail");
   await page.getByLabel("Last name").fill("Person");
@@ -63,7 +63,7 @@ test("day filter narrows the court list", async ({ page }) => {
 
 test("booking summary shows court info and live total", async ({ page }) => {
   await page.goto("/pickleball");
-  await page.getByRole("link", { name: "Register" }).first().click();
+  await page.getByTestId("court-card").first().getByRole("link", { name: "Register" }).click();
 
   const summary = page.getByTestId("booking-summary");
   const totalLine = summary.getByText(/^total:/i);

@@ -1,5 +1,6 @@
 import { formatDateLong } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { AvailabilityBadge } from "./AvailabilityBadge";
 
 export interface CourtInfo {
   name: string;
@@ -34,13 +35,9 @@ export function BookingSummary({
       </p>
       <p className="text-lg text-ink/70">{court.address}</p>
       {court.entryNotes && <p className="text-lg text-ink/70">{court.entryNotes}</p>}
-      <p className="mt-2 text-lg">
-        {court.spotsLeft > 0 ? (
-          <span className="font-bold text-go">{court.spotsLeft} spots left</span>
-        ) : (
-          <span className="font-bold text-brand">Full — drop-ins may open</span>
-        )}
-      </p>
+      <div className="mt-2">
+        <AvailabilityBadge spots={court.spotsLeft} />
+      </div>
 
       <hr className="my-4 border-t-2 border-ink" />
 
@@ -66,9 +63,11 @@ export function BookingSummary({
             ) : (
               <p className="mt-2 text-lg text-ink/70">Pick your night(s) to see the total.</p>
             ))}
-          <p className="mt-4 text-2xl">
-            Total: <strong>{formatMoney(selection.totalCents)} +tax</strong>
-          </p>
+          {(!selection.packagePerNight || selection.dates.length > 0) && (
+            <p className="mt-4 text-2xl">
+              Total: <strong>{formatMoney(selection.totalCents)} +tax</strong>
+            </p>
+          )}
         </>
       ) : (
         <p className="text-lg text-ink/70">Choose a package to see your total.</p>

@@ -55,11 +55,13 @@ export default async function RegisterPage({
 
   const dateTiles: DateTile[] = (dates ?? []).map((d) => {
     const left = spotsByDate.get(d.id) ?? 0;
+    const available = d.status === "available" && left > 0;
     return {
       id: d.id,
       date: d.play_date,
-      available: d.status === "available" && left > 0,
+      available,
       spotsLeft: left,
+      unavailableReason: available ? null : d.status === "cancelled" ? "cancelled" : "full",
     };
   });
 

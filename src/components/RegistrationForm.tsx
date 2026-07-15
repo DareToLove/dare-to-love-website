@@ -24,6 +24,8 @@ export interface DateTile {
   date: string;
   available: boolean;
   spotsLeft: number;
+  /** Why the tile is unavailable, so the UI can name the reason instead of relying on color alone. Null when available. */
+  unavailableReason: "full" | "cancelled" | null;
 }
 
 export function RegistrationForm({
@@ -70,6 +72,10 @@ export function RegistrationForm({
       : [],
     totalCents: total,
   };
+
+  // A per-night total is meaningless until at least one date is picked —
+  // otherwise it reads as a finished $0 price instead of "nothing chosen yet".
+  const hasPriceableSelection = !isDropin || selectedDates.length > 0;
 
   function toggleDate(id: string) {
     setSelectedDates((cur) =>
@@ -130,12 +136,20 @@ export function RegistrationForm({
           {prices.map((p) => (
             <label
               key={p.id}
-              className={`flex items-center gap-4 cursor-pointer text-lg ${
+              className={`relative flex items-center gap-4 cursor-pointer text-lg ${
                 priceId === p.id
                   ? "border-4 border-brand bg-brand/5 p-[14px]"
                   : "border-2 border-ink p-4"
               }`}
             >
+              {priceId === p.id && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-3 -right-3 flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-brand text-lg font-bold leading-none text-white"
+                >
+                  ✓
+                </span>
+              )}
               <input
                 type="radio"
                 name="package"
@@ -182,6 +196,11 @@ export function RegistrationForm({
                   {formatDateLong(d.date)}
                   {d.available && d.spotsLeft <= 5 && (
                     <span className="block text-sm font-normal">{d.spotsLeft} left</span>
+                  )}
+                  {!d.available && (
+                    <span className="block text-sm font-normal">
+                      {d.unavailableReason === "cancelled" ? "Cancelled" : "Full"}
+                    </span>
                   )}
                 </button>
               ))}
@@ -257,7 +276,7 @@ export function RegistrationForm({
       </fieldset>
 
       {/* Payment */}
-      <fieldset id="payment">
+      <fieldset id="payment" tabIndex={-1}>
         <legend className="font-display text-2xl uppercase mb-4">4. Pay & finish</legend>
         <p className="text-2xl mb-6">
           Total: <strong>{formatMoney(total)} +tax</strong>
@@ -283,7 +302,11 @@ export function RegistrationForm({
 
       {price && (
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t-2 border-ink bg-white p-3 lg:hidden">
-          <p className="text-lg font-bold">Total: {formatMoney(total)} +tax</p>
+          <p className="text-lg font-bold">
+            {hasPriceableSelection
+              ? `Total: ${formatMoney(total)} +tax`
+              : "Pick your night(s) to see the total."}
+          </p>
           <a
             href="#payment"
             className="inline-flex min-h-12 items-center border-2 border-ink bg-brand px-5 text-lg font-bold text-white"

@@ -3,18 +3,7 @@ import { Button } from "./Button";
 import { formatDateLong } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { SessionCardData } from "@/lib/queries/locations";
-
-function AvailabilityBadge({ spots }: { spots: number }) {
-  if (spots === 0) {
-    return (
-      <p className="font-display uppercase text-brand text-lg">Full — drop-ins may open</p>
-    );
-  }
-  if (spots <= 5) {
-    return <p className="font-bold text-lg text-[#8a5a00]">Only {spots} spots left</p>;
-  }
-  return <p className="font-bold text-lg text-go">Open</p>;
-}
+import { AvailabilityBadge } from "./AvailabilityBadge";
 
 export function CourtCard({ s, distance }: { s: SessionCardData; distance: number | null }) {
   const full = s.spotsLeftNext === 0;
@@ -52,7 +41,7 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
             From {formatMoney(s.priceFromCents)} <span className="text-lg font-normal">+tax</span>
           </p>
           <div className="mt-2">
-            <AvailabilityBadge spots={s.spotsLeftNext} />
+            <AvailabilityBadge spots={s.spotsLeftNext} openLabel="Open" />
           </div>
         </div>
         <div className="relative z-10">
