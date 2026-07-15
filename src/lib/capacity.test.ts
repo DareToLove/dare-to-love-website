@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { spotsLeft } from "./capacity";
+import { spotsLeft, computeSpotsByDate, regRowToCapacityInput } from "./capacity";
 
 describe("spotsLeft", () => {
   it("subtracts season and dropin counts from capacity", () => {
@@ -10,5 +10,61 @@ describe("spotsLeft", () => {
   });
   it("full at exactly capacity", () => {
     expect(spotsLeft({ capacity: 10, seasonLikeCount: 10, dropinCountForDate: 0 })).toBe(0);
+  });
+});
+
+describe("computeSpotsByDate", () => {
+  const dates = [
+    { id: "d1", play_date: "2026-09-07" },
+    { id: "d2", play_date: "2026-09-14" },
+  ];
+
+  it("counts season registrations only inside their window", () => {
+    const regs = [
+      { kind: "season", window_start: "2026-09-01", window_end: "2026-09-10", dateIds: [] },
+      { kind: "season", window_start: null, window_end: null, dateIds: [] },
+    ];
+    const m = computeSpotsByDate(10, regs, dates);
+    expect(m.get("d1")).toBe(8); // both cover d1
+    expect(m.get("d2")).toBe(9); // windowed one ended
+  });
+
+  it("counts dropins per picked date", () => {
+    const regs = [
+      { kind: "dropin", window_start: null, window_end: null, dateIds: ["d1"] },
+      { kind: "dropin", window_start: null, window_end: null, dateIds: ["d1", "d2"] },
+    ];
+    const m = computeSpotsByDate(5, regs, dates);
+    expect(m.get("d1")).toBe(3);
+    expect(m.get("d2")).toBe(4);
+  });
+
+  it("never goes below zero and handles empty inputs", () => {
+    const m = computeSpotsByDate(1, [
+      { kind: "session", window_start: null, window_end: null, dateIds: [] },
+      { kind: "session", window_start: null, window_end: null, dateIds: [] },
+    ], dates);
+    expect(m.get("d1")).toBe(0);
+    expect(computeSpotsByDate(10, [], []).size).toBe(0);
+  });
+});
+
+describe("regRowToCapacityInput", () => {
+  it("maps an object-shaped join row", () => {
+    expect(
+      regRowToCapacityInput({
+        price_options: { kind: "dropin", window_start: null, window_end: null },
+        registration_dates: [{ session_date_id: "d9" }],
+      })
+    ).toEqual({ kind: "dropin", window_start: null, window_end: null, dateIds: ["d9"] });
+  });
+
+  it("maps an array-shaped join row and ignores dates for non-dropin", () => {
+    expect(
+      regRowToCapacityInput({
+        price_options: [{ kind: "season", window_start: "2026-09-01", window_end: "2026-12-01" }],
+        registration_dates: [{ session_date_id: "d9" }],
+      })
+    ).toEqual({ kind: "season", window_start: "2026-09-01", window_end: "2026-12-01", dateIds: [] });
   });
 });
