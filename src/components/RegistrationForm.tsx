@@ -6,6 +6,8 @@ import { Button } from "./Button";
 import { AGE_BRACKETS, SKILL_LEVELS, type AgeBracket, type PriceKind } from "@/lib/db/types";
 import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } from "@/lib/waiver";
 import { formatDateLong } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
+import { BookingSummary, type CourtInfo } from "./BookingSummary";
 import { submitRegistration } from "@/app/(public)/register/[sessionId]/actions";
 
 export interface PriceChoice {
@@ -24,16 +26,16 @@ export interface DateTile {
   spotsLeft: number;
 }
 
-const money = (c: number) => `$${(c / 100).toFixed(c % 100 === 0 ? 0 : 2)}`;
-
 export function RegistrationForm({
   sessionId,
   prices,
   dates,
+  court,
 }: {
   sessionId: string;
   prices: PriceChoice[];
   dates: DateTile[];
+  court: CourtInfo;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -58,6 +60,16 @@ export function RegistrationForm({
       ? price.amount_cents * selectedDates.length
       : price.amount_cents;
   }, [price, selectedDates]);
+
+  const selection = {
+    packageLabel: price?.label ?? null,
+    packagePerNight: isDropin,
+    packageCents: price?.amount_cents ?? 0,
+    dates: isDropin
+      ? dates.filter((d) => selectedDates.includes(d.id)).map((d) => ({ date: d.date }))
+      : [],
+    totalCents: total,
+  };
 
   function toggleDate(id: string) {
     setSelectedDates((cur) =>
@@ -102,7 +114,15 @@ export function RegistrationForm({
   const labelCls = "block font-bold text-lg mb-1";
 
   return (
-    <form onSubmit={(e) => e.preventDefault()} className="space-y-10">
+    <div className="lg:grid lg:grid-cols-5 lg:items-start lg:gap-10">
+      <aside className="mb-8 lg:order-2 lg:col-span-2 lg:sticky lg:top-[var(--header-h)] lg:mb-0">
+        <BookingSummary court={court} selection={selection} />
+      </aside>
+
+      <form
+        onSubmit={(e) => e.preventDefault()}
+        className="space-y-10 pb-24 lg:order-1 lg:col-span-3 lg:pb-0"
+      >
       {/* Package */}
       <fieldset>
         <legend className="font-display text-2xl uppercase mb-4">1. Choose your package</legend>
@@ -110,8 +130,10 @@ export function RegistrationForm({
           {prices.map((p) => (
             <label
               key={p.id}
-              className={`flex items-center gap-4 border-2 p-4 cursor-pointer text-lg ${
-                priceId === p.id ? "border-brand bg-brand/5" : "border-ink"
+              className={`flex items-center gap-4 cursor-pointer text-lg ${
+                priceId === p.id
+                  ? "border-4 border-brand bg-brand/5 p-[14px]"
+                  : "border-2 border-ink p-4"
               }`}
             >
               <input
@@ -129,9 +151,10 @@ export function RegistrationForm({
                   </span>
                 )}
               </span>
-              <strong>
-                {money(p.amount_cents)}
-                {p.kind === "dropin" ? "/night" : ""} +tax
+              <strong className="text-xl text-right shrink-0">
+                {formatMoney(p.amount_cents)}
+                {p.kind === "dropin" ? "/night" : ""}
+                <span className="block text-sm font-normal">+tax</span>
               </strong>
             </label>
           ))}
@@ -234,10 +257,10 @@ export function RegistrationForm({
       </fieldset>
 
       {/* Payment */}
-      <fieldset>
+      <fieldset id="payment">
         <legend className="font-display text-2xl uppercase mb-4">4. Pay & finish</legend>
         <p className="text-2xl mb-6">
-          Total: <strong>{money(total)} +tax</strong>
+          Total: <strong>{formatMoney(total)} +tax</strong>
         </p>
         {error && (
           <p role="alert" className="mb-4 border-2 border-brand text-brand font-bold p-4 text-lg">
@@ -256,6 +279,19 @@ export function RegistrationForm({
           Card payments are secure via Stripe. E-transfer instructions arrive by email.
         </p>
       </fieldset>
-    </form>
+      </form>
+
+      {price && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t-2 border-ink bg-white p-3 lg:hidden">
+          <p className="text-lg font-bold">Total: {formatMoney(total)} +tax</p>
+          <a
+            href="#payment"
+            className="inline-flex min-h-12 items-center border-2 border-ink bg-brand px-5 text-lg font-bold text-white"
+          >
+            Continue to payment
+          </a>
+        </div>
+      )}
+    </div>
   );
 }

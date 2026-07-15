@@ -5,6 +5,7 @@ import { computeSpotsByDate, regRowToCapacityInput } from "@/lib/capacity";
 import { todayToronto } from "@/lib/dates";
 import { formatTime } from "@/lib/queries/locations";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
+import type { CourtInfo } from "@/components/BookingSummary";
 
 export const metadata: Metadata = { title: "Register | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -74,25 +75,28 @@ export default async function RegisterPage({
   const kindOrder = { season: 0, session: 1, dropin: 2 } as const;
   prices.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.amount_cents - b.amount_cents);
 
+  const nextAvailable = dateTiles.find((t) => t.available);
+  const court: CourtInfo = {
+    name: session.locations.name,
+    dayLabel: DAY_LABELS[session.weekday],
+    timeLabel: `${formatTime(session.start_time)}–${formatTime(session.end_time)}`,
+    address: session.locations.address,
+    entryNotes: session.locations.entry_notes ?? null,
+    spotsLeft: nextAvailable?.spotsLeft ?? 0,
+  };
+
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
+    <div className="mx-auto max-w-6xl px-4 py-12">
       <h1 className="font-display text-3xl md:text-4xl uppercase">
         Register — {session.locations.name}
       </h1>
-      <p className="mt-3 text-xl">
-        {DAY_LABELS[session.weekday]} · {formatTime(session.start_time)}–{formatTime(session.end_time)}
-      </p>
-      <p className="text-lg text-ink/70">
-        {session.locations.address}
-        {session.locations.entry_notes ? ` · ${session.locations.entry_notes}` : ""}
-      </p>
       {cancelled && (
         <p className="mt-4 border-2 border-brand p-4 text-lg">
           Your card payment wasn&apos;t completed. You can try again below or choose e-transfer.
         </p>
       )}
       <div className="mt-8">
-        <RegistrationForm sessionId={sessionId} prices={prices} dates={dateTiles} />
+        <RegistrationForm sessionId={sessionId} prices={prices} dates={dateTiles} court={court} />
       </div>
     </div>
   );
