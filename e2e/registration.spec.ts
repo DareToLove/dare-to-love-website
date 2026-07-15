@@ -52,9 +52,13 @@ test("day filter narrows the court list", async ({ page }) => {
   if (!(await dayGroup.isVisible().catch(() => false))) test.skip(true, "seed data has a single play day");
 
   await dayGroup.getByRole("button").nth(1).click(); // first specific day
+  // The day pills only render when 2+ distinct days exist, so picking a single
+  // day must strictly drop the other days' cards.
+  await expect(cards).not.toHaveCount(total);
   const filtered = await cards.count();
-  expect(filtered).toBeLessThanOrEqual(total);
-  await expect(page.getByTestId("results-count")).toContainText(String(filtered));
+  expect(filtered).toBeGreaterThan(0);
+  expect(filtered).toBeLessThan(total);
+  await expect(page.getByTestId("results-count")).toContainText(`${filtered} court`);
 });
 
 test("booking summary shows court info and live total", async ({ page }) => {
@@ -62,13 +66,15 @@ test("booking summary shows court info and live total", async ({ page }) => {
   await page.getByRole("link", { name: "Register" }).first().click();
 
   const summary = page.getByTestId("booking-summary");
-  await expect(summary).toContainText(/total:/i); // default package preselected
-  await expect(summary).toContainText("$");
+  const totalLine = summary.getByText(/^total:/i);
+  await expect(totalLine).toContainText("$"); // default package preselected
 
-  // switching package updates the total line
   const radios = page.getByRole("radio");
-  if ((await radios.count()) > 1) {
-    await radios.nth(1).check();
-    await expect(summary).toContainText(/total:/i);
-  }
+  if ((await radios.count()) < 2) test.skip(true, "session offers a single package");
+
+  // Switching package must recompute the total, not just re-render the label.
+  const before = (await totalLine.textContent())?.trim() ?? "";
+  await radios.nth(1).check();
+  await expect(totalLine).not.toHaveText(before);
+  await expect(totalLine).toContainText("$");
 });
