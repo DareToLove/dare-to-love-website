@@ -11,6 +11,11 @@
   --header-h: 81px;
 }
 
+/* Header slides away on scroll-down; sticky bars below it follow to the top. */
+:root[data-nav-hidden="true"] {
+  --header-h: 0px;
+}
+
 @theme inline {
   --color-brand: var(--brand-red);
   --color-ink: var(--ink);
@@ -18,7 +23,7 @@
   --color-go: var(--go-green);
   --font-sans: var(--font-montserrat);
   --font-display: var(--font-archivo-black);
-  --font-nav: var(--font-montserrat);
+  --font-nav: var(--font-jost);
 }
 
 html {

@@ -97,7 +97,7 @@ export function LocationFinder({
         </button>
       </div>
 
-      <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3">
+      <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3 transition-[top] duration-200 motion-reduce:transition-none">
         <div className="mb-3 flex items-center gap-3">
           <label htmlFor="court-search" className="sr-only">
             Search by {itemLabel} or city

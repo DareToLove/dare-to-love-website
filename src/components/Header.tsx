@@ -2,8 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "./Button";
+
+/** Keep the header put through the hero; only start hiding past a screenful. */
+const HIDE_AFTER = 120;
 
 const NAV = [
   { href: "/pickleball", label: "Play Pickleball" },
@@ -16,8 +19,46 @@ const NAV = [
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    let last = window.scrollY;
+    let ticking = false;
+
+    function update() {
+      const y = window.scrollY;
+      // Ignore jitter and the rubber-band zone above the top of the page.
+      if (Math.abs(y - last) > 8 && y > 0) {
+        // Never hide the header while the mobile menu is open on top of it.
+        setHidden(y > last && y > HIDE_AFTER && !open);
+        last = y;
+      }
+      ticking = false;
+    }
+
+    function onScroll() {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(update);
+      }
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [open]);
+
+  // Sticky elements below the header offset by --header-h; collapse it to 0
+  // while the header is away so they rise to the top instead of leaving a gap.
+  useEffect(() => {
+    document.documentElement.dataset.navHidden = hidden ? "true" : "false";
+  }, [hidden]);
+
   return (
-    <header className="bg-ink text-white sticky top-0 z-40 font-nav">
+    <header
+      className={`bg-ink text-white sticky top-0 z-40 font-nav transition-transform duration-200 motion-reduce:transition-none ${
+        hidden ? "-translate-y-full" : "translate-y-0"
+      }`}
+    >
       <div className="mx-auto max-w-6xl px-4 flex items-center justify-between gap-4 py-3">
         <Link href="/" className="flex items-center gap-3 shrink-0">
           <Image src="/logo-white.png" alt="DARE to LOVE Sports Club" width={150} height={44} priority />
