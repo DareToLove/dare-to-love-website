@@ -279,7 +279,13 @@ export function RegistrationForm({
       <fieldset id="payment" tabIndex={-1}>
         <legend className="font-display text-2xl uppercase mb-4">4. Pay & finish</legend>
         <p className="text-2xl mb-6">
-          Total: <strong>{formatMoney(total)} +tax</strong>
+          {hasPriceableSelection ? (
+            <>
+              Total: <strong>{formatMoney(total)} +tax</strong>
+            </>
+          ) : (
+            "Pick your night(s) above to see the total."
+          )}
         </p>
         {error && (
           <p role="alert" className="mb-4 border-2 border-brand text-brand font-bold p-4 text-lg">
