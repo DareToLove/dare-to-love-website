@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/db/server";
-import { spotsLeft } from "@/lib/capacity";
+import { computeSpotsByDate, regRowToCapacityInput } from "@/lib/capacity";
 import { todayToronto } from "@/lib/dates";
 import { formatTime } from "@/lib/queries/locations";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
@@ -46,24 +46,14 @@ export default async function RegisterPage({
 
   const capacity: number = session.capacity ?? session.locations.default_capacity;
 
+  const spotsByDate = computeSpotsByDate(
+    capacity,
+    (regs ?? []).map(regRowToCapacityInput),
+    (dates ?? []).map((d) => ({ id: d.id, play_date: d.play_date }))
+  );
+
   const dateTiles: DateTile[] = (dates ?? []).map((d) => {
-    const seasonLikeCount = (regs ?? []).filter((r) => {
-      const po = r.price_options as unknown as { kind: string; window_start: string | null; window_end: string | null };
-      if (po.kind === "dropin") return false;
-      const startsOk = !po.window_start || po.window_start <= d.play_date;
-      const endsOk = !po.window_end || po.window_end >= d.play_date;
-      return startsOk && endsOk;
-    }).length;
-    const dropinCountForDate = (regs ?? []).filter((r) => {
-      const po = r.price_options as unknown as { kind: string };
-      return (
-        po.kind === "dropin" &&
-        (r.registration_dates as { session_date_id: string }[]).some(
-          (rd) => rd.session_date_id === d.id
-        )
-      );
-    }).length;
-    const left = spotsLeft({ capacity, seasonLikeCount, dropinCountForDate });
+    const left = spotsByDate.get(d.id) ?? 0;
     return {
       id: d.id,
       date: d.play_date,

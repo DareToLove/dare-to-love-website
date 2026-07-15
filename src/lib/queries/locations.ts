@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/db/server";
-import { spotsLeft } from "@/lib/capacity";
+import { computeSpotsByDate, regRowToCapacityInput } from "@/lib/capacity";
 import { todayToronto } from "@/lib/dates";
 
 export interface SessionCardData {
@@ -15,6 +15,8 @@ export interface SessionCardData {
   priceFromCents: number;
   spotsLeftNext: number;
   nextDate: string | null;
+  photoUrl: string | null;
+  entryNotes: string | null;
 }
 
 const DAY_LABELS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -72,23 +74,10 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
     let left = 0;
     if (next) {
       const sessionRegs = (regs ?? []).filter((r) => r.session_id === s.id);
-      const seasonLikeCount = sessionRegs.filter((r) => {
-        const po = r.price_options as unknown as { kind: string; window_start: string | null; window_end: string | null };
-        if (po.kind === "dropin") return false;
-        const startsOk = !po.window_start || po.window_start <= next.play_date;
-        const endsOk = !po.window_end || po.window_end >= next.play_date;
-        return startsOk && endsOk;
-      }).length;
-      const dropinCountForDate = sessionRegs.filter((r) => {
-        const po = r.price_options as unknown as { kind: string };
-        return (
-          po.kind === "dropin" &&
-          (r.registration_dates as { session_date_id: string }[]).some(
-            (rd) => rd.session_date_id === next.id
-          )
-        );
-      }).length;
-      left = spotsLeft({ capacity, seasonLikeCount, dropinCountForDate });
+      left =
+        computeSpotsByDate(capacity, sessionRegs.map(regRowToCapacityInput), [
+          { id: next.id, play_date: next.play_date },
+        ]).get(next.id) ?? 0;
     }
 
     const prices = (s.price_options as { amount_cents: number }[]) ?? [];
@@ -106,6 +95,8 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
       priceFromCents: priceFrom,
       spotsLeftNext: left,
       nextDate: next?.play_date ?? null,
+      photoUrl: s.locations.photo_url ?? null,
+      entryNotes: s.locations.entry_notes ?? null,
     };
   });
 }
