@@ -1,51 +1,57 @@
 import type { Metadata } from "next";
 import { Button } from "@/components/Button";
-import { SectionHeading } from "@/components/SectionHeading";
+import { PageHero } from "@/components/PageHero";
 
 export const metadata: Metadata = { title: "Volunteer | DARE to LOVE Sports Club" };
 
-const ROLES = [
-  "Coach", "Assistant Coach", "Referee", "Scorekeeper",
-  "Player", "Administrative", "Fundraising",
+const ROLES = ["Coach", "Assistant Coach", "Referee", "Scorekeeper", "Player", "Administration", "Fundraising"];
+const STEPS = [
+  ["01", "Say hello", "Email or text us and tell us how you’d like to help."],
+  ["02", "Meet the team", "Our Volunteer Committee will arrange a short call or meeting."],
+  ["03", "Get ready", "Complete free Safe Sport Training and provide a Vulnerable Sector Check."],
 ];
 
 export default function VolunteerPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16">
-      <h1 className="font-display text-4xl md:text-5xl uppercase mb-8">Volunteer</h1>
-      <p className="text-xl leading-relaxed max-w-prose">
-        Our programs run on volunteers. If you'd like to give back through sport, we'd love to
-        hear from you.
-      </p>
-
-      <div className="mt-12">
-        <SectionHeading>How it works</SectionHeading>
-        <ol className="space-y-4 text-lg max-w-prose list-decimal list-inside">
-          <li>Email or text us that you'd like to volunteer (button below).</li>
-          <li>Our Volunteer Committee will call or text you to set up a brief meeting.</li>
-          <li>Complete the free Safe Sport Training (online, via the Coaching Association of Canada).</li>
-        </ol>
-        <p className="mt-4 text-lg max-w-prose">
-          Successful applicants provide Vulnerable Sector Check documentation before the program
-          begins — usually available online from your local police department.
-        </p>
-      </div>
-
-      <div className="mt-12">
-        <SectionHeading>Roles we need</SectionHeading>
-        <ul className="flex flex-wrap gap-3">
-          {ROLES.map((r) => (
-            <li key={r} className="border-2 border-ink px-4 py-2 text-lg">{r}</li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="mt-12 flex flex-wrap gap-4">
-        <Button href="mailto:daretolovesportsclub@yahoo.com?subject=I want to volunteer" size="lg">
-          Email us to volunteer
-        </Button>
-        <Button href="sms:4167129992" variant="outline" size="lg">Text 416-712-9992</Button>
-      </div>
-    </div>
+    <>
+      <PageHero
+        eyebrow="Your time makes play possible"
+        title="Help your community move"
+        intro="Coaching, keeping score, lending a hand—there are many ways to share your time and talents."
+      />
+      <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
+        <div className="mx-auto max-w-6xl">
+          <p className="eyebrow text-brand">Three simple steps</p>
+          <h2 className="mt-3 font-display text-4xl uppercase md:text-5xl">How volunteering works</h2>
+          <ol className="mt-10 grid gap-5 md:grid-cols-3">
+            {STEPS.map(([number, title, body]) => (
+              <li key={number} className="rounded-xl border-2 border-ink bg-white p-6">
+                <span className="font-display text-3xl text-brand">{number}</span>
+                <h3 className="mt-5 text-2xl font-bold">{title}</h3>
+                <p className="mt-2 text-lg">{body}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-14 grid gap-8 rounded-2xl border-2 border-black bg-sun p-7 md:grid-cols-[0.75fr_1.25fr] md:p-10">
+            <div>
+              <p className="eyebrow">Where you can help</p>
+              <h2 className="mt-3 font-display text-3xl uppercase">Bring what you do best</h2>
+            </div>
+            <ul className="flex flex-wrap content-start gap-3">
+              {ROLES.map((role) => <li key={role} className="rounded-full border-2 border-ink bg-white px-4 py-2 font-bold">{role}</li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section className="bg-brand px-5 py-14 text-white sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-7 md:flex-row md:items-center">
+          <div><p className="eyebrow text-white/75">Ready to pitch in?</p><h2 className="mt-2 font-display text-4xl uppercase">We’d love to hear from you.</h2></div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button href="mailto:daretolovesportsclub@yahoo.com?subject=I want to volunteer" variant="ghost" size="lg">Email the club</Button>
+            <Button href="sms:4167129992" variant="ghost" size="lg">Text us</Button>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }

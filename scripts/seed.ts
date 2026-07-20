@@ -7,16 +7,17 @@
  * Development data. Coordinates are approximate and the registrations are
  * fictional — see the notes on PICKLEBALL_LOCATIONS and mockRegistrations.
  *
- * Run: npm run seed   (requires NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local)
+ * Run: npm run seed   (requires NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local or .env)
  */
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync, existsSync } from "fs";
 import { resolve } from "path";
 import { playDates } from "../src/lib/dates";
 
-// Minimal .env.local loader (avoid dotenv dep)
-const envPath = resolve(process.cwd(), ".env.local");
-if (existsSync(envPath)) {
+// Minimal .env loader (avoid dotenv dep) — same precedence as Next.js: .env.local wins over .env
+for (const file of [".env.local", ".env"]) {
+  const envPath = resolve(process.cwd(), file);
+  if (!existsSync(envPath)) continue;
   for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
     const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
     if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
@@ -205,6 +206,14 @@ async function seedLocations(
 }
 
 async function main() {
+  // Wipe previous seed data so reruns (e.g. after a network failure) don't duplicate rows.
+  // Child tables first to satisfy foreign keys.
+  for (const table of ["registrations", "session_dates", "price_options", "sessions", "locations"]) {
+    const { error } = await db.from(table).delete().not("id", "is", null);
+    if (error) throw error;
+    console.log(`cleared ${table}`);
+  }
+
   // Programs
   const programs = [
     { slug: "pickleball", name: "Pickleball", description: "Leagues, games, demo days, clinics & more — for first timers, competitors, and everything in between." },

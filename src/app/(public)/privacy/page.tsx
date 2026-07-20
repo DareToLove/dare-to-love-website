@@ -1,37 +1,39 @@
 import type { Metadata } from "next";
+import { PageHero } from "@/components/PageHero";
 
 export const metadata: Metadata = { title: "Privacy Policy | DARE to LOVE Sports Club" };
 
+const ITEMS = [
+  ["What we collect", "When you register, we collect your name, email, phone number, age bracket, and skill level."],
+  ["How we use it", "We use your information to confirm your spot, communicate schedule changes, and safely run attendance."],
+  ["How payments work", "Stripe processes card payments; we never see or store your card number. E-transfers are matched using a reference code."],
+  ["What we never do", "We do not sell your information or share it outside the club and the partners needed to deliver your program."],
+];
+
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16">
-      <h1 className="font-display text-4xl md:text-5xl uppercase mb-8">Privacy Policy</h1>
-      <div className="space-y-6 text-lg max-w-prose leading-relaxed">
-        <p>
-          This site is operated by DARE to LOVE Sports Club at daretolovesports.ca. We collect
-          only the information needed to run our programs.
-        </p>
-        <p>
-          <strong>Registration data.</strong> When you register we collect your name, email,
-          phone number, age bracket and skill level. We use it to run the program you signed up
-          for: confirming your spot, telling you about schedule changes, and keeping attendance.
-        </p>
-        <p>
-          <strong>Payments.</strong> Card payments are processed by Stripe; we never see or store
-          your card number. E-transfer payments are matched using a reference code.
-        </p>
-        <p>
-          <strong>What we don&apos;t do.</strong> We don&apos;t sell your information, and we
-          don&apos;t share it with anyone outside the club and its program partners.
-        </p>
-        <p>
-          <strong>Your rights.</strong> You can ask us to export or delete your personal data at
-          any time, except information we must keep for legal or administrative reasons. Email{" "}
-          <a className="underline underline-offset-4" href="mailto:daretolovesportsclub@yahoo.com">
-            daretolovesportsclub@yahoo.com
-          </a>.
-        </p>
-      </div>
-    </div>
+    <>
+      <PageHero
+        eyebrow="Plain-language privacy"
+        title="Your information stays yours"
+        intro="We collect only what we need to run your program, keep you informed, and manage your registration."
+      />
+      <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
+        <div className="mx-auto max-w-5xl">
+          <div className="grid gap-5 md:grid-cols-2">
+            {ITEMS.map(([title, body]) => (
+              <section key={title} className="rounded-xl border-2 border-ink bg-white p-7">
+                <h2 className="font-display text-2xl uppercase">{title}</h2>
+                <p className="mt-4 text-lg">{body}</p>
+              </section>
+            ))}
+          </div>
+          <div className="mt-8 rounded-xl border-2 border-black bg-sun p-7">
+            <h2 className="font-display text-2xl uppercase">Your rights</h2>
+            <p className="mt-4 text-lg">You can ask us to export or delete your personal data at any time, except information we must keep for legal or administrative reasons. Email <a className="font-bold underline" href="mailto:daretolovesportsclub@yahoo.com">daretolovesportsclub@yahoo.com</a>.</p>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }

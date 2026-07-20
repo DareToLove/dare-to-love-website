@@ -5,7 +5,7 @@
 export function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
     <div className="mb-8">
-      <h2 className="font-display text-3xl md:text-4xl uppercase tracking-wide">
+      <h2 className="font-display text-3xl uppercase tracking-wide text-ink md:text-4xl">
         {children}
       </h2>
       <div className="mt-3 flex items-center" aria-hidden="true">

@@ -1,25 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --brand-red: #e22b2b;
-  --ink: #141414;
-  --paper: #ffffff;
-  --court: #f5f4f1;
-  --go-green: #1e7a46;
-  /* Header row (min-h-12 tallest child) + py-3, at the 18px root. Sticky
+  /* Brand — crimson family */
+  --brand-red: #c70039;
+  --brand-deep: #8e0a31; /* button depth + hover */
+  --brand-tint: #fae3ea; /* pale pill hover */
+
+  /* Structure + neutrals — one navy family */
+  --ink: #1b2a5e; /* headings, borders */
+  --night: #131a30; /* dark header bar (ink hue, not purple) */
+  --body-ink: #2b2b33; /* body text */
+  --muted: #6e6a66; /* secondary text */
+  --paper: #fffdf4; /* page background */
+  --court: #f5f1e6; /* section background */
+
+  /* Accent + status — single warm accent, single success */
+  --sun: #e6b84f; /* the one accent — muted gold, softer than pure amber */
+  --go-green: #1e8e5a; /* success / availability */
+
+  /* Header height at the 18px root: min-h-12 tallest child (Register button /
+     menu button = 3rem = 54px) + py-2 (18px) + 2px bottom border = 74px. Sticky
      elements below the header offset by this so they can't drift apart. */
-  --header-h: 81px;
+  --header-h: 74px;
 }
 
-/* Header slides away on scroll-down; sticky bars below it follow to the top. */
+/* Header hidden (scrolled down): sticky offsets collapse so nothing strands a gap. */
 :root[data-nav-hidden="true"] {
   --header-h: 0px;
 }
 
 @theme inline {
   --color-brand: var(--brand-red);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-tint: var(--brand-tint);
   --color-ink: var(--ink);
+  --color-night: var(--night);
+  --color-body: var(--body-ink);
+  --color-muted: var(--muted);
   --color-court: var(--court);
+  --color-sun: var(--sun);
   --color-go: var(--go-green);
   --font-sans: var(--font-montserrat);
   --font-display: var(--font-archivo-black);
@@ -32,8 +51,45 @@ html {
 
 body {
   background: var(--paper);
-  color: var(--ink);
+  color: var(--body-ink);
   font-family: var(--font-montserrat), system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+::selection {
+  background: var(--brand-red);
+  color: white;
+}
+
+button,
+input,
+select,
+textarea {
+  border-radius: 0.5rem;
+}
+
+/* A faint court-grid gives quiet sections texture without hurting readability. */
+.court-grid {
+  background-image:
+    linear-gradient(to right, rgb(27 42 94 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(27 42 94 / 0.055) 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+
+.eyebrow {
+  font-family: var(--font-jost), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.card-lift {
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px rgb(27 42 94 / 0.14);
 }
 
 /* Seniors-first: obvious keyboard focus everywhere */
@@ -48,6 +104,12 @@ body {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  html {
+    font-size: 17px;
   }
 }
 

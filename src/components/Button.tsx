@@ -1,17 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-type Variant = "primary" | "outline" | "ghost";
+type Variant = "primary" | "outline" | "ghost" | "dark" | "soft";
 type Size = "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 font-bold border-2 transition-colors " +
+  "inline-flex items-center justify-center gap-2 rounded-lg font-bold border-2 transition-all " +
   "focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white border-ink hover:bg-[#c21f1f]",
+  primary: "bg-brand text-white border-brand shadow-[0_4px_0_var(--brand-deep)] hover:-translate-y-0.5 hover:bg-brand-deep",
   outline: "bg-white text-ink border-ink hover:bg-court",
   ghost: "bg-transparent text-white border-white hover:bg-white/10",
+  dark: "bg-ink text-white border-ink shadow-[0_4px_0_var(--night)] hover:-translate-y-0.5 hover:bg-night",
+  soft: "bg-brand-tint text-ink border-ink hover:bg-white",
 };
 
 const sizes: Record<Size, string> = {

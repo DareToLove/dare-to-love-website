@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CourtCard } from "./CourtCard";
 import { distanceKm } from "@/lib/distance";
+import { useHideOnScroll } from "@/lib/useHideOnScroll";
 import type { SessionCardData } from "@/lib/queries/locations";
 
 const CITIES = ["All", "Mississauga", "Brampton", "Bolton"] as const;
@@ -24,8 +25,8 @@ function Pill({
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`min-h-12 border-2 border-ink px-5 text-lg font-bold ${
-        active ? "bg-ink text-white" : "bg-white text-ink hover:bg-court"
+      className={`min-h-12 rounded-full border-2 border-ink px-5 text-lg font-bold ${
+        active ? "bg-ink text-white" : "bg-white text-ink hover:bg-brand-tint"
       } ${className}`}
     >
       {children}
@@ -45,6 +46,9 @@ export function LocationFinder({
   const [query, setQuery] = useState("");
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
+  // Filters slide away on scroll down (same rhythm as the header) and come
+  // back on any scroll up, so the list gets the full viewport while browsing.
+  const filtersHidden = useHideOnScroll();
 
   const days = useMemo(
     () => [ALL_DAYS, ...DAY_ORDER.filter((d) => sessions.some((s) => s.dayLabel === d))],
@@ -69,7 +73,7 @@ export function LocationFinder({
       });
     }
     return l;
-  }, [sessions, city, day, me]);
+  }, [sessions, city, day, query, me]);
 
   function locate() {
     setGeoError(null);
@@ -85,19 +89,23 @@ export function LocationFinder({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p data-testid="results-count" className="text-xl font-bold">
           {list.length} {list.length === 1 ? itemLabel : `${itemLabel}s`} · {city === "All" ? "All cities" : city}
         </p>
         <button
           onClick={locate}
-          className="min-h-12 border-2 border-brand px-5 text-lg font-bold text-brand hover:bg-brand hover:text-white"
+          className="min-h-12 rounded-full border-2 border-brand bg-white px-5 text-lg font-bold text-brand hover:bg-brand hover:text-white"
         >
           📍 Sort by nearest
         </button>
       </div>
 
-      <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-6 border-b-2 border-ink bg-white px-4 py-3 transition-[top] duration-200 motion-reduce:transition-none">
+      <div
+        className={`sticky top-[var(--header-h)] z-20 mb-8 rounded-xl border-2 border-ink bg-white p-4 shadow-[0_8px_24px_rgb(16_35_63_/_0.12)] transition-[transform,opacity] duration-200 motion-reduce:transition-none ${
+          filtersHidden ? "pointer-events-none -translate-y-[calc(100%+var(--header-h)+16px)] opacity-0" : ""
+        }`}
+      >
         <div className="mb-3 flex items-center gap-3">
           <label htmlFor="court-search" className="sr-only">
             Search by {itemLabel} or city
@@ -108,7 +116,7 @@ export function LocationFinder({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`Search by ${itemLabel} or city`}
-            className="w-full min-h-12 border-2 border-ink bg-white px-4 text-lg placeholder:text-ink/50"
+            className="min-h-12 w-full border-2 border-ink bg-white px-4 text-lg placeholder:text-ink/50"
           />
           {query !== "" && (
             <button
@@ -140,7 +148,7 @@ export function LocationFinder({
       {geoError && <p className="mb-6 text-lg">{geoError}</p>}
       {me && <p className="mb-6 text-lg">Sorted by distance from you — nearest first.</p>}
 
-      <div className="space-y-6">
+      <div className="grid gap-6 md:grid-cols-2">
         {list.map((s) => (
           <CourtCard
             key={s.sessionId}

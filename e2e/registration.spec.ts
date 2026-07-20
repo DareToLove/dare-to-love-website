@@ -38,7 +38,8 @@ test("missing email keeps entered data and shows error", async ({ page }) => {
   await page.getByRole("checkbox", { name: /I have read the waiver/i }).check();
   await page.getByRole("button", { name: /pay by interac e-transfer/i }).click();
 
-  await expect(page.getByRole("alert")).toContainText(/email/i);
+  // Scoped to the form: Next's route announcer is also role="alert".
+  await expect(page.locator("form").getByRole("alert")).toContainText(/email/i);
   await expect(page.getByLabel("First name")).toHaveValue("NoEmail");
 });
 

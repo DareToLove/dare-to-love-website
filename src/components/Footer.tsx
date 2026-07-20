@@ -1,52 +1,54 @@
+import Image from "next/image";
 import Link from "next/link";
+
+const linkClass = "text-white/80 underline-offset-4 hover:text-white hover:underline";
 
 export function Footer() {
   return (
-    <footer className="bg-ink text-white mt-auto">
-      <div className="mx-auto max-w-6xl px-4 py-12 grid gap-10 md:grid-cols-3">
+    <footer className="mt-auto bg-night text-white">
+      <div className="mx-auto grid max-w-6xl gap-12 px-5 py-14 sm:px-8 md:grid-cols-[1.3fr_0.7fr_0.7fr_1fr]">
         <div>
-          <h2 className="font-display text-2xl uppercase mb-4">DARE to LOVE Sports Club</h2>
-          <p className="text-white/85">
-            Promoting team spirit, wellness and fun since 1999. Mississauga · Brampton · Bolton.
+          <Image src="/logo-white.png" alt="DARE to LOVE Sports Club" width={190} height={56} />
+          <p className="mt-5 max-w-sm text-lg text-white/75">
+            Community sport that builds confidence, connection, wellness, and joy—since 1999.
           </p>
+          <p className="mt-5 font-bold text-sun">Mississauga · Brampton · Bolton</p>
         </div>
         <div>
-          <h3 className="font-bold text-xl mb-3">Get in touch</h3>
-          <ul className="space-y-2 text-lg">
-            <li>
-              <a href="mailto:daretolovesportsclub@yahoo.com" className="underline underline-offset-4">
-                daretolovesportsclub@yahoo.com
-              </a>
-            </li>
-            <li>
-              <a href="sms:4167129992" className="underline underline-offset-4">
-                416-712-9992
-              </a>{" "}
-              (text only)
-            </li>
-          </ul>
-          <ul className="mt-4 flex gap-4 text-lg">
-            <li><a href="https://www.facebook.com/daretolovesports/" className="underline underline-offset-4">Facebook</a></li>
-            <li><a href="https://www.instagram.com/daretolovesportsclub/" className="underline underline-offset-4">Instagram</a></li>
-            <li><a href="https://www.youtube.com/@DAREtoLOVESportsFaithOverFear" className="underline underline-offset-4">YouTube</a></li>
+          <h2 className="font-display text-lg uppercase text-sun">Play</h2>
+          <ul className="mt-4 space-y-3">
+            <li><Link href="/pickleball" className={linkClass}>Pickleball</Link></li>
+            <li><Link href="/basketball" className={linkClass}>Basketball</Link></li>
+            <li><Link href="/summer-camp" className={linkClass}>Summer Camp</Link></li>
+            <li><Link href="/lead-the-way" className={linkClass}>Lead The Way</Link></li>
           </ul>
         </div>
         <div>
-          <h3 className="font-bold text-xl mb-3">More</h3>
-          <ul className="space-y-2 text-lg">
-            <li><Link href="/volunteer" className="underline underline-offset-4">Volunteer</Link></li>
-            <li><Link href="/policies" className="underline underline-offset-4">Policies</Link></li>
-            <li><Link href="/privacy" className="underline underline-offset-4">Privacy Policy</Link></li>
-            <li>
-              <a href="https://pklballplus.com" className="underline underline-offset-4">
-                Learn more at Pickleball Plus
-              </a>
-            </li>
+          <h2 className="font-display text-lg uppercase text-sun">Club</h2>
+          <ul className="mt-4 space-y-3">
+            <li><Link href="/who-we-are" className={linkClass}>Our Story</Link></li>
+            <li><Link href="/volunteer" className={linkClass}>Volunteer</Link></li>
+            <li><Link href="/partners" className={linkClass}>Partners</Link></li>
+            <li><Link href="/policies" className={linkClass}>Policies</Link></li>
+            <li><Link href="/privacy" className={linkClass}>Privacy</Link></li>
           </ul>
+        </div>
+        <div>
+          <h2 className="font-display text-lg uppercase text-sun">Get in touch</h2>
+          <ul className="mt-4 space-y-3 text-white/80">
+            <li><a href="mailto:daretolovesportsclub@yahoo.com" className={linkClass}>Email the club</a></li>
+            <li><a href="sms:4167129992" className={linkClass}>Text 416-712-9992</a></li>
+            <li className="text-sm">Text messages only</li>
+          </ul>
+          <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2">
+            <a href="https://www.facebook.com/daretolovesports/" className={linkClass}>Facebook</a>
+            <a href="https://www.instagram.com/daretolovesportsclub/" className={linkClass}>Instagram</a>
+            <a href="https://www.youtube.com/@DAREtoLOVESportsFaithOverFear" className={linkClass}>YouTube</a>
+          </div>
         </div>
       </div>
-      <div className="border-t border-white/15 py-4 text-center text-white/70">
-        © {new Date().getFullYear()} DARE to LOVE Sports Club
+      <div className="border-t border-white/15 px-5 py-5 text-center text-sm text-white/60">
+        © {new Date().getFullYear()} DARE to LOVE Sports Club · Non-profit community sports in Ontario
       </div>
     </footer>
   );
