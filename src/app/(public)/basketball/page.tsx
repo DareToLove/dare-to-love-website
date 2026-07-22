@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Button } from "@/components/Button";
 import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
@@ -6,6 +7,12 @@ import { getSessionsByProgram } from "@/lib/queries/locations";
 
 export const metadata: Metadata = { title: "FAITH over Fear Basketball | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
+
+const MOMENTS = [
+  { image: "/images/basketball-scotiabank-arena.jpg", alt: "DARE to LOVE players at Scotiabank Arena" },
+  { image: "/images/basketball-raptors-kids.jpg", alt: "Young athletes at a Raptors game" },
+  { image: "/images/basketball-players.jpg", alt: "Two young players during a basketball game" },
+];
 
 export default async function BasketballPage() {
   const sessions = await getSessionsByProgram("basketball");
@@ -32,6 +39,18 @@ export default async function BasketballPage() {
               </div>
             ))}
           </div>
+          <div className="mt-12">
+            <p className="eyebrow text-brand">From the program</p>
+            <h2 className="mt-3 font-display text-3xl uppercase leading-none">Moments on the court</h2>
+            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              {MOMENTS.map((m) => (
+                <div key={m.image} className="relative aspect-[4/3] overflow-hidden rounded-xl border-2 border-ink">
+                  <Image src={m.image} alt={m.alt} fill className="object-cover" sizes="(min-width: 640px) 33vw, 100vw" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mt-12">
           {sessions.length > 0 ? (
             <LocationFinder sessions={sessions} itemLabel="court" />
           ) : (
@@ -42,6 +61,7 @@ export default async function BasketballPage() {
               <div className="mt-6"><Button href="/contact" variant="dark" size="lg">Contact us</Button></div>
             </div>
           )}
+          </div>
         </div>
       </section>
     </>

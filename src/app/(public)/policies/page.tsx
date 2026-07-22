@@ -52,6 +52,11 @@ export default function PoliciesPage() {
           <section className="mt-10 rounded-xl border-2 border-ink bg-brand-tint p-7">
             <h2 className="font-display text-2xl uppercase">Refund policy</h2>
             <p className="mt-4 max-w-4xl text-lg">There are no refunds within 14 days of a program’s start. Seasonal rates are fully refundable when requested at least 15 days before the location’s scheduled start date. Drop-in payments are not refundable.</p>
+            <p className="mt-4">
+              <a href="/policies/Refund-Policy-2026-Summer-Camp.pdf" className="font-semibold underline decoration-2 underline-offset-4">
+                2026 Summer Camp refund policy <span className="text-brand">PDF ↗</span>
+              </a>
+            </p>
           </section>
         </div>
       </section>

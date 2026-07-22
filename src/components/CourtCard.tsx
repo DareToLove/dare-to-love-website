@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { Button } from "./Button";
-import { formatDateLong } from "@/lib/dates";
+import { formatDateLong, todayToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { directionsUrl, relativeDay } from "@/lib/finder";
 import type { SessionCardData } from "@/lib/queries/locations";
-import { AvailabilityBadge } from "./AvailabilityBadge";
+import { AvailabilityBadge, getAvailabilityTier } from "./AvailabilityBadge";
 
 export function CourtCard({ s, distance }: { s: SessionCardData; distance: number | null }) {
-  const full = s.spotsLeftNext === 0;
+  const tier = getAvailabilityTier(s.spotsLeftNext);
+  const full = tier === "full";
+  const soon = s.nextDate ? relativeDay(s.nextDate, todayToronto()) : null;
   return (
     <article data-testid="court-card" className="card-lift relative flex flex-col overflow-hidden rounded-xl border-2 border-ink bg-white">
       {s.photoUrl && (
@@ -29,12 +32,26 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
         </p>
         <p className="text-lg text-ink/70">{s.address}</p>
         {s.entryNotes && <p className="text-lg text-ink/70">{s.entryNotes}</p>}
+        <a
+          href={directionsUrl(s)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="relative z-10 mt-2 inline-flex items-center gap-1 text-base font-bold text-ink underline decoration-2 underline-offset-4 hover:text-brand"
+        >
+          <span aria-hidden="true">📍</span> Get directions
+          <span className="sr-only"> to {s.locationName} (opens Google Maps)</span>
+        </a>
         {distance != null && (
           <p className="mt-3 inline-block rounded-full border-2 border-ink bg-brand-tint px-3 py-1 text-base font-bold">
             {distance.toFixed(1)} km away
           </p>
         )}
-        {s.nextDate && <p className="mt-2 text-lg">Next game: {formatDateLong(s.nextDate)}</p>}
+        {s.nextDate && (
+          <p className="mt-2 text-lg">
+            Next game: {formatDateLong(s.nextDate)}
+            {soon && <span className="font-bold text-brand"> · {soon}</span>}
+          </p>
+        )}
       </div>
       <div className="flex items-center justify-between gap-5 border-t-2 border-ink bg-court p-5">
         <div>
@@ -45,7 +62,10 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
             <AvailabilityBadge spots={s.spotsLeftNext} openLabel="Open" />
           </div>
         </div>
-        <div className="relative z-10 shrink-0">
+        <div className="relative z-10 shrink-0 text-right">
+          {tier === "low" && (
+            <p className="mb-1 text-sm font-bold uppercase tracking-wide text-[#8a5a00]">Filling fast</p>
+          )}
           <Button
             href={`/register/${s.sessionId}`}
             size="lg"

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Button } from "@/components/Button";
 import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
@@ -6,6 +7,15 @@ import { getSessionsByProgram } from "@/lib/queries/locations";
 
 export const metadata: Metadata = { title: "Summer Camp | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
+
+const ACTIVITIES = [
+  { label: "Sports", image: "/images/camp-sports.jpg", alt: "Children playing soccer outdoors at camp" },
+  { label: "STEAM projects", image: "/images/camp-steam.jpg", alt: "Kids building a STEAM project together" },
+  { label: "Water Wednesdays", image: "/images/camp-water.jpg", alt: "Campers cooling off during a water activity" },
+  { label: "Fun Fridays", image: "/images/camp-fun-friday.jpg", alt: "Campers celebrating on a Fun Friday" },
+  { label: "Trips & movie days", image: "/images/camp-trips.jpg", alt: "Campers on a group trip day" },
+  { label: "Creative projects", image: "/images/camp-creative.jpg", alt: "Children making a hands-on craft" },
+];
 
 export default async function SummerCampPage() {
   const sessions = await getSessionsByProgram("summer-camp");
@@ -15,8 +25,8 @@ export default async function SummerCampPage() {
         eyebrow="Discover · Learn · Play · Grow"
         title="Summer Camp"
         intro="STEAM, sports, trips, challenges, and fun for ages 4–15 at three Mississauga locations."
-        image="/images/summer-camp-sports.jpg"
-        imageAlt="Children playing basketball together outdoors"
+        image="/images/summer-camp-hero.jpg"
+        imageAlt="DARE to LOVE summer campers together during a day of activities"
       />
       <section className="court-grid px-4 py-16 sm:px-8">
         <div className="mx-auto max-w-6xl">
@@ -30,9 +40,20 @@ export default async function SummerCampPage() {
               <p>Kids enjoy sports, STEAM projects, water Wednesdays, trips and movie days, team challenges, and Fun Fridays.</p>
             </div>
           </div>
-          <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {["Sports", "STEAM projects", "Water Wednesdays", "Fun Fridays"].map((item) => (
-              <div key={item} className="rounded-lg border-2 border-ink bg-white p-4 text-center font-bold">{item}</div>
+          <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
+            {ACTIVITIES.map((item) => (
+              <figure key={item.label} className="card-lift overflow-hidden rounded-xl border-2 border-ink bg-white">
+                <div className="relative aspect-[4/3] border-b-2 border-ink">
+                  <Image
+                    src={item.image}
+                    alt={item.alt}
+                    fill
+                    className="object-cover"
+                    sizes="(min-width: 768px) 33vw, 50vw"
+                  />
+                </div>
+                <figcaption className="p-3 text-center font-bold sm:text-lg">{item.label}</figcaption>
+              </figure>
             ))}
           </div>
           <div className="mt-12">

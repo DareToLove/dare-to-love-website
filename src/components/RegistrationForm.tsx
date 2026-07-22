@@ -8,6 +8,7 @@ import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } f
 import { formatDateLong } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { BookingSummary, type CourtInfo } from "./BookingSummary";
+import { DateCalendar } from "./DateCalendar";
 import { submitRegistration } from "@/app/(public)/register/[sessionId]/actions";
 
 export interface PriceChoice {
@@ -177,34 +178,12 @@ export function RegistrationForm({
         {isDropin && (
           <div className="mt-6">
             <p className={labelCls}>Pick your night(s):</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {dates.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  disabled={!d.available}
-                  aria-pressed={selectedDates.includes(d.id)}
-                  onClick={() => toggleDate(d.id)}
-                  className={`min-h-14 border-2 px-2 text-lg font-bold ${
-                    !d.available
-                      ? "border-ink/30 text-ink/40 line-through"
-                      : selectedDates.includes(d.id)
-                        ? "border-brand bg-brand text-white"
-                        : "border-ink bg-white hover:bg-court"
-                  }`}
-                >
-                  {formatDateLong(d.date)}
-                  {d.available && d.spotsLeft <= 5 && (
-                    <span className="block text-sm font-normal">{d.spotsLeft} left</span>
-                  )}
-                  {!d.available && (
-                    <span className="block text-sm font-normal">
-                      {d.unavailableReason === "cancelled" ? "Cancelled" : "Full"}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+            <DateCalendar
+              dates={dates}
+              selectedIds={selectedDates}
+              onToggle={toggleDate}
+              timeLabel={court.timeLabel}
+            />
           </div>
         )}
       </fieldset>

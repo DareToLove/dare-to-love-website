@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CourtCard } from "./CourtCard";
 import { distanceKm } from "@/lib/distance";
-import { useHideOnScroll } from "@/lib/useHideOnScroll";
+import { sortSessions, SORT_LABELS, type SortKey } from "@/lib/finder";
 import type { SessionCardData } from "@/lib/queries/locations";
 
 const CITIES = ["All", "Mississauga", "Brampton", "Bolton"] as const;
 const DAY_ORDER = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
 const ALL_DAYS = "All days";
+const SORT_KEYS: SortKey[] = ["soonest", "price", "availability", "nearest"];
 
 function Pill({
   active,
@@ -44,20 +45,22 @@ export function LocationFinder({
   const [city, setCity] = useState<(typeof CITIES)[number]>("All");
   const [day, setDay] = useState<string>(ALL_DAYS);
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("soonest");
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
-  // Filters slide away on scroll down (same rhythm as the header) and come
-  // back on any scroll up, so the list gets the full viewport while browsing.
-  const filtersHidden = useHideOnScroll();
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const days = useMemo(
     () => [ALL_DAYS, ...DAY_ORDER.filter((d) => sessions.some((s) => s.dayLabel === d))],
     [sessions]
   );
 
+  const filtersActive = city !== "All" || day !== ALL_DAYS || query.trim() !== "";
+
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let l = sessions.filter(
+    const filtered = sessions.filter(
       (s) =>
         (city === "All" || s.city === city) &&
         (day === ALL_DAYS || s.dayLabel === day) &&
@@ -65,15 +68,8 @@ export function LocationFinder({
           s.locationName.toLowerCase().includes(q) ||
           s.city.toLowerCase().includes(q))
     );
-    if (me) {
-      l = [...l].sort((a, b) => {
-        const da = a.lat != null && a.lng != null ? distanceKm(me.lat, me.lng, a.lat, a.lng) : Infinity;
-        const db = b.lat != null && b.lng != null ? distanceKm(me.lat, me.lng, b.lat, b.lng) : Infinity;
-        return da - db;
-      });
-    }
-    return l;
-  }, [sessions, city, day, query, me]);
+    return sortSessions(filtered, sort, me);
+  }, [sessions, city, day, query, sort, me]);
 
   function locate() {
     setGeoError(null);
@@ -81,46 +77,83 @@ export function LocationFinder({
       setGeoError("Your browser doesn't support location. Pick a city instead.");
       return;
     }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setGeoError("We couldn't get your location. Pick a city instead — that works just as well.")
+      (pos) => {
+        setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setSort("nearest");
+        setLocating(false);
+      },
+      () => {
+        setGeoError("We couldn't get your location. Pick a city instead — that works just as well.");
+        setLocating(false);
+      }
     );
+  }
+
+  function onSortChange(next: SortKey) {
+    setSort(next);
+    // "Nearest" needs a location; ask for it the moment they choose it.
+    if (next === "nearest" && !me) locate();
+  }
+
+  function clearAll() {
+    setCity("All");
+    setDay(ALL_DAYS);
+    setQuery("");
+    searchRef.current?.focus();
   }
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p data-testid="results-count" className="text-xl font-bold">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <p data-testid="results-count" aria-live="polite" className="text-xl font-bold">
           {list.length} {list.length === 1 ? itemLabel : `${itemLabel}s`} · {city === "All" ? "All cities" : city}
         </p>
-        <button
-          onClick={locate}
-          className="min-h-12 rounded-full border-2 border-brand bg-white px-5 text-lg font-bold text-brand hover:bg-brand hover:text-white"
-        >
-          📍 Sort by nearest
-        </button>
+        <div className="flex items-center gap-2">
+          <label htmlFor="sort-by" className="text-lg font-bold">
+            Sort:
+          </label>
+          <select
+            id="sort-by"
+            value={sort}
+            onChange={(e) => onSortChange(e.target.value as SortKey)}
+            className="min-h-12 border-2 border-ink bg-white px-3 text-lg font-bold"
+          >
+            {SORT_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {SORT_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <div
-        className={`sticky top-[var(--header-h)] z-20 mb-8 rounded-xl border-2 border-ink bg-white p-4 shadow-[0_8px_24px_rgb(16_35_63_/_0.12)] transition-[transform,opacity] duration-200 motion-reduce:transition-none ${
-          filtersHidden ? "pointer-events-none -translate-y-[calc(100%+var(--header-h)+16px)] opacity-0" : ""
-        }`}
-      >
+      <div className="sticky top-[var(--header-h)] z-20 mb-8 rounded-xl border-2 border-ink bg-white p-4 shadow-[0_8px_24px_rgb(16_35_63_/_0.12)]">
         <div className="mb-3 flex items-center gap-3">
           <label htmlFor="court-search" className="sr-only">
             Search by {itemLabel} or city
           </label>
-          <input
-            id="court-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search by ${itemLabel} or city`}
-            className="min-h-12 w-full border-2 border-ink bg-white px-4 text-lg placeholder:text-ink/50"
-          />
+          <div className="relative w-full">
+            <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg text-ink/50">
+              🔍
+            </span>
+            <input
+              id="court-search"
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search by ${itemLabel} or city`}
+              className="min-h-12 w-full border-2 border-ink bg-white pl-11 pr-4 text-lg placeholder:text-ink/50"
+            />
+          </div>
           {query !== "" && (
             <button
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
               className="min-h-12 shrink-0 border-2 border-ink px-4 text-lg font-bold hover:bg-court"
             >
               Clear
@@ -143,10 +176,19 @@ export function LocationFinder({
             ))}
           </div>
         )}
+        {filtersActive && (
+          <button
+            onClick={clearAll}
+            className="mt-3 min-h-12 rounded-full border-2 border-brand bg-white px-5 text-lg font-bold text-brand hover:bg-brand hover:text-white"
+          >
+            Clear all filters
+          </button>
+        )}
       </div>
 
+      {locating && <p className="mb-6 text-lg">Finding your location…</p>}
       {geoError && <p className="mb-6 text-lg">{geoError}</p>}
-      {me && <p className="mb-6 text-lg">Sorted by distance from you — nearest first.</p>}
+      {me && !locating && <p className="mb-6 text-lg">Sorted by distance from you — nearest first.</p>}
 
       <div className="grid gap-6 md:grid-cols-2">
         {list.map((s) => (
