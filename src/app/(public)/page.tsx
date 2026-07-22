@@ -17,8 +17,8 @@ const PROGRAMS = [
     name: "FAITH over Fear",
     blurb: "Skills, confidence, basketball IQ, and game play for young athletes.",
     tag: "Grades 4–8",
-    image: "/images/faith-over-fear-basketball.jpg",
-    imageAlt: "Young basketball players and supporters in a gym",
+    image: "/images/basketball-card.jpg",
+    imageAlt: "DARE to LOVE youth basketball players with their coach in a gym",
   },
   {
     href: "/summer-camp",
@@ -41,11 +41,11 @@ export default function HomePage() {
     <>
       <section className="relative isolate min-h-[calc(100dvh-var(--header-h))] overflow-hidden bg-night text-white">
         <Image
-          src="/images/pickleball-community-hero.png"
-          alt="A welcoming group of older adults playing pickleball in a community gym"
+          src="/images/home-hero.jpg"
+          alt="Young athletes cheering courtside during a lively basketball game"
           fill
           priority
-          className="object-cover object-[64%_center]"
+          className="object-cover object-[60%_center]"
           sizes="100vw"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-night via-night/90 to-night/10" />
@@ -158,10 +158,10 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div className="relative min-h-[28rem] overflow-hidden rounded-xl border-2 border-ink lg:order-2">
             <Image
-              src="/images/pickleball-community-hero.png"
-              alt="Adults sharing a lively pickleball game"
+              src="/images/community.jpg"
+              alt="A DARE to LOVE youth team huddled together during a game"
               fill
-              className="object-cover object-[72%_center]"
+              className="object-cover object-[50%_30%]"
               sizes="(min-width: 1024px) 48vw, 100vw"
             />
             <div className="absolute bottom-5 left-5 rounded-lg border-2 border-ink bg-white p-4 shadow-lg">

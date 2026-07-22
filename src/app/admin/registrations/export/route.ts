@@ -9,7 +9,7 @@ function csvCell(v: unknown): string {
 
 export async function GET(req: NextRequest) {
   const u = await currentUser();
-  if (!u || u.role !== "admin")
+  if (!u || u.role !== "admin" || u.mustChangePassword)
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);

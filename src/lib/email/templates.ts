@@ -13,7 +13,7 @@ const wrap = (body: string) => `
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
   <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
   ${body}
-  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text XXX-XXX-XXXX.</p>
 </div>`;
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)} +tax`;
