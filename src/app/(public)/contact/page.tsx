@@ -23,8 +23,8 @@ export default function ContactPage() {
           <div className="rounded-2xl border-2 border-ink bg-brand-tint p-7 md:p-9">
             <p className="eyebrow">Best for a quick question</p>
             <h2 className="mt-3 font-display text-3xl uppercase">Send a text</h2>
-            <p className="mt-4 text-lg">Text <strong>416-712-9992</strong>. This number receives text messages only.</p>
-            <div className="mt-7"><Button href="sms:4167129992" variant="dark" size="lg">Text 416-712-9992</Button></div>
+            <p className="mt-4 text-lg">Text <strong>XXX-XXX-XXXX</strong>. This number receives text messages only.</p>
+            <div className="mt-7"><Button href="sms:XXXXXXXXXX" variant="dark" size="lg">Text XXX-XXX-XXXX</Button></div>
           </div>
           <div className="rounded-2xl border-2 border-ink bg-white p-7 md:col-span-2 md:p-9">
             <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
