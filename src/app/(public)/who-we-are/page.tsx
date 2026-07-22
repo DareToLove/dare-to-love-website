@@ -6,15 +6,11 @@ export const metadata: Metadata = { title: "Who We Are | DARE to LOVE Sports Clu
 
 const MILESTONES = [
   { year: "1999", text: "Founded as Corporate Sports Inc., promoting team spirit and wellness through sports." },
-  { year: "2001–04", text: "The DARE acronym takes shape through community basketball camps." },
+  { year: "2001–04", text: "The DARE values — Discipline, Attitude, Respect, Effort — take shape through community basketball camps." },
+  { year: "2011", text: "The program relaunches as The DARE Sports Academy." },
   { year: "2013", text: "DARE to LOVE Sports Club becomes an independent non-profit in Mississauga." },
   { year: "2015", text: "The club adopts the Steve Nash Youth Basketball Program." },
   { year: "2024–25", text: "Pickleball joins the club, followed by Canada’s first New Year’s Eve glow-in-the-dark pickleball tournament." },
-];
-
-const VALUES = [
-  ["D", "Discipline"], ["A", "Attitude"], ["R", "Respect"], ["E", "Effort"],
-  ["to", "Teach Others"], ["L", "Listen"], ["O", "Obey"], ["V", "Volunteer"], ["E", "Every day"],
 ];
 
 export default function WhoWeArePage() {
@@ -26,21 +22,30 @@ export default function WhoWeArePage() {
         intro="We use sport to build confidence, character, wellness, and a stronger sense of belonging for youth and adults."
       />
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
-        <div className="mx-auto max-w-6xl">
-          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <p className="eyebrow text-brand">What our name means</p>
-              <h2 className="mt-3 font-display text-4xl uppercase leading-none md:text-5xl">Values you can bring to every court</h2>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {VALUES.map(([letter, word], index) => (
-                <div key={`${letter}-${word}-${index}`} className="rounded-xl border-2 border-ink bg-white p-5">
-                  <p className="font-display text-3xl text-brand">{letter}</p>
-                  <p className="mt-1 font-bold">{word}</p>
-                </div>
-              ))}
-            </div>
+        <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[0.85fr_1.15fr]">
+          <div>
+            <p className="eyebrow text-brand">Who we are</p>
+            <h2 className="mt-3 font-display text-4xl uppercase leading-none md:text-5xl">A non-profit built on purpose</h2>
           </div>
+          <div className="max-w-2xl space-y-5 text-xl">
+            <p>
+              Founded in 2013 by Lillian Mendoza, MBA, DARE to LOVE Sports Club is a non-profit
+              organization based in Mississauga, Ontario, dedicated to promoting biblical principles,
+              family values, and a relationship with God through sports.
+            </p>
+            <p>
+              The work began in 1999 as Corporate Sports Inc., promoting team spirit, wellness, and fun.
+              Today the club welcomes youth and adults across the Greater Toronto Area through pickleball,
+              basketball, summer camp, and athlete development.
+            </p>
+          </div>
+        </div>
+        <div className="mx-auto mt-12 max-w-6xl rounded-2xl border-2 border-black bg-sun p-7 md:p-10">
+          <p className="eyebrow text-ink/70">Our mission</p>
+          <p className="mt-4 max-w-4xl font-display text-2xl uppercase leading-tight md:text-3xl">
+            To instill virtues and values in youth and adults through engaging sports programs —
+            fostering personal growth, community involvement, and a deeper relationship with God.
+          </p>
         </div>
       </section>
       <section className="bg-court px-5 py-16 sm:px-8 md:py-20">
