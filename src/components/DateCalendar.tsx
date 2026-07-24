@@ -93,9 +93,9 @@ export function DateCalendar({
           const label =
             `${formatDateLong(tile.date)}, ${timeLabel}` +
             (!tile.available
-              ? ` — ${tile.unavailableReason === "cancelled" ? "cancelled" : "full"}`
+              ? `, ${tile.unavailableReason === "cancelled" ? "cancelled" : "full"}`
               : tile.spotsLeft <= 5
-                ? ` — ${tile.spotsLeft} spots left`
+                ? `, ${tile.spotsLeft} spots left`
                 : "");
           return (
             <button

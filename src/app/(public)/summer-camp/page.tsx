@@ -36,7 +36,7 @@ export default async function SummerCampPage() {
               <h2 className="mt-3 font-display text-4xl uppercase leading-none">Move, make, explore, belong</h2>
             </div>
             <div className="max-w-2xl space-y-4 text-xl">
-              <p>Our goal is to promote biblical principles, family values, and a relationship with God through sports—while improving your child&apos;s athletic abilities and confidence to succeed and progress.</p>
+              <p>Our goal is to promote biblical principles, family values, and a relationship with God through sports, while improving your child&apos;s athletic abilities and confidence to succeed and progress.</p>
               <p>Kids enjoy sports, STEAM projects, water Wednesdays, trips and movie days, team challenges, and Fun Fridays.</p>
             </div>
           </div>

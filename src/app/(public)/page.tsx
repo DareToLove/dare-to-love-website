@@ -2,8 +2,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
+import { Icon, type IconName } from "@/components/Icon";
 
-const PROGRAMS = [
+const PROGRAMS: {
+  href: string;
+  name: string;
+  blurb: string;
+  tag: string;
+  image: string;
+  imageAlt: string;
+  icon: IconName;
+  accent: "brand" | "ink" | "sun";
+}[] = [
   {
     href: "/pickleball",
     name: "Play Pickleball",
@@ -11,22 +21,28 @@ const PROGRAMS = [
     tag: "Adults & 50+",
     image: "/images/pickleball-community-hero.png",
     imageAlt: "Older adults enjoying a community pickleball game",
+    icon: "pin",
+    accent: "brand",
   },
   {
     href: "/basketball",
     name: "FAITH over Fear",
     blurb: "Skills, confidence, basketball IQ, and game play for young athletes.",
     tag: "Grades 4–8",
-    image: "/images/basketball-card.jpg",
-    imageAlt: "DARE to LOVE youth basketball players with their coach in a gym",
+    image: "/images/youth-basketball.jpg",
+    imageAlt: "A young basketball player dribbling on an outdoor court",
+    icon: "whistle",
+    accent: "ink",
   },
   {
     href: "/summer-camp",
     name: "Summer Camp",
     blurb: "Sports, STEAM, trips, challenges, and days full of discovery.",
     tag: "Ages 4–15",
-    image: "/images/summer-camp-sports.jpg",
-    imageAlt: "Two children playing basketball together",
+    image: "/images/summer-camp-group.jpg",
+    imageAlt: "Kids spending a summer day together outdoors at camp",
+    icon: "sun",
+    accent: "sun",
   },
 ];
 
@@ -35,6 +51,9 @@ const STEPS = [
   { n: "02", title: "Pick a date", body: "See the schedule, price, and open spots before you commit." },
   { n: "03", title: "Register simply", body: "One short form. Pay securely by card or e-transfer." },
 ];
+
+const tagAccent = { brand: "bg-brand text-white", ink: "bg-ink text-white", sun: "bg-sun text-ink" } as const;
+const barAccent = { brand: "bg-brand", ink: "bg-ink", sun: "bg-sun" } as const;
 
 export default function HomePage() {
   return (
@@ -45,6 +64,7 @@ export default function HomePage() {
           alt="Young athletes cheering courtside during a lively basketball game"
           fill
           priority
+          quality={90}
           className="object-cover object-[60%_center]"
           sizes="100vw"
         />
@@ -69,8 +89,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section aria-label="Club highlights" className="border-y-2 border-black bg-sun">
-        <div className="mx-auto grid max-w-6xl divide-y-2 divide-black px-5 sm:grid-cols-3 sm:divide-x-2 sm:divide-y-0 sm:px-8">
+      <section aria-label="Club highlights" className="border-b-2 border-ink bg-sun">
+        <div className="mx-auto grid max-w-6xl divide-y-2 divide-ink px-5 sm:grid-cols-3 sm:divide-x-2 sm:divide-y-0 sm:px-8">
           {[
             ["3 communities", "Mississauga · Brampton · Bolton"],
             ["All levels welcome", "New players belong here"],
@@ -99,27 +119,30 @@ export default function HomePage() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-3">
-            {PROGRAMS.map((program, index) => (
-              <article key={program.href} className="card-lift overflow-hidden rounded-xl border-2 border-ink bg-white">
-                <Link href={program.href} className="group block">
+            {PROGRAMS.map((program) => (
+              <article key={program.href} className="card-lift flex flex-col overflow-hidden rounded-xl border-2 border-ink bg-white">
+                <span className={`h-1.5 w-full ${barAccent[program.accent]}`} aria-hidden="true" />
+                <Link href={program.href} className="group flex flex-1 flex-col">
                   <div className="relative h-64 overflow-hidden border-b-2 border-ink">
                     <Image
                       src={program.image}
                       alt={program.imageAlt}
                       fill
+                      quality={90}
                       className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
                       sizes="(min-width: 1024px) 33vw, 100vw"
                     />
-                    <span className="absolute left-4 top-4 rounded-full border-2 border-black bg-sun px-3 py-1 font-bold text-ink">
+                    <span className={`absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border-2 border-ink px-3 py-1 font-bold ${tagAccent[program.accent]}`}>
+                      <Icon name={program.icon} className="h-4 w-4" />
                       {program.tag}
                     </span>
                   </div>
-                  <div className="min-h-60 bg-white p-6">
-                    <p className="eyebrow text-sm">Program 0{index + 1}</p>
-                    <h3 className="mt-2 font-display text-3xl uppercase leading-tight">{program.name}</h3>
+                  <div className="flex flex-1 flex-col bg-white p-6">
+                    <h3 className="font-display text-3xl uppercase leading-tight">{program.name}</h3>
                     <p className="mt-3 text-lg">{program.blurb}</p>
-                    <p className="mt-6 inline-flex items-center gap-2 font-bold underline decoration-2 underline-offset-4">
-                      View program <span aria-hidden="true">→</span>
+                    <p className="mt-6 inline-flex items-center gap-2 font-bold text-brand underline decoration-2 underline-offset-4">
+                      View program
+                      <Icon name="arrow" className="h-5 w-5 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
                     </p>
                   </div>
                 </Link>
@@ -129,7 +152,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-night px-5 py-20 text-white sm:px-8">
+      <section id="how" className="bg-night px-5 py-20 text-white sm:px-8">
         <div className="mx-auto max-w-6xl">
           <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20">
             <div>
@@ -158,9 +181,10 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div className="relative min-h-[28rem] overflow-hidden rounded-xl border-2 border-ink lg:order-2">
             <Image
-              src="/images/community.jpg"
-              alt="A DARE to LOVE youth team huddled together during a game"
+              src="/images/team-huddle.jpg"
+              alt="A youth basketball team putting their hands together in a huddle"
               fill
+              quality={90}
               className="object-cover object-[50%_30%]"
               sizes="(min-width: 1024px) 48vw, 100vw"
             />
@@ -182,7 +206,7 @@ export default function HomePage() {
       </section>
 
       <section className="px-5 py-20 sm:px-8">
-        <div className="mx-auto max-w-6xl rounded-2xl border-2 border-black bg-sun px-6 py-12 text-ink sm:px-10 md:flex md:items-center md:justify-between md:gap-10">
+        <div className="mx-auto max-w-6xl rounded-2xl border-2 border-ink bg-sun px-6 py-12 text-ink sm:px-10 md:flex md:items-center md:justify-between md:gap-10">
           <div>
             <p className="eyebrow text-ink/70">Ready when you are</p>
             <h2 className="mt-3 font-display text-4xl uppercase leading-none md:text-5xl">Your next game is closer than you think.</h2>

@@ -3,15 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { one, exec } from "@/lib/db/mysql";
 
-async function vendorFor(userId: string) {
-  const { data } = await getSupabaseAdmin()
-    .from("vendors")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id as string | undefined;
+async function vendorFor(userId: string): Promise<string | undefined> {
+  const v = await one<{ id: string }>(
+    `SELECT CAST(id AS CHAR) AS id FROM dtl_vendors WHERE supabaseUserId = ?`,
+    [userId]
+  );
+  return v?.id;
 }
 
 export async function upsertPost(formData: FormData) {
@@ -26,23 +25,20 @@ export async function upsertPost(formData: FormData) {
   const linkUrl = String(formData.get("linkUrl") ?? "").trim() || null;
   if (!title) redirect("/vendor?error=Please give your post a title");
 
-  const db = getSupabaseAdmin();
   if (id) {
     // Edits re-enter approval; a vendor can only touch their own posts.
-    await db
-      .from("vendor_posts")
-      .update({ title, body, image_url: imageUrl, link_url: linkUrl, status: "pending_approval" })
-      .eq("id", id)
-      .eq("vendor_id", vendorId);
+    await exec(
+      `UPDATE dtl_vendor_posts
+          SET title = ?, body = ?, imageUrl = ?, linkUrl = ?, status = 'pending_approval'
+        WHERE id = ? AND vendorId = ?`,
+      [title, body, imageUrl, linkUrl, id, vendorId]
+    );
   } else {
-    await db.from("vendor_posts").insert({
-      vendor_id: vendorId,
-      title,
-      body,
-      image_url: imageUrl,
-      link_url: linkUrl,
-      status: "pending_approval",
-    });
+    await exec(
+      `INSERT INTO dtl_vendor_posts (vendorId, title, body, imageUrl, linkUrl, status)
+       VALUES (?, ?, ?, ?, ?, 'pending_approval')`,
+      [vendorId, title, body, imageUrl, linkUrl]
+    );
   }
   revalidatePath("/vendor");
   redirect("/vendor");

@@ -1,36 +1,53 @@
 "use server";
 
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { one, exec } from "@/lib/db/mysql";
 import { getStripe } from "@/lib/stripe";
 import { validateRegistrationInput, type RegistrationInput } from "@/lib/registration-validate";
 import { insertRegistration, sendRegistrationEmails } from "@/lib/queries/registrations";
+import { todayToronto } from "@/lib/dates";
+import { isPriceOptionOnSale } from "@/lib/pricing";
 import type { PriceOption } from "@/lib/db/types";
 
 export type SubmitResult =
   | { ok: true; mode: "etransfer"; registrationId: string }
+  | { ok: true; mode: "free"; registrationId: string }
   | { ok: true; mode: "stripe"; checkoutUrl: string }
   | { ok: false; error: string };
 
 export async function submitRegistration(input: RegistrationInput): Promise<SubmitResult> {
-  const db = getSupabaseAdmin();
-
-  const { data: option } = await db
-    .from("price_options")
-    .select("*")
-    .eq("id", input.priceOptionId)
-    .single();
-  if (!option) return { ok: false, error: "That package is no longer available." };
-  const priceOption = option as PriceOption;
+  const priceOption = await one<PriceOption>(
+    `SELECT CAST(id AS CHAR) AS id, CAST(sessionId AS CHAR) AS session_id, kind, label,
+            amountCents AS amount_cents, windowStart AS window_start, windowEnd AS window_end,
+            saleStart AS sale_start, saleEnd AS sale_end
+       FROM dtl_price_options WHERE id = ?`,
+    [input.priceOptionId]
+  );
+  if (!priceOption) return { ok: false, error: "That package is no longer available." };
+  if (!isPriceOptionOnSale(priceOption, todayToronto())) {
+    return { ok: false, error: "That package is not currently on sale." };
+  }
 
   const invalid = validateRegistrationInput(input, priceOption.kind);
   if (invalid) return { ok: false, error: invalid };
 
-  const inserted = await insertRegistration(input, {
-    method: input.paymentMethod,
-    status: "pending_payment",
-  });
+  const isFree = priceOption.amount_cents === 0;
+  const inserted = await insertRegistration(
+    input,
+    isFree
+      ? { method: "manual", status: "paid" }
+      : { method: input.paymentMethod, status: "pending_payment" }
+  );
   if (!inserted.ok) return inserted;
   const { registration, amountCents } = inserted;
+
+  if (isFree) {
+    try {
+      await sendRegistrationEmails(registration);
+    } catch (e) {
+      console.error("post-registration email failed", e);
+    }
+    return { ok: true, mode: "free", registrationId: registration.id };
+  }
 
   if (input.paymentMethod === "etransfer") {
     try {
@@ -44,13 +61,11 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
   // Stripe path
   try {
     const stripe = getStripe();
-    const { data: s } = await db
-      .from("sessions")
-      .select("locations(name)")
-      .eq("id", input.sessionId)
-      .single();
-    const locName =
-      (s?.locations as unknown as { name: string } | null)?.name ?? "DARE to LOVE Sports";
+    const s = await one<{ name: string }>(
+      `SELECT l.name FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId WHERE s.id = ?`,
+      [input.sessionId]
+    );
+    const locName = s?.name ?? "DARE to LOVE Sports";
     const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
     const checkout = await stripe.checkout.sessions.create({
@@ -60,7 +75,7 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
           price_data: {
             currency: "cad",
             unit_amount: amountCents,
-            product_data: { name: `${locName} — ${priceOption.label}` },
+            product_data: { name: `${locName}: ${priceOption.label}` },
           },
           quantity: 1,
         },
@@ -71,10 +86,10 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
       cancel_url: `${site}/register/${input.sessionId}?cancelled=1`,
     });
 
-    await db
-      .from("registrations")
-      .update({ stripe_checkout_id: checkout.id })
-      .eq("id", registration.id);
+    await exec(`UPDATE dtl_registrations SET stripeCheckoutId = ? WHERE id = ?`, [
+      checkout.id,
+      registration.id,
+    ]);
 
     if (!checkout.url) return { ok: false, error: "Card payment is unavailable right now. Please choose e-transfer." };
     return { ok: true, mode: "stripe", checkoutUrl: checkout.url };
@@ -84,7 +99,7 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
     return {
       ok: false,
       error:
-        "Card payment is unavailable right now. Please go back and choose e-transfer — your details are saved.",
+        "Card payment is unavailable right now. Please go back and choose e-transfer. Your details are saved.",
     };
   }
 }

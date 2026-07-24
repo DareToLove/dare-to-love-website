@@ -10,7 +10,7 @@ export function Footer() {
         <div>
           <Image src="/logo-white.png" alt="DARE to LOVE Sports Club" width={190} height={56} />
           <p className="mt-5 max-w-sm text-lg text-white/75">
-            Community sport that builds confidence, connection, wellness, and joy—since 1999.
+            Community sport that builds confidence, connection, wellness, and joy, since 1999.
           </p>
           <p className="mt-5 font-bold text-sun">Mississauga · Brampton · Bolton</p>
         </div>
@@ -37,7 +37,7 @@ export function Footer() {
           <h2 className="font-display text-lg uppercase text-sun">Get in touch</h2>
           <ul className="mt-4 space-y-3 text-white/80">
             <li><a href="mailto:daretolovesportsclub@yahoo.com" className={linkClass}>Email the club</a></li>
-            <li><a href="sms:XXXXXXXXXX" className={linkClass}>Text XXX-XXX-XXXX</a></li>
+            <li><a href="sms:4167129992" className={linkClass}>Text 416-712-9992</a></li>
             <li className="text-sm">Text messages only</li>
           </ul>
           <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2">

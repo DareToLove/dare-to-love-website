@@ -1,5 +1,5 @@
 /**
- * Signature heading: sits on a "court line" — a rule with a red service-box
+ * Signature heading: sits on a "court line", a rule with a red service-box
  * square at the left, echoing gym floor markings.
  */
 export function SectionHeading({ children }: { children: React.ReactNode }) {

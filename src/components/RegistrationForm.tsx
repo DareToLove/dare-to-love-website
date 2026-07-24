@@ -18,6 +18,8 @@ export interface PriceChoice {
   amount_cents: number;
   window_start: string | null;
   window_end: string | null;
+  sale_start: string | null;
+  sale_end: string | null;
 }
 
 export interface DateTile {
@@ -74,7 +76,7 @@ export function RegistrationForm({
     totalCents: total,
   };
 
-  // A per-night total is meaningless until at least one date is picked —
+  // A per-night total is meaningless until at least one date is picked,
   // otherwise it reads as a finished $0 price instead of "nothing chosen yet".
   const hasPriceableSelection = !isDropin || selectedDates.length > 0;
 
@@ -169,7 +171,7 @@ export function RegistrationForm({
               <strong className="text-xl text-right shrink-0">
                 {formatMoney(p.amount_cents)}
                 {p.kind === "dropin" ? "/night" : ""}
-                <span className="block text-sm font-normal">+tax</span>
+                {p.amount_cents > 0 && <span className="block text-sm font-normal">+tax</span>}
               </strong>
             </label>
           ))}
@@ -260,7 +262,7 @@ export function RegistrationForm({
         <p className="text-2xl mb-6">
           {hasPriceableSelection ? (
             <>
-              Total: <strong>{formatMoney(total)} +tax</strong>
+              Total: <strong>{formatMoney(total)}{total > 0 ? " +tax" : ""}</strong>
             </>
           ) : (
             "Pick your night(s) above to see the total."
@@ -271,17 +273,25 @@ export function RegistrationForm({
             {error}
           </p>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {hasPriceableSelection && total === 0 ? (
           <Button size="lg" disabled={pending} onClick={() => submit("stripe")}>
-            {pending ? "One moment…" : "Pay by card"}
+            {pending ? "One moment…" : "Register for free"}
           </Button>
-          <Button size="lg" variant="outline" disabled={pending} onClick={() => submit("etransfer")}>
-            {pending ? "One moment…" : "Pay by Interac e-Transfer"}
-          </Button>
-        </div>
-        <p className="mt-4 text-lg text-ink/70">
-          Card payments are secure via Stripe. E-transfer instructions arrive by email.
-        </p>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Button size="lg" disabled={pending} onClick={() => submit("stripe")}>
+                {pending ? "One moment…" : "Pay by card"}
+              </Button>
+              <Button size="lg" variant="outline" disabled={pending} onClick={() => submit("etransfer")}>
+                {pending ? "One moment…" : "Pay by Interac e-Transfer"}
+              </Button>
+            </div>
+            <p className="mt-4 text-lg text-ink/70">
+              Card payments are secure via Stripe. E-transfer instructions arrive by email.
+            </p>
+          </>
+        )}
       </fieldset>
       </form>
 
@@ -289,14 +299,14 @@ export function RegistrationForm({
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t-2 border-ink bg-white p-3 lg:hidden">
           <p className="text-lg font-bold">
             {hasPriceableSelection
-              ? `Total: ${formatMoney(total)} +tax`
+              ? `Total: ${formatMoney(total)}${total > 0 ? " +tax" : ""}`
               : "Pick your night(s) to see the total."}
           </p>
           <a
             href="#payment"
             className="inline-flex min-h-12 items-center border-2 border-ink bg-brand px-5 text-lg font-bold text-white"
           >
-            Continue to payment
+            {total === 0 ? "Continue to registration" : "Continue to payment"}
           </a>
         </div>
       )}

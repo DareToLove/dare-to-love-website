@@ -1,7 +1,7 @@
 "use server";
 
 import { requireRole } from "@/lib/auth";
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q, one } from "@/lib/db/mysql";
 import { parseImportCsv } from "@/lib/import";
 import { insertRegistration } from "@/lib/queries/registrations";
 
@@ -13,26 +13,28 @@ export interface ImportSummary {
 
 export async function runImport(csvText: string): Promise<ImportSummary> {
   await requireRole("admin");
-  const db = getSupabaseAdmin();
   const { rows, errors } = parseImportCsv(csvText);
   const skipped: string[] = [];
   let imported = 0;
 
-  const { data: sessions } = await db
-    .from("sessions")
-    .select("id, locations(name), price_options(*)");
+  const sessions = await q<{ id: string; location_name: string }>(
+    `SELECT CAST(s.id AS CHAR) AS id, l.name AS location_name
+       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId`
+  );
+  const priceOptions = await q<{ id: string; session_id: string; label: string; kind: string }>(
+    `SELECT CAST(id AS CHAR) AS id, CAST(sessionId AS CHAR) AS session_id, label, kind
+       FROM dtl_price_options`
+  );
 
   for (const row of rows) {
-    const session = (sessions ?? []).find(
-      (s) =>
-        (s.locations as unknown as { name: string }).name.toLowerCase() ===
-        row.locationName.toLowerCase()
+    const session = sessions.find(
+      (s) => s.location_name.toLowerCase() === row.locationName.toLowerCase()
     );
     if (!session) {
       skipped.push(`${row.firstName} ${row.lastName}: unknown location "${row.locationName}".`);
       continue;
     }
-    const options = session.price_options as { id: string; label: string; kind: string }[];
+    const options = priceOptions.filter((p) => p.session_id === session.id);
     const option =
       options.find((p) => p.label.toLowerCase() === row.packageLabel.toLowerCase()) ??
       options.find((p) => p.kind === "season");
@@ -42,14 +44,12 @@ export async function runImport(csvText: string): Promise<ImportSummary> {
     }
 
     // Idempotence: skip if this person already has this package at this session.
-    const { count } = await db
-      .from("registrations")
-      .select("*", { count: "exact", head: true })
-      .eq("session_id", session.id)
-      .eq("price_option_id", option.id)
-      .eq("email", row.email.toLowerCase())
-      .neq("status", "cancelled");
-    if ((count ?? 0) > 0) {
+    const dup = await one<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM dtl_registrations
+        WHERE sessionId = ? AND priceOptionId = ? AND email = ? AND status <> 'cancelled'`,
+      [session.id, option.id, row.email.toLowerCase()]
+    );
+    if ((dup?.c ?? 0) > 0) {
       skipped.push(`${row.firstName} ${row.lastName}: already registered (${row.email}).`);
       continue;
     }

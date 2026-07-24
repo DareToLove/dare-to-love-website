@@ -16,7 +16,7 @@ export async function getSupabaseServer() {
           try {
             list.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
           } catch {
-            // Called from a Server Component render — safe to ignore; the
+            // Called from a Server Component render, safe to ignore; the
             // session refresh will happen in a server action instead.
           }
         },
@@ -47,7 +47,7 @@ export async function currentUser(): Promise<{
     return {
       userId: user.id,
       role: data.role as Role,
-      mustChangePassword: user.user_metadata?.must_change_password === true,
+      mustChangePassword: user.app_metadata?.must_change_password === true,
     };
   } catch {
     return null;

@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  /* Brand — crimson family */
+  /* Brand: crimson family */
   --brand-red: #c70039;
   --brand-deep: #8e0a31; /* button depth + hover */
   --brand-tint: #fae3ea; /* pale pill hover */
 
-  /* Structure + neutrals — one navy family */
+  /* Structure + neutrals: one navy family */
   --ink: #1b2a5e; /* headings, borders */
   --night: #131a30; /* dark header bar (ink hue, not purple) */
   --body-ink: #2b2b33; /* body text */
@@ -14,8 +14,8 @@
   --paper: #fffdf4; /* page background */
   --court: #f5f1e6; /* section background */
 
-  /* Accent + status — single warm accent, single success */
-  --sun: #e6b84f; /* the one accent — muted gold, softer than pure amber */
+  /* Accent + status: single warm accent, single success */
+  --sun: #e6b84f; /* the one accent, muted gold, softer than pure amber */
   --go-green: #1e8e5a; /* success / availability */
 
   /* Header height at the 18px root: min-h-12 tallest child (Register button /

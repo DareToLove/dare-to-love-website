@@ -31,7 +31,7 @@ export function AvailabilityBadge({
   if (tier === "full") {
     return (
       <p className={`font-display uppercase text-brand text-lg ${className}`}>
-        Full — drop-ins may open
+        Full, drop-ins may open
       </p>
     );
   }

@@ -1,22 +1,22 @@
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q } from "@/lib/db/mysql";
 import { ageBracketBreakdown, revenueByLocation } from "@/lib/queries/reports-pure";
 import { AGE_BRACKETS } from "@/lib/db/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
-  const db = getSupabaseAdmin();
-  const { data: regs } = await db
-    .from("registrations")
-    .select("age_bracket, status, amount_cents, sessions(locations(name))");
-
-  const rows = (regs ?? []).map((r) => ({
-    age_bracket: r.age_bracket,
-    status: r.status,
-    amount_cents: r.amount_cents,
-    location:
-      (r.sessions as unknown as { locations: { name: string } })?.locations?.name ?? "Unknown",
-  }));
+  const rows = await q<{
+    age_bracket: string;
+    status: string;
+    amount_cents: number;
+    location: string;
+  }>(
+    `SELECT r.ageBracket AS age_bracket, r.status, r.amountCents AS amount_cents,
+            l.name AS location
+       FROM dtl_registrations r
+       JOIN dtl_sessions s ON s.id = r.sessionId
+       JOIN dtl_locations l ON l.id = s.locationId`
+  );
 
   const brackets = ageBracketBreakdown(rows);
   const revenue = revenueByLocation(rows);
@@ -31,7 +31,7 @@ export default async function ReportsPage() {
       <section className="mb-12">
         <h2 className="font-bold text-2xl mb-4">Who we serve</h2>
         <p className="text-2xl mb-6 border-2 border-go text-go font-bold p-4 inline-block">
-          Seniors served (50+): {seniors} of {totalActive} — {seniorPct}%
+          Seniors served (50+): {seniors} of {totalActive} ({seniorPct}%)
         </p>
         <ul className="space-y-3">
           {AGE_BRACKETS.map((b) => {

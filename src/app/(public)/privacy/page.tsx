@@ -17,6 +17,8 @@ export default function PrivacyPage() {
         eyebrow="Plain-language privacy"
         title="Your information stays yours"
         intro="We collect only what we need to run your program, keep you informed, and manage your registration."
+        image="/images/basketball-players.jpg"
+        imageAlt="Young basketball players during a game"
       />
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
         <div className="mx-auto max-w-5xl">

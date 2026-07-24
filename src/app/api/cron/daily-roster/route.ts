@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
         )
         .join("");
       return `
-      <h2 style="margin-top:24px;">${r.locationName} — ${r.timeLabel}</h2>
+      <h2 style="margin-top:24px;">${r.locationName}, ${r.timeLabel}</h2>
       <p><strong>${r.players.length} / ${r.capacity}</strong> ·
       Coach: ${r.coachNames.length ? r.coachNames.join(", ") : "<strong>none assigned</strong>"}</p>
       ${
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 
   const html = `
   <div style="font-family: Arial, sans-serif; font-size: 18px; color: #141414;">
-    <h1 style="color:#e22b2b;">Today's rosters — ${formatDateLong(day)}</h1>
+    <h1 style="color:#e22b2b;">Today's rosters: ${formatDateLong(day)}</h1>
     ${sections}
   </div>`;
 

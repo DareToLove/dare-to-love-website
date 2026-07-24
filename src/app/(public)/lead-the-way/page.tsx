@@ -11,6 +11,8 @@ export default function LeadTheWayPage() {
         eyebrow="Long-term athlete development"
         title="Lead The Way"
         intro="Helping children, youth, and adults do the right things at the right time in their sport or activity."
+        image="/images/coach-youth.jpg"
+        imageAlt="A coach kneeling to talk with a group of young athletes"
       />
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
         <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-2">

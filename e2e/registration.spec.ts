@@ -9,7 +9,7 @@ test("register for pickleball via etransfer", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /play pickleball/i })).toBeVisible();
 
   await page.getByTestId("court-card").first().getByRole("link", { name: "Register" }).click();
-  await expect(page.getByRole("heading", { name: /register —/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /register:/i })).toBeVisible();
 
   // Season package is selected by default; fill personal details.
   await page.getByLabel("First name").fill("Playwright");

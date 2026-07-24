@@ -17,7 +17,9 @@ export default function VolunteerPage() {
       <PageHero
         eyebrow="Your time makes play possible"
         title="Help your community move"
-        intro="Coaching, keeping score, lending a hand—there are many ways to share your time and talents."
+        intro="Coaching, keeping score, lending a hand. There are many ways to share your time and talents."
+        image="/images/coach-gym.jpg"
+        imageAlt="A volunteer coach working with young players in a gym"
       />
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
         <div className="mx-auto max-w-6xl">
@@ -48,7 +50,7 @@ export default function VolunteerPage() {
           <div><p className="eyebrow text-white/75">Ready to pitch in?</p><h2 className="mt-2 font-display text-4xl uppercase">We’d love to hear from you.</h2></div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button href="mailto:daretolovesportsclub@yahoo.com?subject=I want to volunteer" variant="ghost" size="lg">Email the club</Button>
-            <Button href="sms:XXXXXXXXXX" variant="ghost" size="lg">Text us</Button>
+            <Button href="sms:4167129992" variant="ghost" size="lg">Text us</Button>
           </div>
         </div>
       </section>

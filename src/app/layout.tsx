@@ -13,7 +13,7 @@ const archivoBlack = Archivo_Black({
 export const metadata: Metadata = {
   title: "DARE to LOVE Sports Club",
   description:
-    "Community sports for adults 50+ and families in Mississauga, Brampton and Bolton — pickleball, basketball and summer camps since 1999.",
+    "Community sports for adults 50+ and families in Mississauga, Brampton and Bolton: pickleball, basketball and summer camps since 1999.",
 };
 
 export default function RootLayout({

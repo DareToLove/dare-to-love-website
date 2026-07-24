@@ -1,7 +1,7 @@
 /**
  * Seed script: programs plus REAL venues/days/times/addresses transcribed from
- * daretolovesports.ca — 19 pickleball sessions, 11 FAITH over Fear basketball
- * sessions, 3 summer-camp locations — with price options, generated
+ * daretolovesports.ca: 19 pickleball sessions, 11 FAITH over Fear basketball
+ * sessions, 3 summer-camp locations, with price options, generated
  * session_dates, and mock registrations that give each session a different
  * availability level.
  *
@@ -11,14 +11,18 @@
  * basketball TIMES (not published on the site), and St. Francis Xavier's
  * basketball day (its page failed to load).
  *
- * Run: npm run seed   (requires NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local or .env)
+ * Run: npm run seed   (requires DATABASE_URL, the Aiven MySQL connection string, in .env.local or .env)
  */
-import { createClient } from "@supabase/supabase-js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { resolve } from "path";
 import { playDates } from "../src/lib/dates";
+import {
+  mapImportedDropinDateIds,
+  type ImportableSessionDate,
+} from "../src/lib/imported-dropin-dates";
+import { sq, sexec, scriptMysql } from "./mysql";
 
-// Minimal .env loader (avoid dotenv dep) — same precedence as Next.js: .env.local wins over .env
+// Minimal .env loader (avoid dotenv dep), same precedence as Next.js: .env.local wins over .env
 for (const file of [".env.local", ".env"]) {
   const envPath = resolve(process.cwd(), file);
   if (!existsSync(envPath)) continue;
@@ -28,13 +32,10 @@ for (const file of [".env.local", ".env"]) {
   }
 }
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!url || !key) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY in .env.local");
+if (!process.env.DATABASE_URL) {
+  console.error("Missing DATABASE_URL (Aiven MySQL connection string) in .env.local");
   process.exit(1);
 }
-const db = createClient(url, key, { auth: { persistSession: false } });
 
 const SEASON_START = "2026-09-01";
 const SEASON_END = "2027-06-30";
@@ -62,7 +63,7 @@ interface SeedLoc {
  * Pickleball venues, days, times, addresses and entrances are the REAL values
  * from daretolovesports.ca (each /pickleball-2/<venue> page), scraped and
  * transcribed. Coordinates are still APPROXIMATE MOCK VALUES placed near each
- * school's neighbourhood — not geocoded from the street address — so
+ * school's neighbourhood (not geocoded from the street address), so
  * "Sort by nearest" has something plausible to order by in development.
  * The `fill` values are mock demand so the finder shows a range of badges.
  */
@@ -132,6 +133,8 @@ interface PriceSeed {
   amount_cents: number;
   window_start?: string;
   window_end?: string;
+  sale_start?: string;
+  sale_end?: string;
 }
 
 /** A price_options row after insert (id assigned). */
@@ -146,17 +149,38 @@ interface PriceRow {
 // Jan–May) and a $10/night drop-in.
 const PICKLEBALL_PRICES: PriceSeed[] = [
   { kind: "season", label: "Full season (Sep–Jun)", amount_cents: 17500 },
-  { kind: "session", label: "Winter session ($145, Jan–May) + tax", amount_cents: 14500, window_start: "2027-01-05", window_end: "2027-05-29" },
-  { kind: "dropin", label: "Drop-in ($10 / night) + tax", amount_cents: 1000 },
+  { kind: "session", label: "Winter session (Jan–May)", amount_cents: 14500, window_start: "2027-01-05", window_end: "2027-05-29" },
+  { kind: "dropin", label: "Drop-in", amount_cents: 1000 },
 ];
 
 // Real FAITH over Fear pricing from the site: FUNdamentals (Fall) is free with an
 // optional contribution; YDBL (Winter) is $299+tax early-bird / $495+tax regular
 // (jersey extra $30–$60). Amounts here are pre-tax.
 const BASKETBALL_PRICES: PriceSeed[] = [
-  { kind: "season", label: "YDBL winter season (regular) + tax", amount_cents: 49500 },
-  { kind: "session", label: "YDBL early bird (by Nov 30) + tax", amount_cents: 29900, window_start: "2026-10-01", window_end: "2026-11-30" },
-  { kind: "dropin", label: "FUNdamentals (Fall) — free / optional donation", amount_cents: 0 },
+  {
+    kind: "session",
+    label: "YDBL winter season (regular)",
+    amount_cents: 49500,
+    window_start: "2027-01-01",
+    window_end: "2027-06-30",
+    sale_start: "2026-12-01",
+  },
+  {
+    kind: "session",
+    label: "YDBL early bird (by Nov 30)",
+    amount_cents: 29900,
+    window_start: "2027-01-01",
+    window_end: "2027-06-30",
+    sale_end: "2026-11-30",
+  },
+  {
+    kind: "session",
+    label: "FUNdamentals (Fall): free / optional donation",
+    amount_cents: 0,
+    window_start: "2026-09-01",
+    window_end: "2026-12-31",
+    sale_end: "2026-12-31",
+  },
 ];
 
 const CAMP_PRICES: PriceSeed[] = [
@@ -273,12 +297,25 @@ interface RegRow {
   status: string;
 }
 
+interface RegSeed {
+  registration: RegRow;
+  selectedDateIds: string[];
+}
+
 /**
  * Build real registration rows for a session from its exported CSV. Pickleball
  * registers the adult player; basketball/camp register the youth/camper with a
  * parent's contact details. Returns [] when no CSV maps to this venue.
  */
-function realRegistrations(program: Program, sessionId: string, priceRows: PriceRow[], locName: string): RegRow[] {
+function realRegistrations(
+  program: Program,
+  sessionId: string,
+  priceRows: PriceRow[],
+  locName: string,
+  sessionDates: ImportableSessionDate[],
+  seasonStart: string,
+  seasonEnd: string
+): RegSeed[] {
   const priceByKind = (k: string) => priceRows.find((p) => p.kind === k) ?? priceRows[0];
 
   if (program === "pickleball") {
@@ -293,6 +330,10 @@ function realRegistrations(program: Program, sessionId: string, priceRows: Price
     const iPhone = col(h, "phone number");
     const iSkill = col(h, "skill level");
     const iPkg = col(h, "game nights package");
+    const dateColumns = h
+      .map((header, index) => ({ header: normHeader(header), index }))
+      .filter(({ header }) => header.includes("drop-in/clinic game"))
+      .map(({ index }) => index);
     return rows
       .slice(1)
       .filter((r) => cell(r, iFirst) || cell(r, iLast))
@@ -300,18 +341,32 @@ function realRegistrations(program: Program, sessionId: string, priceRows: Price
         const isDrop = /drop/i.test(cell(r, iPkg));
         const price = priceByKind(isDrop ? "dropin" : "session");
         return {
-          session_id: sessionId,
-          price_option_id: price.id,
-          first_name: cell(r, iFirst),
-          last_name: cell(r, iLast),
-          email: cell(r, iEmail),
-          phone: cell(r, iPhone),
-          age_bracket: "50-64",
-          skill_level: cell(r, iSkill) || "Unspecified",
-          amount_cents: price.amount_cents,
-          payment_method: "manual",
-          status: "paid",
+          registration: {
+            session_id: sessionId,
+            price_option_id: price.id,
+            first_name: cell(r, iFirst),
+            last_name: cell(r, iLast),
+            email: cell(r, iEmail),
+            phone: cell(r, iPhone),
+            age_bracket: "50-64",
+            skill_level: cell(r, iSkill) || "Unspecified",
+            amount_cents: price.amount_cents,
+            payment_method: "manual",
+            status: "paid",
+          },
+          selectedDateIds: isDrop
+            ? mapImportedDropinDateIds(
+                dateColumns.map((index) => cell(r, index)),
+                sessionDates,
+                seasonStart,
+                seasonEnd
+              )
+            : [],
         };
+      })
+      .filter((seed) => {
+        const isDropin = seed.registration.price_option_id === priceByKind("dropin").id;
+        return !isDropin || seed.selectedDateIds.length > 0;
       });
   }
 
@@ -326,31 +381,34 @@ function realRegistrations(program: Program, sessionId: string, priceRows: Price
     const iEmail = col(h, "email");
     const iPhone = col(h, "phone number 1") >= 0 ? col(h, "phone number 1") : col(h, "phone number");
     const iSkill = col(h, "skill level");
-    const price = priceByKind("season");
+    const price = priceRows[0];
     return rows
       .slice(1)
       .filter((r) => cell(r, iFirst) || cell(r, iLast))
       .map((r) => ({
-        session_id: sessionId,
-        price_option_id: price.id,
-        first_name: cell(r, iFirst),
-        last_name: cell(r, iLast),
-        email: cell(r, iEmail),
-        phone: cell(r, iPhone),
-        age_bracket: "under18",
-        skill_level: cell(r, iSkill) || "Unspecified",
-        amount_cents: price.amount_cents,
-        payment_method: "manual",
-        status: "paid",
+        registration: {
+          session_id: sessionId,
+          price_option_id: price.id,
+          first_name: cell(r, iFirst),
+          last_name: cell(r, iLast),
+          email: cell(r, iEmail),
+          phone: cell(r, iPhone),
+          age_bracket: "under18",
+          skill_level: cell(r, iSkill) || "Unspecified",
+          amount_cents: price.amount_cents,
+          payment_method: "manual",
+          status: "paid",
+        },
+        selectedDateIds: [],
       }));
   }
 
-  // camp: one form, many venues — filter by the venue column
+  // camp: one form, many venues, filter by the venue column
   const venueKey = CAMP_CSV_VENUE[locName];
   if (!venueKey) return [];
   const files = REG_FILES.filter((f) => f.includes("Summer-Camp-Registration-Form"));
   const price = priceByKind("season");
-  const out: RegRow[] = [];
+  const out: RegSeed[] = [];
   for (const f of files) {
     const rows = parseCSV(readFileSync(resolve(REG_DIR, f), "utf8"));
     if (rows.length < 2) continue;
@@ -365,17 +423,20 @@ function realRegistrations(program: Program, sessionId: string, priceRows: Price
       if (!cell(r, iFirst) && !cell(r, iLast)) continue;
       if (!normHeader(cell(r, iVenue)).includes(venueKey)) continue;
       out.push({
-        session_id: sessionId,
-        price_option_id: price.id,
-        first_name: cell(r, iFirst),
-        last_name: cell(r, iLast),
-        email: cell(r, iEmail),
-        phone: cell(r, iPhone),
-        age_bracket: "under18",
-        skill_level: cell(r, iProg) || "Camper",
-        amount_cents: price.amount_cents,
-        payment_method: "manual",
-        status: "paid",
+        registration: {
+          session_id: sessionId,
+          price_option_id: price.id,
+          first_name: cell(r, iFirst),
+          last_name: cell(r, iLast),
+          email: cell(r, iEmail),
+          phone: cell(r, iPhone),
+          age_bracket: "under18",
+          skill_level: cell(r, iProg) || "Camper",
+          amount_cents: price.amount_cents,
+          payment_method: "manual",
+          status: "paid",
+        },
+        selectedDateIds: [],
       });
     }
   }
@@ -383,7 +444,7 @@ function realRegistrations(program: Program, sessionId: string, priceRows: Price
 }
 
 async function seedLocations(
-  programId: string,
+  programId: number,
   program: Program,
   locations: SeedLoc[],
   prices: PriceSeed[],
@@ -391,53 +452,74 @@ async function seedLocations(
   seasonEnd: string
 ) {
   for (const loc of locations) {
-    const { data: locRow, error: locErr } = await db
-      .from("locations")
-      .insert({
-        name: loc.name,
-        address: loc.address,
-        city: loc.city,
-        lat: loc.lat ?? null,
-        lng: loc.lng ?? null,
-        entry_notes: loc.entry ?? "",
-        default_capacity: CAPACITY,
-      })
-      .select()
-      .single();
-    if (locErr) throw locErr;
+    const locRes = await sexec(
+      `INSERT INTO dtl_locations (name, address, city, lat, lng, entryNotes, defaultCapacity)
+       VALUES (?,?,?,?,?,?,?)`,
+      [loc.name, loc.address, loc.city, loc.lat ?? null, loc.lng ?? null, loc.entry ?? "", CAPACITY]
+    );
+    const locId = locRes.insertId;
 
-    const { data: sessRow, error: sessErr } = await db
-      .from("sessions")
-      .insert({
-        program_id: programId,
-        location_id: locRow.id,
-        weekday: loc.weekday,
-        start_time: loc.start,
-        end_time: loc.end,
-        season_start: seasonStart,
-        season_end: seasonEnd,
-      })
-      .select()
-      .single();
-    if (sessErr) throw sessErr;
+    const sessRes = await sexec(
+      `INSERT INTO dtl_sessions (programId, locationId, weekday, startTime, endTime, seasonStart, seasonEnd)
+       VALUES (?,?,?,?,?,?,?)`,
+      [programId, locId, loc.weekday, loc.start, loc.end, seasonStart, seasonEnd]
+    );
+    const sessId = sessRes.insertId;
 
-    const { data: priceRows, error: priceErr } = await db
-      .from("price_options")
-      .insert(prices.map((p) => ({ session_id: sessRow.id, ...p })))
-      .select();
-    if (priceErr) throw priceErr;
+    const priceRows: PriceRow[] = [];
+    for (const p of prices) {
+      const r = await sexec(
+        `INSERT INTO dtl_price_options
+           (sessionId, kind, label, amountCents, windowStart, windowEnd, saleStart, saleEnd)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        [sessId, p.kind, p.label, p.amount_cents,
+         p.window_start ?? null, p.window_end ?? null, p.sale_start ?? null, p.sale_end ?? null]
+      );
+      priceRows.push({ id: String(r.insertId), kind: p.kind, amount_cents: p.amount_cents, label: p.label });
+    }
 
-    const dates = playDates(loc.weekday, seasonStart, seasonEnd).map((d) => ({
-      session_id: sessRow.id,
-      play_date: d,
+    const dates = playDates(loc.weekday, seasonStart, seasonEnd);
+    if (dates.length) {
+      await sexec(
+        `INSERT INTO dtl_session_dates (sessionId, playDate) VALUES ?`,
+        [dates.map((d) => [sessId, d])]
+      );
+    }
+    const dateRows = await sq<{ id: number; play_date: string }>(
+      `SELECT id, playDate AS play_date FROM dtl_session_dates WHERE sessionId = ? ORDER BY playDate`,
+      [sessId]
+    );
+    const importableDates: ImportableSessionDate[] = dateRows.map((d) => ({
+      id: String(d.id),
+      play_date: d.play_date,
     }));
-    const { error: dateErr } = await db.from("session_dates").insert(dates);
-    if (dateErr) throw dateErr;
 
-    const regs = realRegistrations(program, sessRow.id, priceRows as PriceRow[], loc.name);
-    if (regs.length > 0) {
-      const { error: regErr } = await db.from("registrations").insert(regs);
-      if (regErr) throw regErr;
+    const regs = realRegistrations(
+      program,
+      String(sessId),
+      priceRows,
+      loc.name,
+      importableDates,
+      seasonStart,
+      seasonEnd
+    );
+    for (const seed of regs) {
+      const r = await sexec(
+        `INSERT INTO dtl_registrations
+           (sessionId, priceOptionId, firstName, lastName, email, phone, ageBracket,
+            skillLevel, amountCents, paymentMethod, status)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        [sessId, Number(seed.registration.price_option_id), seed.registration.first_name,
+         seed.registration.last_name, seed.registration.email, seed.registration.phone,
+         seed.registration.age_bracket, seed.registration.skill_level, seed.registration.amount_cents,
+         seed.registration.payment_method, seed.registration.status]
+      );
+      if (seed.selectedDateIds.length > 0) {
+        await sexec(
+          `INSERT INTO dtl_registration_dates (registrationId, sessionDateId) VALUES ?`,
+          [seed.selectedDateIds.map((sessionDateId) => [r.insertId, Number(sessionDateId)])]
+        );
+      }
     }
     console.log(`seeded ${loc.name}: ${dates.length} dates, ${regs.length} real registrations`);
   }
@@ -445,32 +527,43 @@ async function seedLocations(
 
 async function main() {
   // Wipe previous seed data so reruns (e.g. after a network failure) don't duplicate rows.
-  // Child tables first to satisfy foreign keys.
-  for (const table of ["registrations", "session_dates", "price_options", "sessions", "locations"]) {
-    const { error } = await db.from(table).delete().not("id", "is", null);
-    if (error) throw error;
+  // Child tables first to satisfy foreign keys. Programs are kept and re-upserted.
+  for (const table of [
+    "dtl_registration_dates",
+    "dtl_coach_assignments",
+    "dtl_registrations",
+    "dtl_session_dates",
+    "dtl_price_options",
+    "dtl_sessions",
+    "dtl_locations",
+  ]) {
+    await sexec(`DELETE FROM ${table}`);
     console.log(`cleared ${table}`);
   }
 
   // Programs
   const programs = [
-    { slug: "pickleball", name: "Pickleball", description: "Leagues, games, demo days, clinics & more — for first timers, competitors, and everything in between." },
+    { slug: "pickleball", name: "Pickleball", description: "Leagues, games, demo days, clinics & more. For first timers, competitors, and everything in between." },
     { slug: "basketball", name: "FAITH over Fear Basketball", description: "A combination of league play, skills and basketball IQ development." },
     { slug: "summer-camp", name: "Summer Camp", description: "Discover. Learn. Play. Grow." },
   ];
-  const { data: progRows, error: progErr } = await db
-    .from("programs")
-    .upsert(programs, { onConflict: "slug" })
-    .select();
-  if (progErr) throw progErr;
-  const bySlug = (s: string) => progRows!.find((p) => p.slug === s)!;
+  for (const p of programs) {
+    await sexec(
+      `INSERT INTO dtl_programs (slug, name, description) VALUES (?,?,?)
+       ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description)`,
+      [p.slug, p.name, p.description]
+    );
+  }
+  const progRows = await sq<{ id: number; slug: string }>(`SELECT id, slug FROM dtl_programs`);
+  const bySlug = (s: string) => progRows.find((p) => p.slug === s)!;
 
   await seedLocations(bySlug("pickleball").id, "pickleball", PICKLEBALL_LOCATIONS, PICKLEBALL_PRICES, SEASON_START, SEASON_END);
   await seedLocations(bySlug("basketball").id, "basketball", BASKETBALL_LOCATIONS, BASKETBALL_PRICES, SEASON_START, SEASON_END);
   await seedLocations(bySlug("summer-camp").id, "camp", CAMP_LOCATIONS, CAMP_PRICES, CAMP_START, CAMP_END);
 
-  const { count } = await db.from("sessions").select("*", { count: "exact", head: true });
-  console.log(`done — ${count} sessions total`);
+  const countRow = await sq<{ c: number }>(`SELECT COUNT(*) AS c FROM dtl_sessions`);
+  console.log(`done: ${countRow[0]?.c ?? 0} sessions total`);
+  await scriptMysql().end();
 }
 
 main().catch((e) => {

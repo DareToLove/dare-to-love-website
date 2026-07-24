@@ -65,7 +65,7 @@ export function BookingSummary({
             ))}
           {(!selection.packagePerNight || selection.dates.length > 0) && (
             <p className="mt-4 text-2xl">
-              Total: <strong>{formatMoney(selection.totalCents)} +tax</strong>
+              Total: <strong>{formatMoney(selection.totalCents)}{selection.totalCents > 0 ? " +tax" : ""}</strong>
             </p>
           )}
         </>

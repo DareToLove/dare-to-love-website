@@ -85,7 +85,7 @@ export function LocationFinder({
         setLocating(false);
       },
       () => {
-        setGeoError("We couldn't get your location. Pick a city instead — that works just as well.");
+        setGeoError("We couldn't get your location. Pick a city instead. That works just as well.");
         setLocating(false);
       }
     );
@@ -188,7 +188,7 @@ export function LocationFinder({
 
       {locating && <p className="mb-6 text-lg">Finding your location…</p>}
       {geoError && <p className="mb-6 text-lg">{geoError}</p>}
-      {me && !locating && <p className="mb-6 text-lg">Sorted by distance from you — nearest first.</p>}
+      {me && !locating && <p className="mb-6 text-lg">Sorted by distance from you, nearest first.</p>}
 
       <div className="grid gap-6 md:grid-cols-2">
         {list.map((s) => (

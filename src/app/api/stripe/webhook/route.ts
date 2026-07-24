@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
-import { getSupabaseAdmin } from "@/lib/db/server";
-import { sendRegistrationEmails } from "@/lib/queries/registrations";
-import type { Registration } from "@/lib/db/types";
+import { exec } from "@/lib/db/mysql";
+import { getRegistrationById, sendRegistrationEmails } from "@/lib/queries/registrations";
 import type Stripe from "stripe";
 
 export async function POST(req: NextRequest) {
@@ -22,16 +21,11 @@ export async function POST(req: NextRequest) {
     const session = event.data.object;
     const registrationId = session.metadata?.registration_id;
     if (registrationId) {
-      const db = getSupabaseAdmin();
-      const { data } = await db
-        .from("registrations")
-        .update({ status: "paid" })
-        .eq("id", registrationId)
-        .select()
-        .single();
-      if (data) {
+      await exec(`UPDATE dtl_registrations SET status = 'paid' WHERE id = ?`, [registrationId]);
+      const reg = await getRegistrationById(registrationId);
+      if (reg) {
         try {
-          await sendRegistrationEmails(data as Registration);
+          await sendRegistrationEmails(reg);
         } catch (e) {
           console.error("webhook email failed", e);
         }

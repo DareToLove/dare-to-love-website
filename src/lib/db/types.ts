@@ -60,6 +60,8 @@ export interface PriceOption {
   amount_cents: number;
   window_start: string | null;
   window_end: string | null;
+  sale_start: string | null;
+  sale_end: string | null;
 }
 
 export interface SessionDate {

@@ -7,10 +7,10 @@
  * until then.
  *
  * Usage:
- *   npm run create-user -- <email> [password] [--role admin|vendor]
+ *   npm run create-user -- <email> [password] [--role admin|vendor] [--business-name "Name"]
  *
  *   npm run create-user -- lillian@example.com                 # admin, random temp password
- *   npm run create-user -- coach@example.com Temp1234! --role vendor
+ *   npm run create-user -- coach@example.com Temp1234! --role vendor --business-name "Coach Co."
  *
  * Requires NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local or .env.
  */
@@ -18,8 +18,9 @@ import { createClient } from "@supabase/supabase-js";
 import { readFileSync, existsSync } from "fs";
 import { resolve } from "path";
 import { randomBytes } from "crypto";
+import { sexec, scriptMysql } from "./mysql";
 
-// Minimal .env loader — same precedence as Next.js: .env.local wins over .env
+// Minimal .env loader, same precedence as Next.js: .env.local wins over .env
 for (const file of [".env.local", ".env"]) {
   const envPath = resolve(process.cwd(), file);
   if (!existsSync(envPath)) continue;
@@ -39,6 +40,7 @@ if (!url || !key) {
 // --- parse args ---
 const args = process.argv.slice(2);
 let role: "admin" | "vendor" = "admin";
+let businessName = "";
 const positional: string[] = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--role") {
@@ -48,13 +50,23 @@ for (let i = 0; i < args.length; i++) {
       process.exit(1);
     }
     role = r;
+  } else if (args[i] === "--business-name") {
+    businessName = args[++i]?.trim() ?? "";
+    if (!businessName) {
+      console.error("--business-name requires a value");
+      process.exit(1);
+    }
   } else {
     positional.push(args[i]);
   }
 }
 const email = positional[0];
 if (!email || !email.includes("@")) {
-  console.error("Usage: npm run create-user -- <email> [password] [--role admin|vendor]");
+  console.error("Usage: npm run create-user -- <email> [password] [--role admin|vendor] [--business-name \"Name\"]");
+  process.exit(1);
+}
+if (role === "vendor" && !businessName) {
+  console.error("Vendor accounts require --business-name \"Business name\"");
   process.exit(1);
 }
 
@@ -73,7 +85,7 @@ async function main() {
     email,
     password,
     email_confirm: true, // no confirmation email; they sign in right away
-    user_metadata: { must_change_password: true },
+    app_metadata: { must_change_password: true },
   });
   if (error || !data.user) {
     console.error(`Could not create user: ${error?.message ?? "unknown error"}`);
@@ -85,13 +97,30 @@ async function main() {
     .upsert({ user_id: data.user.id, role }, { onConflict: "user_id" });
   if (pErr) {
     console.error(`User created but profile insert failed: ${pErr.message}`);
+    await db.auth.admin.deleteUser(data.user.id);
     process.exit(1);
+  }
+
+  if (role === "vendor") {
+    // Vendor login stays on Supabase Auth; profile lives in the shared MySQL DB.
+    try {
+      await sexec(
+        `INSERT INTO dtl_vendors (supabaseUserId, businessName, contactEmail) VALUES (?,?,?)`,
+        [data.user.id, businessName, email]
+      );
+    } catch (e) {
+      console.error(`Vendor profile insert failed: ${String(e)}`);
+      await db.from("profiles").delete().eq("user_id", data.user.id);
+      await db.auth.admin.deleteUser(data.user.id);
+      process.exit(1);
+    }
+    await scriptMysql().end();
   }
 
   console.log("\n✅ Account created");
   console.log(`   email:    ${email}`);
   console.log(`   role:     ${role}`);
-  console.log(`   password: ${password}${generated ? "  (temporary — generated)" : "  (temporary)"}`);
+  console.log(`   password: ${password}${generated ? "  (temporary, generated)" : "  (temporary)"}`);
   console.log("\nThey sign in at /admin/login and will be required to set a new password on first sign-in.\n");
 }
 

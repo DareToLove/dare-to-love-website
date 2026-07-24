@@ -29,7 +29,7 @@ export function PageHero({
         </div>
         {image ? (
           <div className="relative min-h-72 lg:min-h-full">
-            <Image src={image} alt={imageAlt ?? ""} fill className="object-cover" sizes="(min-width: 1024px) 60vw, 100vw" />
+            <Image src={image} alt={imageAlt ?? ""} fill quality={90} className="object-cover" sizes="(min-width: 1024px) 60vw, 100vw" />
             <div className="absolute inset-0 bg-gradient-to-r from-night via-night/15 to-transparent lg:block" />
           </div>
         ) : (

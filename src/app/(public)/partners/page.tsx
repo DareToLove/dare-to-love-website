@@ -1,18 +1,29 @@
 import type { Metadata } from "next";
 /* eslint-disable @next/next/no-img-element */
 import { PageHero } from "@/components/PageHero";
-import { getSupabaseAdmin } from "@/lib/db/server";
-import type { VendorPost } from "@/lib/db/types";
+import { q } from "@/lib/db/mysql";
 
 export const metadata: Metadata = { title: "Partners | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
 
+interface PartnerPost {
+  id: string;
+  title: string;
+  body: string | null;
+  image_url: string | null;
+  link_url: string | null;
+  business_name: string;
+}
+
 export default async function PartnersPage() {
-  let posts: (VendorPost & { vendors: { business_name: string } })[] = [];
+  let posts: PartnerPost[] = [];
   try {
-    const db = getSupabaseAdmin();
-    const { data } = await db.from("vendor_posts").select("*, vendors(business_name)").eq("status", "approved").order("created_at", { ascending: false });
-    posts = (data ?? []) as typeof posts;
+    posts = await q<PartnerPost>(
+      `SELECT CAST(p.id AS CHAR) AS id, p.title, p.body, p.imageUrl AS image_url,
+              p.linkUrl AS link_url, v.businessName AS business_name
+         FROM dtl_vendor_posts p JOIN dtl_vendors v ON v.id = p.vendorId
+        WHERE p.status = 'approved' ORDER BY p.createdAt DESC`
+    );
   } catch (error) {
     console.warn(String(error));
   }
@@ -23,6 +34,8 @@ export default async function PartnersPage() {
         eyebrow="Good neighbours make great games"
         title="Community partners"
         intro="Local organizations, vendors, and places to play that help our community stay active and connected."
+        image="/images/community-group.jpg"
+        imageAlt="A diverse group of community members together outdoors"
       />
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
         <div className="mx-auto max-w-6xl">
@@ -38,7 +51,7 @@ export default async function PartnersPage() {
                 <article key={post.id} className="card-lift flex overflow-hidden rounded-xl border-2 border-ink bg-white flex-col">
                   {post.image_url && <img src={post.image_url} alt="" className="h-52 w-full border-b-2 border-ink object-cover" />}
                   <div className="flex flex-1 flex-col p-6">
-                    <p className="eyebrow text-sm text-brand">{post.vendors?.business_name}</p>
+                    <p className="eyebrow text-sm text-brand">{post.business_name}</p>
                     <h2 className="mt-2 font-display text-2xl uppercase">{post.title}</h2>
                     <p className="mt-3 flex-1 text-lg">{post.body}</p>
                     {post.link_url && <a href={post.link_url} rel="nofollow noopener" target="_blank" className="mt-6 font-bold underline decoration-2 underline-offset-4">Learn more →</a>}

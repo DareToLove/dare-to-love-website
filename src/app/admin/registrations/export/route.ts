@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q } from "@/lib/db/mysql";
 
 function csvCell(v: unknown): string {
   const s = String(v ?? "");
@@ -13,35 +13,52 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q");
+  const search = searchParams.get("q");
   const status = searchParams.get("status");
   const session = searchParams.get("session");
 
-  const db = getSupabaseAdmin();
-  let query = db
-    .from("registrations")
-    .select("*, sessions(locations(name)), price_options(label)")
-    .order("created_at", { ascending: false });
-  if (status && ["pending_payment", "paid", "cancelled"].includes(status))
-    query = query.eq("status", status);
-  if (session) query = query.eq("session_id", session);
-  if (q)
-    query = query.or(
-      `first_name.ilike.%${q}%,last_name.ilike.%${q}%,email.ilike.%${q}%,etransfer_ref.ilike.%${q}%`
-    );
-  const { data: regs, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  let sql = `SELECT r.firstName AS first_name, r.lastName AS last_name, r.email, r.phone,
+                    r.ageBracket AS age_bracket, r.skillLevel AS skill_level,
+                    l.name AS location, po.label AS package, r.amountCents AS amount_cents,
+                    r.paymentMethod AS payment_method, r.status, r.etransferRef AS etransfer_ref,
+                    r.createdAt AS created_at
+               FROM dtl_registrations r
+               JOIN dtl_sessions s ON s.id = r.sessionId
+               JOIN dtl_locations l ON l.id = s.locationId
+               JOIN dtl_price_options po ON po.id = r.priceOptionId
+              WHERE 1 = 1`;
+  const params: unknown[] = [];
+  if (status && ["pending_payment", "paid", "cancelled"].includes(status)) {
+    sql += ` AND r.status = ?`;
+    params.push(status);
+  }
+  if (session) {
+    sql += ` AND r.sessionId = ?`;
+    params.push(session);
+  }
+  if (search) {
+    sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?)`;
+    const like = `%${search}%`;
+    params.push(like, like, like, like);
+  }
+  sql += ` ORDER BY r.createdAt DESC`;
+
+  let regs: Record<string, unknown>[];
+  try {
+    regs = await q<Record<string, unknown>>(sql, params);
+  } catch (e) {
+    return NextResponse.json({ error: String(e) }, { status: 500 });
+  }
 
   const header = [
     "first_name", "last_name", "email", "phone", "age_bracket", "skill_level",
     "location", "package", "amount", "method", "status", "ref", "created_at",
   ];
-  const rows = (regs ?? []).map((r) =>
+  const rows = regs.map((r) =>
     [
       r.first_name, r.last_name, r.email, r.phone, r.age_bracket, r.skill_level,
-      (r.sessions as unknown as { locations: { name: string } })?.locations?.name ?? "",
-      (r.price_options as unknown as { label: string })?.label ?? "",
-      (r.amount_cents / 100).toFixed(2), r.payment_method, r.status,
+      r.location ?? "", r.package ?? "",
+      (Number(r.amount_cents) / 100).toFixed(2), r.payment_method, r.status,
       r.etransfer_ref ?? "", r.created_at,
     ].map(csvCell).join(",")
   );

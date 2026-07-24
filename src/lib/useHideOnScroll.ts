@@ -11,7 +11,7 @@ export function useHideOnScroll(hideAfter = 120, disabled = false) {
   const [hidden, setHidden] = useState(false);
 
   // Reset during render when `disabled` flips on (React's sanctioned
-  // "adjust state on prop change" pattern — no effect involved).
+  // "adjust state on prop change" pattern, no effect involved).
   const [prevDisabled, setPrevDisabled] = useState(disabled);
   if (disabled !== prevDisabled) {
     setPrevDisabled(disabled);

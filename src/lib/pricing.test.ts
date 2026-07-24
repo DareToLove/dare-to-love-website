@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeAmountCents } from "./pricing";
+import { computeAmountCents, isPriceOptionOnSale } from "./pricing";
 
 describe("computeAmountCents", () => {
   it("season/session ignore date count", () => {
@@ -11,5 +11,19 @@ describe("computeAmountCents", () => {
   });
   it("dropin with zero dates throws", () => {
     expect(() => computeAmountCents({ kind: "dropin", amount_cents: 1000 }, 0)).toThrow();
+  });
+});
+
+describe("isPriceOptionOnSale", () => {
+  it("allows packages without a sales window", () => {
+    expect(isPriceOptionOnSale({ sale_start: null, sale_end: null }, "2026-12-01")).toBe(true);
+  });
+
+  it("includes both sales-window boundaries", () => {
+    const option = { sale_start: "2026-10-01", sale_end: "2026-11-30" };
+    expect(isPriceOptionOnSale(option, "2026-09-30")).toBe(false);
+    expect(isPriceOptionOnSale(option, "2026-10-01")).toBe(true);
+    expect(isPriceOptionOnSale(option, "2026-11-30")).toBe(true);
+    expect(isPriceOptionOnSale(option, "2026-12-01")).toBe(false);
   });
 });

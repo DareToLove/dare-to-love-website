@@ -38,7 +38,7 @@ export function groupByMonth(isoDates: string[]): CalMonth[] {
 }
 
 /**
- * Weekday index (0=Sun) the month starts on and how many days it has —
+ * Weekday index (0=Sun) the month starts on and how many days it has,
  * everything the grid needs to place leading pads and day cells.
  */
 export function monthGrid(year: number, month: number): { firstWeekday: number; daysInMonth: number } {

@@ -31,6 +31,8 @@ export default function PoliciesPage() {
         eyebrow="Safe · Open · Accountable"
         title="Club policies"
         intro="Clear standards help everyone feel safe, respected, and ready to participate."
+        image="/images/basketball-scotiabank-arena.jpg"
+        imageAlt="A basketball arena filled with fans"
       />
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
         <div className="mx-auto max-w-6xl">

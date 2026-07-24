@@ -1,4 +1,4 @@
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q } from "@/lib/db/mysql";
 import { createVendor, setPostStatus } from "./actions";
 import type { Vendor, VendorPost } from "@/lib/db/types";
 
@@ -10,12 +10,17 @@ export default async function VendorsAdminPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
-  const db = getSupabaseAdmin();
-  const { data: vendors } = await db.from("vendors").select("*").order("business_name");
-  const { data: posts } = await db
-    .from("vendor_posts")
-    .select("*, vendors(business_name)")
-    .order("created_at", { ascending: false });
+  const vendors = await q<Vendor>(
+    `SELECT CAST(id AS CHAR) AS id, businessName AS business_name, contactEmail AS contact_email
+       FROM dtl_vendors ORDER BY businessName`
+  );
+  const posts = await q<VendorPost & { business_name: string }>(
+    `SELECT CAST(p.id AS CHAR) AS id, CAST(p.vendorId AS CHAR) AS vendor_id, p.title, p.body,
+            p.imageUrl AS image_url, p.linkUrl AS link_url, p.status, p.createdAt AS created_at,
+            v.businessName AS business_name
+       FROM dtl_vendor_posts p JOIN dtl_vendors v ON v.id = p.vendorId
+      ORDER BY p.createdAt DESC`
+  );
 
   const inputCls = "min-h-12 border-2 border-ink px-3 text-lg";
 
@@ -36,20 +41,20 @@ export default async function VendorsAdminPage({
 
       <h2 className="font-bold text-2xl mb-3">Vendor list</h2>
       <ul className="space-y-2 mb-10">
-        {((vendors ?? []) as Vendor[]).map((v) => (
+        {vendors.map((v) => (
           <li key={v.id} className="border-2 border-ink p-3 text-lg">
             <strong>{v.business_name}</strong> · {v.contact_email}
           </li>
         ))}
-        {(vendors ?? []).length === 0 && <li className="text-lg">No vendors yet.</li>}
+        {vendors.length === 0 && <li className="text-lg">No vendors yet.</li>}
       </ul>
 
       <h2 className="font-bold text-2xl mb-3">Posts</h2>
       <ul className="space-y-4">
-        {((posts ?? []) as (VendorPost & { vendors: { business_name: string } })[]).map((p) => (
+        {posts.map((p) => (
           <li key={p.id} className="border-2 border-ink p-4">
             <p className="text-lg">
-              <strong>{p.title}</strong> — {p.vendors?.business_name}
+              <strong>{p.title}</strong> ({p.business_name})
               <span className={`ml-2 font-bold ${
                 p.status === "approved" ? "text-go" :
                 p.status === "pending_approval" ? "text-amber-700" : "text-ink/50"
@@ -81,7 +86,7 @@ export default async function VendorsAdminPage({
             </div>
           </li>
         ))}
-        {(posts ?? []).length === 0 && <li className="text-lg">No posts yet.</li>}
+        {posts.length === 0 && <li className="text-lg">No posts yet.</li>}
       </ul>
     </div>
   );

@@ -10,6 +10,7 @@ const ERRORS: Record<string, string> = {
   short: "Please use at least 8 characters.",
   mismatch: "The two passwords don’t match.",
   weak: "That password was rejected. Try a longer, less common one.",
+  save: "Your password changed, but sign-in setup could not be completed. Please submit it once more.",
 };
 
 export default async function ChangePasswordPage({

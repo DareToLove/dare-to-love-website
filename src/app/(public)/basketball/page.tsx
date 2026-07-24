@@ -22,8 +22,8 @@ export default async function BasketballPage() {
         eyebrow="Confidence on and off the court"
         title="FAITH over Fear Basketball"
         intro="Skills, drills, basketball IQ, and game play for young athletes in grades 4–8."
-        image="/images/faith-over-fear-basketball.jpg"
-        imageAlt="Young basketball players and supporters sharing the excitement of a game"
+        image="/images/basketballs-court.jpg"
+        imageAlt="Two basketballs on an indoor hardwood and blue court"
       />
       <section className="court-grid px-4 py-16 sm:px-8">
         <div className="mx-auto max-w-6xl">

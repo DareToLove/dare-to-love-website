@@ -1,7 +1,9 @@
 import "server-only";
-import { getSupabaseAdmin } from "@/lib/db/server";
-import { computeSpotsByDate, regRowToCapacityInput } from "@/lib/capacity";
+import { q } from "@/lib/db/mysql";
+import { computeSpotsByDate } from "@/lib/capacity";
+import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { todayToronto } from "@/lib/dates";
+import { isPriceOptionOnSale, type SaleWindow } from "@/lib/pricing";
 
 export interface SessionCardData {
   sessionId: string;
@@ -28,75 +30,100 @@ export function formatTime(t: string): string {
   return m === 0 ? `${h12} ${ampm}` : `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
 }
 
+interface SessionRow {
+  id: string;
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  capacity: number | null;
+  loc_name: string;
+  loc_address: string;
+  loc_city: string;
+  loc_lat: number | null;
+  loc_lng: number | null;
+  loc_default_capacity: number;
+  loc_photo_url: string | null;
+  loc_entry_notes: string | null;
+}
+
 /**
  * Sessions for a program with live capacity at their next available date.
  */
 export async function getSessionsByProgram(slug: string): Promise<SessionCardData[]> {
   const today = todayToronto();
-  let supabaseAdmin;
+
+  let sessions: SessionRow[];
   try {
-    supabaseAdmin = getSupabaseAdmin();
+    sessions = await q<SessionRow>(
+      `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
+              s.capacity,
+              l.name AS loc_name, l.address AS loc_address, l.city AS loc_city,
+              l.lat AS loc_lat, l.lng AS loc_lng, l.defaultCapacity AS loc_default_capacity,
+              l.photoUrl AS loc_photo_url, l.entryNotes AS loc_entry_notes
+         FROM dtl_sessions s
+         JOIN dtl_locations l ON l.id = s.locationId
+         JOIN dtl_programs p ON p.id = s.programId
+        WHERE p.slug = ? AND s.active = 1`,
+      [slug]
+    );
   } catch (e) {
     // Not configured yet (pre-launch build/dev without keys): show empty list.
     console.warn(String(e));
     return [];
   }
-
-  const { data: sessions, error } = await supabaseAdmin
-    .from("sessions")
-    .select("*, locations(*), programs!inner(slug), price_options(*)")
-    .eq("programs.slug", slug)
-    .eq("active", true);
-  if (error) throw error;
-  if (!sessions?.length) return [];
+  if (!sessions.length) return [];
 
   const sessionIds = sessions.map((s) => s.id);
+  const placeholders = sessionIds.map(() => "?").join(",");
 
-  const { data: nextDates, error: dErr } = await supabaseAdmin
-    .from("session_dates")
-    .select("id, session_id, play_date, status")
-    .in("session_id", sessionIds)
-    .gte("play_date", today)
-    .eq("status", "available")
-    .order("play_date");
-  if (dErr) throw dErr;
+  const nextDates = await q<{ id: string; session_id: string; play_date: string }>(
+    `SELECT CAST(id AS CHAR) AS id, CAST(sessionId AS CHAR) AS session_id, playDate AS play_date
+       FROM dtl_session_dates
+      WHERE sessionId IN (${placeholders}) AND playDate >= ? AND status = 'available'
+      ORDER BY playDate`,
+    [...sessionIds, today]
+  );
 
-  const { data: regs, error: rErr } = await supabaseAdmin
-    .from("registrations")
-    .select("id, session_id, status, price_options(kind, window_start, window_end), registration_dates(session_date_id)")
-    .in("session_id", sessionIds)
-    .neq("status", "cancelled");
-  if (rErr) throw rErr;
+  const prices = await q<{ session_id: string; amount_cents: number } & SaleWindow>(
+    `SELECT CAST(sessionId AS CHAR) AS session_id, amountCents AS amount_cents,
+            saleStart AS sale_start, saleEnd AS sale_end
+       FROM dtl_price_options WHERE sessionId IN (${placeholders})`,
+    sessionIds
+  );
+
+  const regs = await loadCapacityRegs(sessionIds);
 
   return sessions.map((s) => {
-    const next = nextDates?.find((d) => d.session_id === s.id) ?? null;
-    const capacity = s.capacity ?? s.locations.default_capacity;
+    const next = nextDates.find((d) => d.session_id === s.id) ?? null;
+    const capacity = s.capacity ?? s.loc_default_capacity;
     let left = 0;
     if (next) {
-      const sessionRegs = (regs ?? []).filter((r) => r.session_id === s.id);
+      const sessionRegs = regs.filter((r) => r.session_id === s.id);
       left =
-        computeSpotsByDate(capacity, sessionRegs.map(regRowToCapacityInput), [
+        computeSpotsByDate(capacity, sessionRegs, [
           { id: next.id, play_date: next.play_date },
         ]).get(next.id) ?? 0;
     }
 
-    const prices = (s.price_options as { amount_cents: number }[]) ?? [];
-    const priceFrom = prices.length ? Math.min(...prices.map((p) => p.amount_cents)) : 0;
+    const onSale = prices.filter(
+      (price) => price.session_id === s.id && isPriceOptionOnSale(price, today)
+    );
+    const priceFrom = onSale.length ? Math.min(...onSale.map((p) => p.amount_cents)) : 0;
 
     return {
       sessionId: s.id,
-      locationName: s.locations.name,
-      address: s.locations.address,
-      city: s.locations.city,
-      lat: s.locations.lat,
-      lng: s.locations.lng,
+      locationName: s.loc_name,
+      address: s.loc_address,
+      city: s.loc_city,
+      lat: s.loc_lat,
+      lng: s.loc_lng,
       dayLabel: DAY_LABELS[s.weekday],
       timeLabel: `${formatTime(s.start_time)}–${formatTime(s.end_time)}`,
       priceFromCents: priceFrom,
       spotsLeftNext: left,
       nextDate: next?.play_date ?? null,
-      photoUrl: s.locations.photo_url ?? null,
-      entryNotes: s.locations.entry_notes ?? null,
+      photoUrl: s.loc_photo_url ?? null,
+      entryNotes: s.loc_entry_notes ?? null,
     };
   });
 }

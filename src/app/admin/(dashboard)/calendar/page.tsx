@@ -1,12 +1,34 @@
 import Link from "next/link";
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q } from "@/lib/db/mysql";
 import { toggleSessionDate, updateSession, updatePriceOption } from "./actions";
 import { formatTime } from "@/lib/queries/locations";
-import type { PriceOption, SessionDate } from "@/lib/db/types";
 
 export const dynamic = "force-dynamic";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+interface SessionRow {
+  id: string;
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  capacity: number | null;
+  location_name: string;
+  default_capacity: number;
+}
+interface DateRow {
+  id: string;
+  play_date: string;
+  status: string;
+}
+interface PriceRow {
+  id: string;
+  kind: string;
+  label: string;
+  amount_cents: number;
+  sale_start: string | null;
+  sale_end: string | null;
+}
 
 export default async function CalendarPage({
   searchParams,
@@ -14,28 +36,33 @@ export default async function CalendarPage({
   searchParams: Promise<{ session?: string; month?: string }>;
 }) {
   const { session: sessionId, month } = await searchParams;
-  const db = getSupabaseAdmin();
 
-  const { data: sessions } = await db
-    .from("sessions")
-    .select("id, weekday, start_time, end_time, capacity, locations(name, default_capacity), price_options(*)")
-    .eq("active", true)
-    .order("weekday");
+  const sessions = await q<SessionRow>(
+    `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
+            s.capacity, l.name AS location_name, l.defaultCapacity AS default_capacity
+       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
+      WHERE s.active = 1 ORDER BY s.weekday`
+  );
 
-  const selected = sessions?.find((s) => s.id === sessionId) ?? sessions?.[0] ?? null;
+  const selected = sessions.find((s) => s.id === sessionId) ?? sessions[0] ?? null;
 
-  let dates: SessionDate[] = [];
   let monthKey = month ?? "";
   if (selected) {
-    const { data: allDates } = await db
-      .from("session_dates")
-      .select("*")
-      .eq("session_id", selected.id)
-      .order("play_date");
-    const all = (allDates ?? []) as SessionDate[];
+    const all = await q<DateRow>(
+      `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status
+         FROM dtl_session_dates WHERE sessionId = ? ORDER BY playDate`,
+      [selected.id]
+    );
+    const prices = await q<PriceRow>(
+      `SELECT CAST(id AS CHAR) AS id, kind, label, amountCents AS amount_cents,
+              saleStart AS sale_start, saleEnd AS sale_end
+         FROM dtl_price_options WHERE sessionId = ?`,
+      [selected.id]
+    );
+
     const months = [...new Set(all.map((d) => d.play_date.slice(0, 7)))];
     if (!monthKey || !months.includes(monthKey)) monthKey = months[0] ?? "";
-    dates = all.filter((d) => d.play_date.startsWith(monthKey));
+    const dates = all.filter((d) => d.play_date.startsWith(monthKey));
 
     const idx = months.indexOf(monthKey);
     return (
@@ -46,10 +73,9 @@ export default async function CalendarPage({
           <label htmlFor="session" className="font-bold text-lg">Location:</label>
           <select id="session" name="session" defaultValue={selected.id}
             className="min-h-12 border-2 border-ink px-3 text-lg max-w-full">
-            {sessions!.map((s) => (
+            {sessions.map((s) => (
               <option key={s.id} value={s.id}>
-                {(s.locations as unknown as { name: string }).name} — {DAY_LABELS[s.weekday]}{" "}
-                {formatTime(s.start_time)}
+                {s.location_name}, {DAY_LABELS[s.weekday]} {formatTime(s.start_time)}
               </option>
             ))}
           </select>
@@ -106,7 +132,7 @@ export default async function CalendarPage({
           </div>
           <div>
             <label htmlFor="capacity" className="block font-bold">
-              Capacity (blank = default {(selected.locations as unknown as { default_capacity: number }).default_capacity})
+              Capacity (blank = default {selected.default_capacity})
             </label>
             <input id="capacity" name="capacity" type="number" min={1}
               defaultValue={selected.capacity ?? ""}
@@ -117,7 +143,7 @@ export default async function CalendarPage({
 
         <h2 className="font-display text-2xl uppercase mt-10 mb-4">Prices</h2>
         <div className="space-y-3 max-w-2xl">
-          {(selected.price_options as PriceOption[]).map((p) => (
+          {prices.map((p) => (
             <form key={p.id} action={updatePriceOption}
               className="flex flex-wrap items-end gap-3 border-2 border-ink p-3">
               <input type="hidden" name="priceOptionId" value={p.id} />
@@ -132,6 +158,18 @@ export default async function CalendarPage({
                   defaultValue={(p.amount_cents / 100).toFixed(2)}
                   className="min-h-12 border-2 border-ink px-2 text-lg w-28" />
               </div>
+              <div>
+                <label className="block font-bold" htmlFor={`sale-start-${p.id}`}>On sale</label>
+                <input id={`sale-start-${p.id}`} name="saleStart" type="date"
+                  defaultValue={p.sale_start ?? ""}
+                  className="min-h-12 border-2 border-ink px-2 text-lg" />
+              </div>
+              <div>
+                <label className="block font-bold" htmlFor={`sale-end-${p.id}`}>Sale ends</label>
+                <input id={`sale-end-${p.id}`} name="saleEnd" type="date"
+                  defaultValue={p.sale_end ?? ""}
+                  className="min-h-12 border-2 border-ink px-2 text-lg" />
+              </div>
               <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Save</button>
             </form>
           ))}
@@ -143,7 +181,7 @@ export default async function CalendarPage({
   return (
     <div>
       <h1 className="font-display text-3xl uppercase mb-6">Calendar & sessions</h1>
-      <p className="text-xl">No sessions yet — seed the database first.</p>
+      <p className="text-xl">No sessions yet. Seed the database first.</p>
     </div>
   );
 }

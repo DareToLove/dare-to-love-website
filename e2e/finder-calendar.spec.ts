@@ -11,7 +11,7 @@ test.describe("court finder", () => {
     const search = page.getByPlaceholder(/search by court or city/i);
     await expect(search).toBeInViewport();
 
-    // Scroll to the bottom of the list — the filter bar must not hide.
+    // Scroll to the bottom of the list, the filter bar must not hide.
     await page.mouse.wheel(0, 4000);
     await page.waitForTimeout(400); // let any scroll handler settle
     await expect(search).toBeInViewport();
@@ -42,7 +42,7 @@ test.describe("drop-in calendar", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/pickleball");
     await page.getByTestId("court-card").first().getByRole("link", { name: /register|join/i }).click();
-    await page.getByRole("heading", { name: /register —/i }).waitFor();
+    await page.getByRole("heading", { name: /register:/i }).waitFor();
     // Drop-in is the per-night package.
     await page.locator("label", { hasText: "/night" }).first().click();
     await page.getByText("Pick your night(s):").waitFor();

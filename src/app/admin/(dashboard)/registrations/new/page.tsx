@@ -1,6 +1,6 @@
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q } from "@/lib/db/mysql";
 import { createManualRegistration } from "../actions";
-import { AGE_BRACKETS, SKILL_LEVELS, type PriceOption } from "@/lib/db/types";
+import { AGE_BRACKETS, SKILL_LEVELS } from "@/lib/db/types";
 
 export const dynamic = "force-dynamic";
 
@@ -10,12 +10,22 @@ export default async function NewRegistrationPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
-  const db = getSupabaseAdmin();
-  const { data: sessions } = await db
-    .from("sessions")
-    .select("id, weekday, locations(name), price_options(*)")
-    .eq("active", true)
-    .order("weekday");
+  const sessions = await q<{ id: string; location_name: string }>(
+    `SELECT CAST(s.id AS CHAR) AS id, l.name AS location_name
+       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
+      WHERE s.active = 1 ORDER BY s.weekday`
+  );
+  const priceOptions = await q<{
+    id: string;
+    session_id: string;
+    kind: string;
+    label: string;
+    amount_cents: number;
+  }>(
+    `SELECT CAST(id AS CHAR) AS id, CAST(sessionId AS CHAR) AS session_id, kind, label,
+            amountCents AS amount_cents
+       FROM dtl_price_options`
+  );
 
   const inputCls = "w-full min-h-12 border-2 border-ink px-3 text-lg";
   const labelCls = "block font-bold text-lg mb-1";
@@ -68,9 +78,9 @@ export default async function NewRegistrationPage({
         <div>
           <label className={labelCls} htmlFor="sessionId">Location</label>
           <select id="sessionId" name="sessionId" className={inputCls}>
-            {(sessions ?? []).map((s) => (
+            {sessions.map((s) => (
               <option key={s.id} value={s.id}>
-                {(s.locations as unknown as { name: string }).name}
+                {s.location_name}
               </option>
             ))}
           </select>
@@ -79,12 +89,12 @@ export default async function NewRegistrationPage({
         <div>
           <label className={labelCls} htmlFor="priceOptionId">Package</label>
           <select id="priceOptionId" name="priceOptionId" className={inputCls}>
-            {(sessions ?? []).flatMap((s) =>
-              (s.price_options as PriceOption[])
-                .filter((p) => p.kind !== "dropin")
+            {sessions.flatMap((s) =>
+              priceOptions
+                .filter((p) => p.session_id === s.id && p.kind !== "dropin")
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {(s.locations as unknown as { name: string }).name} — {p.label} (${(p.amount_cents / 100).toFixed(0)})
+                    {s.location_name}, {p.label} (${(p.amount_cents / 100).toFixed(0)})
                   </option>
                 ))
             )}
@@ -96,7 +106,7 @@ export default async function NewRegistrationPage({
 
         <label className="flex items-center gap-3 text-lg">
           <input type="checkbox" name="markPaid" className="h-6 w-6 accent-[#e22b2b]" defaultChecked />
-          Payment already received — mark paid
+          Payment already received, mark paid
         </label>
 
         <button className="min-h-12 px-6 border-2 border-ink bg-brand text-white font-bold text-lg">

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Who We Are | DARE to LOVE Sports Clu
 
 const MILESTONES = [
   { year: "1999", text: "Founded as Corporate Sports Inc., promoting team spirit and wellness through sports." },
-  { year: "2001–04", text: "The DARE values — Discipline, Attitude, Respect, Effort — take shape through community basketball camps." },
+  { year: "2001–04", text: "The DARE values (Discipline, Attitude, Respect, Effort) take shape through community basketball camps." },
   { year: "2011", text: "The program relaunches as The DARE Sports Academy." },
   { year: "2013", text: "DARE to LOVE Sports Club becomes an independent non-profit in Mississauga." },
   { year: "2015", text: "The club adopts the Steve Nash Youth Basketball Program." },
@@ -20,6 +20,8 @@ export default function WhoWeArePage() {
         eyebrow="Community first · Since 1999"
         title="Sport with purpose"
         intro="We use sport to build confidence, character, wellness, and a stronger sense of belonging for youth and adults."
+        image="/images/our-story-team.jpg"
+        imageAlt="A group gathered around a laptop, working together"
       />
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
         <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[0.85fr_1.15fr]">
@@ -43,7 +45,7 @@ export default function WhoWeArePage() {
         <div className="mx-auto mt-12 max-w-6xl rounded-2xl border-2 border-black bg-sun p-7 md:p-10">
           <p className="eyebrow text-ink/70">Our mission</p>
           <p className="mt-4 max-w-4xl font-display text-2xl uppercase leading-tight md:text-3xl">
-            To instill virtues and values in youth and adults through engaging sports programs —
+            To instill virtues and values in youth and adults through engaging sports programs,
             fostering personal growth, community involvement, and a deeper relationship with God.
           </p>
         </div>

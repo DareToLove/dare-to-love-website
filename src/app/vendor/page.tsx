@@ -1,5 +1,5 @@
 import { requireRole } from "@/lib/auth";
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q, one } from "@/lib/db/mysql";
 import { upsertPost } from "./actions";
 import { signOut } from "@/app/admin/login/actions";
 import type { VendorPost } from "@/lib/db/types";
@@ -13,16 +13,22 @@ export default async function VendorPage({
 }) {
   const { userId } = await requireRole("vendor");
   const { error, edit } = await searchParams;
-  const db = getSupabaseAdmin();
 
-  const { data: vendor } = await db.from("vendors").select("*").eq("user_id", userId).single();
-  const { data: posts } = await db
-    .from("vendor_posts")
-    .select("*")
-    .eq("vendor_id", vendor?.id ?? "")
-    .order("created_at", { ascending: false });
+  const vendor = await one<{ id: string; business_name: string }>(
+    `SELECT CAST(id AS CHAR) AS id, businessName AS business_name
+       FROM dtl_vendors WHERE supabaseUserId = ?`,
+    [userId]
+  );
+  const posts = vendor
+    ? await q<VendorPost>(
+        `SELECT CAST(id AS CHAR) AS id, CAST(vendorId AS CHAR) AS vendor_id, title, body,
+                imageUrl AS image_url, linkUrl AS link_url, status, createdAt AS created_at
+           FROM dtl_vendor_posts WHERE vendorId = ? ORDER BY createdAt DESC`,
+        [vendor.id]
+      )
+    : [];
 
-  const editing = ((posts ?? []) as VendorPost[]).find((p) => p.id === edit) ?? null;
+  const editing = posts.find((p) => p.id === edit) ?? null;
   const inputCls = "w-full min-h-12 border-2 border-ink px-3 text-lg";
   const labelCls = "block font-bold text-lg mb-1";
 
@@ -30,7 +36,7 @@ export default async function VendorPage({
     <div className="mx-auto max-w-3xl px-4 py-12">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
         <h1 className="font-display text-3xl uppercase">
-          Partner portal — {vendor?.business_name}
+          Partner portal: {vendor?.business_name}
         </h1>
         <form action={signOut}>
           <button className="text-lg underline underline-offset-4">Sign out</button>
@@ -71,7 +77,7 @@ export default async function VendorPage({
 
       <h2 className="font-bold text-2xl mb-3">Your posts</h2>
       <ul className="space-y-3">
-        {((posts ?? []) as VendorPost[]).map((p) => (
+        {posts.map((p) => (
           <li key={p.id} className="border-2 border-ink p-4 text-lg">
             <div className="flex flex-wrap justify-between gap-2">
               <strong>{p.title}</strong>
@@ -88,7 +94,7 @@ export default async function VendorPage({
             </a>
           </li>
         ))}
-        {(posts ?? []).length === 0 && <li className="text-lg">No posts yet.</li>}
+        {posts.length === 0 && <li className="text-lg">No posts yet.</li>}
       </ul>
     </div>
   );

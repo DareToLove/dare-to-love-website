@@ -3,26 +3,29 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { getSupabaseAdmin } from "@/lib/db/server";
-import { insertRegistration, sendRegistrationEmails } from "@/lib/queries/registrations";
-import type { AgeBracket, Registration } from "@/lib/db/types";
+import { exec } from "@/lib/db/mysql";
+import {
+  insertRegistration,
+  getRegistrationById,
+  sendRegistrationEmails,
+} from "@/lib/queries/registrations";
+import type { AgeBracket } from "@/lib/db/types";
 
 export async function markPaid(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("registrationId"));
-  const db = getSupabaseAdmin();
-  const { data } = await db
-    .from("registrations")
-    .update({ status: "paid" })
-    .eq("id", id)
-    .eq("status", "pending_payment")
-    .select()
-    .single();
-  if (data) {
-    try {
-      await sendRegistrationEmails(data as Registration);
-    } catch (e) {
-      console.error("mark-paid email failed", e);
+  const res = await exec(
+    `UPDATE dtl_registrations SET status = 'paid' WHERE id = ? AND status = 'pending_payment'`,
+    [id]
+  );
+  if (res.affectedRows > 0) {
+    const reg = await getRegistrationById(id);
+    if (reg) {
+      try {
+        await sendRegistrationEmails(reg);
+      } catch (e) {
+        console.error("mark-paid email failed", e);
+      }
     }
   }
   revalidatePath("/admin/registrations");
@@ -31,8 +34,7 @@ export async function markPaid(formData: FormData) {
 export async function cancelRegistration(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("registrationId"));
-  const db = getSupabaseAdmin();
-  await db.from("registrations").update({ status: "cancelled" }).eq("id", id);
+  await exec(`UPDATE dtl_registrations SET status = 'cancelled' WHERE id = ?`, [id]);
   revalidatePath("/admin/registrations");
 }
 

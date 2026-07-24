@@ -56,7 +56,8 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
       <div className="flex items-center justify-between gap-5 border-t-2 border-ink bg-court p-5">
         <div>
           <p className="text-xl font-bold">
-            From {formatMoney(s.priceFromCents)} <span className="text-base font-normal">+ tax</span>
+            From {formatMoney(s.priceFromCents)}{" "}
+            {s.priceFromCents > 0 && <span className="text-base font-normal">+ tax</span>}
           </p>
           <div className="mt-1">
             <AvailabilityBadge spots={s.spotsLeftNext} openLabel="Open" />

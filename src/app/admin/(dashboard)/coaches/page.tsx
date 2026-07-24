@@ -1,12 +1,19 @@
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q } from "@/lib/db/mysql";
 import { upsertCoach, deleteCoach, toggleAssignment } from "./actions";
 import { formatTime } from "@/lib/queries/locations";
 import { todayToronto } from "@/lib/dates";
-import type { Coach, SessionDate } from "@/lib/db/types";
+import type { Coach } from "@/lib/db/types";
 
 export const dynamic = "force-dynamic";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+interface SessionRow {
+  id: string;
+  weekday: number;
+  start_time: string;
+  location_name: string;
+}
 
 export default async function CoachesPage({
   searchParams,
@@ -14,36 +21,35 @@ export default async function CoachesPage({
   searchParams: Promise<{ coach?: string; session?: string }>;
 }) {
   const { coach: coachId, session: sessionId } = await searchParams;
-  const db = getSupabaseAdmin();
 
-  const { data: coaches } = await db.from("coaches").select("*").order("name");
-  const { data: sessions } = await db
-    .from("sessions")
-    .select("id, weekday, start_time, locations(name)")
-    .eq("active", true)
-    .order("weekday");
+  const coaches = await q<Coach>(
+    `SELECT CAST(id AS CHAR) AS id, name, email, phone FROM dtl_coaches ORDER BY name`
+  );
+  const sessions = await q<SessionRow>(
+    `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, l.name AS location_name
+       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
+      WHERE s.active = 1 ORDER BY s.weekday`
+  );
 
-  const selCoach = (coaches as Coach[] | null)?.find((c) => c.id === coachId) ?? null;
-  const selSession = sessions?.find((s) => s.id === sessionId) ?? sessions?.[0] ?? null;
+  const selCoach = coaches.find((c) => c.id === coachId) ?? null;
+  const selSession = sessions.find((s) => s.id === sessionId) ?? sessions[0] ?? null;
 
-  let dates: (SessionDate & { assigned: boolean })[] = [];
+  let dates: { id: string; play_date: string; status: string; assigned: boolean }[] = [];
   if (selCoach && selSession) {
-    const { data: dateRows } = await db
-      .from("session_dates")
-      .select("*")
-      .eq("session_id", selSession.id)
-      .gte("play_date", todayToronto())
-      .order("play_date")
-      .limit(20);
-    const { data: assignments } = await db
-      .from("coach_assignments")
-      .select("session_date_id")
-      .eq("coach_id", selCoach.id);
-    const assignedIds = new Set((assignments ?? []).map((a) => a.session_date_id));
-    dates = ((dateRows ?? []) as SessionDate[]).map((d) => ({
-      ...d,
-      assigned: assignedIds.has(d.id),
-    }));
+    const dateRows = await q<{ id: string; play_date: string; status: string }>(
+      `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status
+         FROM dtl_session_dates
+        WHERE sessionId = ? AND playDate >= ?
+        ORDER BY playDate LIMIT 20`,
+      [selSession.id, todayToronto()]
+    );
+    const assignments = await q<{ session_date_id: string }>(
+      `SELECT CAST(sessionDateId AS CHAR) AS session_date_id
+         FROM dtl_coach_assignments WHERE coachId = ?`,
+      [selCoach.id]
+    );
+    const assignedIds = new Set(assignments.map((a) => a.session_date_id));
+    dates = dateRows.map((d) => ({ ...d, assigned: assignedIds.has(d.id) }));
   }
 
   const inputCls = "min-h-12 border-2 border-ink px-3 text-lg";
@@ -62,7 +68,7 @@ export default async function CoachesPage({
 
       <h2 className="font-bold text-2xl mb-3">Coach list</h2>
       <ul className="space-y-2 mb-10 max-w-2xl">
-        {((coaches ?? []) as Coach[]).map((c) => (
+        {coaches.map((c) => (
           <li key={c.id} className="flex items-center justify-between gap-3 border-2 border-ink p-3 text-lg">
             <span>
               <strong>{c.name}</strong>
@@ -83,7 +89,7 @@ export default async function CoachesPage({
             </span>
           </li>
         ))}
-        {(coaches ?? []).length === 0 && <li className="text-lg">No coaches yet.</li>}
+        {coaches.length === 0 && <li className="text-lg">No coaches yet.</li>}
       </ul>
 
       {selCoach && selSession && (
@@ -93,10 +99,9 @@ export default async function CoachesPage({
             <input type="hidden" name="coach" value={selCoach.id} />
             <label htmlFor="session" className="font-bold text-lg">Location:</label>
             <select id="session" name="session" defaultValue={selSession.id} className={inputCls}>
-              {sessions!.map((s) => (
+              {sessions.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {(s.locations as unknown as { name: string }).name} — {DAY_LABELS[s.weekday]}{" "}
-                  {formatTime(s.start_time)}
+                  {s.location_name}, {DAY_LABELS[s.weekday]} {formatTime(s.start_time)}
                 </option>
               ))}
             </select>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSupabaseAdmin } from "@/lib/db/server";
+import { q } from "@/lib/db/mysql";
 import { RowActions } from "@/components/RowActions";
 
 export const dynamic = "force-dynamic";
@@ -9,30 +9,55 @@ export default async function RegistrationsPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; session?: string }>;
 }) {
-  const { q, status, session } = await searchParams;
-  const db = getSupabaseAdmin();
+  const { q: search, status, session } = await searchParams;
 
-  const { data: sessions } = await db
-    .from("sessions")
-    .select("id, locations(name)")
-    .order("weekday");
+  const sessions = await q<{ id: string; location_name: string }>(
+    `SELECT CAST(s.id AS CHAR) AS id, l.name AS location_name
+       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
+      ORDER BY s.weekday`
+  );
 
-  let query = db
-    .from("registrations")
-    .select("*, sessions(locations(name)), price_options(label)")
-    .order("created_at", { ascending: false })
-    .limit(300);
-  if (status && ["pending_payment", "paid", "cancelled"].includes(status))
-    query = query.eq("status", status);
-  if (session) query = query.eq("session_id", session);
-  if (q)
-    query = query.or(
-      `first_name.ilike.%${q}%,last_name.ilike.%${q}%,email.ilike.%${q}%,etransfer_ref.ilike.%${q}%`
-    );
-  const { data: regs } = await query;
+  let sql = `SELECT CAST(r.id AS CHAR) AS id, r.firstName AS first_name, r.lastName AS last_name,
+                    r.email, r.phone, r.amountCents AS amount_cents, r.status,
+                    r.paymentMethod AS payment_method, r.etransferRef AS etransfer_ref,
+                    l.name AS location_name, po.label AS package_label
+               FROM dtl_registrations r
+               JOIN dtl_sessions s ON s.id = r.sessionId
+               JOIN dtl_locations l ON l.id = s.locationId
+               JOIN dtl_price_options po ON po.id = r.priceOptionId
+              WHERE 1 = 1`;
+  const params: unknown[] = [];
+  if (status && ["pending_payment", "paid", "cancelled"].includes(status)) {
+    sql += ` AND r.status = ?`;
+    params.push(status);
+  }
+  if (session) {
+    sql += ` AND r.sessionId = ?`;
+    params.push(session);
+  }
+  if (search) {
+    sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?)`;
+    const like = `%${search}%`;
+    params.push(like, like, like, like);
+  }
+  sql += ` ORDER BY r.createdAt DESC LIMIT 300`;
+
+  const regs = await q<{
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    phone: string;
+    amount_cents: number;
+    status: string;
+    payment_method: string;
+    etransfer_ref: string | null;
+    location_name: string;
+    package_label: string;
+  }>(sql, params);
 
   const exportParams = new URLSearchParams();
-  if (q) exportParams.set("q", q);
+  if (search) exportParams.set("q", search);
   if (status) exportParams.set("status", status);
   if (session) exportParams.set("session", session);
 
@@ -53,7 +78,7 @@ export default async function RegistrationsPage({
       </div>
 
       <form method="get" className="flex flex-wrap gap-3 mb-6">
-        <input name="q" defaultValue={q ?? ""} placeholder="Search name, email or ref code"
+        <input name="q" defaultValue={search ?? ""} placeholder="Search name, email or ref code"
           className="min-h-12 border-2 border-ink px-3 text-lg flex-1 min-w-60" />
         <select name="status" defaultValue={status ?? ""}
           className="min-h-12 border-2 border-ink px-3 text-lg">
@@ -65,9 +90,9 @@ export default async function RegistrationsPage({
         <select name="session" defaultValue={session ?? ""}
           className="min-h-12 border-2 border-ink px-3 text-lg">
           <option value="">All locations</option>
-          {(sessions ?? []).map((s) => (
+          {sessions.map((s) => (
             <option key={s.id} value={s.id}>
-              {(s.locations as unknown as { name: string }).name}
+              {s.location_name}
             </option>
           ))}
         </select>
@@ -88,18 +113,14 @@ export default async function RegistrationsPage({
             </tr>
           </thead>
           <tbody>
-            {(regs ?? []).map((r) => (
+            {regs.map((r) => (
               <tr key={r.id} className="border-b border-ink/15 align-top">
                 <td className="px-2 py-3">
                   <strong>{r.first_name} {r.last_name}</strong>
                   <span className="block text-base text-ink/70">{r.email} · {r.phone}</span>
                 </td>
-                <td className="px-2 py-3">
-                  {(r.sessions as unknown as { locations: { name: string } })?.locations?.name}
-                </td>
-                <td className="px-2 py-3">
-                  {(r.price_options as unknown as { label: string })?.label}
-                </td>
+                <td className="px-2 py-3">{r.location_name}</td>
+                <td className="px-2 py-3">{r.package_label}</td>
                 <td className="px-2 py-3">${(r.amount_cents / 100).toFixed(2)}</td>
                 <td className="px-2 py-3">
                   {r.status === "paid" && <span className="text-go font-bold">Paid</span>}
@@ -108,7 +129,7 @@ export default async function RegistrationsPage({
                   )}
                   {r.status === "cancelled" && <span className="text-ink/50">Cancelled</span>}
                 </td>
-                <td className="px-2 py-3">{r.etransfer_ref ?? "—"}</td>
+                <td className="px-2 py-3">{r.etransfer_ref ?? "-"}</td>
                 <td className="px-2 py-3">
                   <RowActions registrationId={r.id} status={r.status}
                     name={`${r.first_name} ${r.last_name}`} />
@@ -117,7 +138,7 @@ export default async function RegistrationsPage({
             ))}
           </tbody>
         </table>
-        {(regs ?? []).length === 0 && <p className="text-xl py-8">No registrations match.</p>}
+        {regs.length === 0 && <p className="text-xl py-8">No registrations match.</p>}
       </div>
     </div>
   );

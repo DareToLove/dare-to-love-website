@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getSupabaseAdmin } from "@/lib/db/server";
-import { sessionSummaryFor } from "@/lib/queries/registrations";
-import type { Registration } from "@/lib/db/types";
+import { getRegistrationById, sessionSummaryFor } from "@/lib/queries/registrations";
 import { Button } from "@/components/Button";
 
 export const metadata: Metadata = { title: "Registration confirmed | DARE to LOVE Sports Club" };
@@ -14,14 +12,12 @@ export default async function ConfirmedPage({
   params: Promise<{ registrationId: string }>;
 }) {
   const { registrationId } = await params;
-  const db = getSupabaseAdmin();
-  const { data } = await db.from("registrations").select("*").eq("id", registrationId).single();
-  if (!data) notFound();
-  const reg = data as Registration;
+  const reg = await getRegistrationById(registrationId);
+  if (!reg) notFound();
   const summary = await sessionSummaryFor(reg);
   if (!summary) notFound();
 
-  const money = `$${(reg.amount_cents / 100).toFixed(2)} +tax`;
+  const money = reg.amount_cents === 0 ? "Free" : `$${(reg.amount_cents / 100).toFixed(2)} +tax`;
   const isPendingEtransfer = reg.status === "pending_payment" && reg.payment_method === "etransfer";
   const isProcessingCard = reg.status === "pending_payment" && reg.payment_method === "stripe";
 
@@ -36,7 +32,7 @@ export default async function ConfirmedPage({
         <p className="font-bold text-xl">{summary.locationName}</p>
         <p>{summary.dayLabel} · {summary.timeLabel}</p>
         <p>{summary.address}{summary.entryNotes ? ` · ${summary.entryNotes}` : ""}</p>
-        <p>Package: {summary.packageLabel} — {money}</p>
+        <p>Package: {summary.packageLabel}, {money}</p>
       </div>
 
       {isPendingEtransfer && (
@@ -58,7 +54,7 @@ export default async function ConfirmedPage({
 
       {isProcessingCard && (
         <p className="mt-8 text-lg border-2 border-ink p-6">
-          Your card payment is processing — you&apos;ll get a confirmation email shortly.
+          Your card payment is processing. You&apos;ll get a confirmation email shortly.
         </p>
       )}
 
