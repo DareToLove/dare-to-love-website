@@ -2,21 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
-import { one, exec } from "@/lib/db/mysql";
-
-async function vendorFor(userId: string): Promise<string | undefined> {
-  const v = await one<{ id: string }>(
-    `SELECT CAST(id AS CHAR) AS id FROM dtl_vendors WHERE supabaseUserId = ?`,
-    [userId]
-  );
-  return v?.id;
-}
+import { requireVendor } from "@/lib/auth";
+import { exec } from "@/lib/db/mysql";
 
 export async function upsertPost(formData: FormData) {
-  const { userId } = await requireRole("vendor");
-  const vendorId = await vendorFor(userId);
-  if (!vendorId) redirect("/admin/login");
+  const vendor = await requireVendor();
+  // Pending and rejected partners get no post form, but the action is still a
+  // public endpoint — the status check has to live here too.
+  if (!vendor.vendorId || vendor.status !== "approved") redirect("/vendor");
+  const vendorId = vendor.vendorId;
 
   const id = String(formData.get("id") ?? "");
   const title = String(formData.get("title") ?? "").trim();

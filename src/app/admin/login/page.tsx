@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { signIn } from "./actions";
 import { Button } from "@/components/Button";
 
-export const metadata: Metadata = { title: "Sign in | DARE to LOVE Sports Club" };
+// Staff-only, reachable by typing the URL. The role check in signInAs() is the
+// actual control; noindex just keeps the page out of search results.
+export const metadata: Metadata = {
+  title: "Staff sign in | DARE to LOVE Sports Club",
+  robots: { index: false, follow: false },
+};
 
 export default async function LoginPage({
   searchParams,

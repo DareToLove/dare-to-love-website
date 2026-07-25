@@ -18,6 +18,10 @@ const wrap = (body: string) => `
 
 const money = (cents: number) => cents === 0 ? "Free" : `$${(cents / 100).toFixed(2)} +tax`;
 
+/** Escapes text typed by the public before it goes into an email body. */
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 export function confirmationHtml(reg: Registration, s: SessionSummary): string {
   return wrap(`
   <h2>You're registered, ${reg.first_name}!</h2>
@@ -40,6 +44,42 @@ export function etransferInstructionsHtml(reg: Registration, s: SessionSummary):
     <li>Put this code in the message field: <strong style="font-size: 22px;">${reg.etransfer_ref}</strong></li>
   </ol>
   <p>Package: ${s.packageLabel}</p>`);
+}
+
+export interface VendorApplicationSummary {
+  businessName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  website: string | null;
+  description: string;
+}
+
+export function vendorApplicationReceivedHtml(v: VendorApplicationSummary): string {
+  return wrap(`
+  <h2>Thanks, ${esc(v.contactName)} — we got your application</h2>
+  <p>We've received the partner application for <strong>${esc(v.businessName)}</strong>.
+  Someone from the club reviews these by hand, so give us a few days.</p>
+  <p>Your sign-in is already set up with the password you chose. Once you're approved
+  you can post to our Partners page from the partner portal.</p>`);
+}
+
+export function adminNewVendorApplicationHtml(v: VendorApplicationSummary): string {
+  return wrap(`
+  <h2>New partner application: ${esc(v.businessName)}</h2>
+  <p><strong>${esc(v.contactName)}</strong><br/>
+  ${esc(v.email)} · ${esc(v.phone)}${v.website ? `<br/>${esc(v.website)}` : ""}</p>
+  <p>${esc(v.description)}</p>
+  <p>Approve or decline it under Vendors in the admin dashboard.</p>`);
+}
+
+export function vendorApprovedHtml(businessName: string, loginUrl: string): string {
+  return wrap(`
+  <h2>${esc(businessName)} is now a DARE to LOVE partner</h2>
+  <p>Your partner account is approved. Sign in with the email and password you chose
+  when you applied:</p>
+  <p><a href="${loginUrl}" style="color: #e22b2b; font-weight: bold;">${loginUrl}</a></p>
+  <p>Posts you submit show up on our public Partners page once the club approves them.</p>`);
 }
 
 export function adminNewRegistrationHtml(

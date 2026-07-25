@@ -29,6 +29,7 @@ export function Footer() {
             <li><Link href="/who-we-are" className={linkClass}>Our Story</Link></li>
             <li><Link href="/volunteer" className={linkClass}>Volunteer</Link></li>
             <li><Link href="/partners" className={linkClass}>Partners</Link></li>
+            <li><Link href="/partners/join" className={linkClass}>Become a partner</Link></li>
             <li><Link href="/policies" className={linkClass}>Policies</Link></li>
             <li><Link href="/privacy" className={linkClass}>Privacy</Link></li>
           </ul>
@@ -45,6 +46,9 @@ export function Footer() {
             <a href="https://www.instagram.com/daretolovesportsclub/" className={linkClass}>Instagram</a>
             <a href="https://www.youtube.com/@DAREtoLOVESportsFaithOverFear" className={linkClass}>YouTube</a>
           </div>
+          <p className="mt-6">
+            <Link href="/vendor/login" className={linkClass}>Partner sign in</Link>
+          </p>
         </div>
       </div>
       <div className="border-t border-white/15 px-5 py-5 text-center text-sm text-white/60">

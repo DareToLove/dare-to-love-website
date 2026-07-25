@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
-import { signOut } from "@/app/admin/login/actions";
+import { signOut } from "@/lib/auth-actions";
 
 const NAV = [
   { href: "/admin", label: "Today" },

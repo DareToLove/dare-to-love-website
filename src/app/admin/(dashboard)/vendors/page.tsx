@@ -1,5 +1,5 @@
 import { q } from "@/lib/db/mysql";
-import { createVendor, setPostStatus } from "./actions";
+import { createVendor, setPostStatus, setVendorStatus } from "./actions";
 import type { Vendor, VendorPost } from "@/lib/db/types";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +11,11 @@ export default async function VendorsAdminPage({
 }) {
   const { error } = await searchParams;
   const vendors = await q<Vendor>(
-    `SELECT CAST(id AS CHAR) AS id, businessName AS business_name, contactEmail AS contact_email
+    `SELECT CAST(id AS CHAR) AS id, businessName AS business_name, contactEmail AS contact_email,
+            contactName AS contact_name, phone, website, description, status, createdAt AS created_at
        FROM dtl_vendors ORDER BY businessName`
   );
+  const pending = vendors.filter((v) => v.status === "pending");
   const posts = await q<VendorPost & { business_name: string }>(
     `SELECT CAST(p.id AS CHAR) AS id, CAST(p.vendorId AS CHAR) AS vendor_id, p.title, p.body,
             p.imageUrl AS image_url, p.linkUrl AS link_url, p.status, p.createdAt AS created_at,
@@ -31,6 +33,48 @@ export default async function VendorsAdminPage({
         <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
       )}
 
+      <h2 className="font-bold text-2xl mb-3">
+        Applications {pending.length > 0 && <span className="text-brand">({pending.length})</span>}
+      </h2>
+      <ul className="space-y-4 mb-10">
+        {pending.map((v) => (
+          <li key={v.id} className="border-2 border-ink p-4">
+            <p className="text-lg">
+              <strong>{v.business_name}</strong>
+              {v.contact_name && <> · {v.contact_name}</>}
+            </p>
+            <p className="text-base mt-1">
+              {v.contact_email}
+              {v.phone && <> · {v.phone}</>}
+            </p>
+            {v.website && (
+              <p className="text-base mt-1">
+                <a href={v.website} target="_blank" rel="nofollow noopener"
+                  className="underline underline-offset-4">{v.website}</a>
+              </p>
+            )}
+            {v.description && <p className="text-base mt-2">{v.description}</p>}
+            <div className="mt-3 flex gap-2">
+              <form action={setVendorStatus}>
+                <input type="hidden" name="vendorId" value={v.id} />
+                <input type="hidden" name="status" value="approved" />
+                <button className="min-h-10 px-3 border-2 border-go text-go font-bold hover:bg-go hover:text-white">
+                  Approve
+                </button>
+              </form>
+              <form action={setVendorStatus}>
+                <input type="hidden" name="vendorId" value={v.id} />
+                <input type="hidden" name="status" value="rejected" />
+                <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
+                  Decline
+                </button>
+              </form>
+            </div>
+          </li>
+        ))}
+        {pending.length === 0 && <li className="text-lg">No applications waiting.</li>}
+      </ul>
+
       <h2 className="font-bold text-2xl mb-3">Create vendor account</h2>
       <form action={createVendor} className="flex flex-wrap gap-3 mb-10">
         <input name="businessName" placeholder="Business name" required className={inputCls} />
@@ -42,8 +86,16 @@ export default async function VendorsAdminPage({
       <h2 className="font-bold text-2xl mb-3">Vendor list</h2>
       <ul className="space-y-2 mb-10">
         {vendors.map((v) => (
-          <li key={v.id} className="border-2 border-ink p-3 text-lg">
-            <strong>{v.business_name}</strong> · {v.contact_email}
+          <li key={v.id} className="border-2 border-ink p-3 text-lg flex flex-wrap justify-between gap-2">
+            <span>
+              <strong>{v.business_name}</strong> · {v.contact_email}
+            </span>
+            <span className={`font-bold ${
+              v.status === "approved" ? "text-go" :
+              v.status === "pending" ? "text-amber-700" : "text-ink/50"
+            }`}>
+              {v.status}
+            </span>
           </li>
         ))}
         {vendors.length === 0 && <li className="text-lg">No vendors yet.</li>}

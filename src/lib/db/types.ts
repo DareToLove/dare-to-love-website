@@ -96,11 +96,19 @@ export interface Coach {
   phone: string;
 }
 
+export type VendorStatus = "pending" | "approved" | "rejected";
+
 export interface Vendor {
   id: string;
   user_id: string | null;
   business_name: string;
   contact_email: string;
+  contact_name: string | null;
+  phone: string | null;
+  website: string | null;
+  description: string | null;
+  status: VendorStatus;
+  created_at: string;
 }
 
 export type VendorPostStatus = "draft" | "pending_approval" | "approved" | "archived";

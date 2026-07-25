@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 /* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
+import { Button } from "@/components/Button";
 import { q } from "@/lib/db/mysql";
 
 export const metadata: Metadata = { title: "Partners | DARE to LOVE Sports Club" };
@@ -22,7 +24,8 @@ export default async function PartnersPage() {
       `SELECT CAST(p.id AS CHAR) AS id, p.title, p.body, p.imageUrl AS image_url,
               p.linkUrl AS link_url, v.businessName AS business_name
          FROM dtl_vendor_posts p JOIN dtl_vendors v ON v.id = p.vendorId
-        WHERE p.status = 'approved' ORDER BY p.createdAt DESC`
+        WHERE p.status = 'approved' AND v.status = 'approved'
+        ORDER BY p.createdAt DESC`
     );
   } catch (error) {
     console.warn(String(error));
@@ -60,6 +63,26 @@ export default async function PartnersPage() {
               ))}
             </div>
           )}
+
+          <div className="mt-16 flex flex-col gap-6 rounded-2xl border-2 border-ink bg-brand-tint p-8 md:flex-row md:items-center md:justify-between md:p-10">
+            <div className="max-w-2xl">
+              <p className="eyebrow text-brand">Local business?</p>
+              <h2 className="mt-3 font-display text-3xl uppercase">Become a partner</h2>
+              <p className="mt-4 text-xl">
+                Approved partners post straight to this page, in front of players across
+                Mississauga, Brampton, and Bolton.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 md:shrink-0">
+              <Button href="/partners/join" size="lg">Apply to join</Button>
+              <Link
+                href="/vendor/login"
+                className="text-center text-lg font-bold underline decoration-2 underline-offset-4"
+              >
+                Partner sign in
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     </>

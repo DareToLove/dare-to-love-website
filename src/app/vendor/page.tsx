@@ -1,30 +1,86 @@
-import { requireRole } from "@/lib/auth";
-import { q, one } from "@/lib/db/mysql";
+import { requireVendor } from "@/lib/auth";
+import { q } from "@/lib/db/mysql";
 import { upsertPost } from "./actions";
-import { signOut } from "@/app/admin/login/actions";
+import { signOut } from "@/lib/auth-actions";
 import type { VendorPost } from "@/lib/db/types";
 
 export const dynamic = "force-dynamic";
+
+function Shell({
+  businessName,
+  children,
+}: {
+  businessName: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-12">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+        <h1 className="font-display text-3xl uppercase">
+          Partner portal{businessName ? `: ${businessName}` : ""}
+        </h1>
+        <form action={signOut}>
+          <button className="text-lg underline underline-offset-4">Sign out</button>
+        </form>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default async function VendorPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string; edit?: string }>;
 }) {
-  const { userId } = await requireRole("vendor");
+  const vendor = await requireVendor();
   const { error, edit } = await searchParams;
 
-  const vendor = await one<{ id: string; business_name: string }>(
-    `SELECT CAST(id AS CHAR) AS id, businessName AS business_name
-       FROM dtl_vendors WHERE supabaseUserId = ?`,
-    [userId]
-  );
-  const posts = vendor
+  if (vendor.status === "pending") {
+    return (
+      <Shell businessName={vendor.businessName}>
+        <div className="border-2 border-ink bg-sun p-6 text-lg">
+          <h2 className="font-display text-2xl uppercase">Your application is being reviewed</h2>
+          <p className="mt-3">
+            Someone from the club reads every application by hand. We&rsquo;ll email you as
+            soon as you&rsquo;re approved, and posting opens up right here.
+          </p>
+          <p className="mt-3">
+            Need to reach us sooner? Email{" "}
+            <a href="mailto:daretolovesportsclub@yahoo.com" className="underline underline-offset-4">
+              daretolovesportsclub@yahoo.com
+            </a>{" "}
+            or text 416-712-9992.
+          </p>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (vendor.status === "rejected") {
+    return (
+      <Shell businessName={vendor.businessName}>
+        <div className="border-2 border-ink p-6 text-lg">
+          <h2 className="font-display text-2xl uppercase">This partner account is closed</h2>
+          <p className="mt-3">
+            We aren&rsquo;t able to take this partnership forward right now. If you think
+            that&rsquo;s a mistake, email{" "}
+            <a href="mailto:daretolovesportsclub@yahoo.com" className="underline underline-offset-4">
+              daretolovesportsclub@yahoo.com
+            </a>{" "}
+            and we&rsquo;ll take another look.
+          </p>
+        </div>
+      </Shell>
+    );
+  }
+
+  const posts = vendor.vendorId
     ? await q<VendorPost>(
         `SELECT CAST(id AS CHAR) AS id, CAST(vendorId AS CHAR) AS vendor_id, title, body,
                 imageUrl AS image_url, linkUrl AS link_url, status, createdAt AS created_at
            FROM dtl_vendor_posts WHERE vendorId = ? ORDER BY createdAt DESC`,
-        [vendor.id]
+        [vendor.vendorId]
       )
     : [];
 
@@ -33,16 +89,7 @@ export default async function VendorPage({
   const labelCls = "block font-bold text-lg mb-1";
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
-      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-        <h1 className="font-display text-3xl uppercase">
-          Partner portal: {vendor?.business_name}
-        </h1>
-        <form action={signOut}>
-          <button className="text-lg underline underline-offset-4">Sign out</button>
-        </form>
-      </div>
-
+    <Shell businessName={vendor.businessName}>
       {error && (
         <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
       )}
@@ -96,6 +143,6 @@ export default async function VendorPage({
         ))}
         {posts.length === 0 && <li className="text-lg">No posts yet.</li>}
       </ul>
-    </div>
+    </Shell>
   );
 }
