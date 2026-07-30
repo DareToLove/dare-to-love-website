@@ -10,6 +10,8 @@ import {
   resolveServiceType,
   type VendorApplicationInput,
 } from "@/lib/vendor-application";
+import { isDraftKey } from "@/lib/application-drafts";
+import { deleteDraft } from "@/lib/queries/application-drafts";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
 import {
   vendorApplicationReceivedHtml,
@@ -125,6 +127,10 @@ export async function submitVendorApplication(formData: FormData) {
       adminNewVendorApplicationHtml(summary)
     );
   }
+
+  // The application exists now, so it is no longer an unfinished one.
+  const draftKey = s("draftKey");
+  if (isDraftKey(draftKey)) await deleteDraft(draftKey);
 
   redirect("/partners/join?submitted=1");
 }

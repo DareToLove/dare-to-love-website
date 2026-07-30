@@ -4,6 +4,7 @@ import { PageHero } from "@/components/PageHero";
 import { Button } from "@/components/Button";
 import { submitVendorApplication } from "./actions";
 import { ServiceTypeField } from "@/components/ServiceTypeField";
+import { ApplicationDraftAutosave } from "@/components/ApplicationDraftAutosave";
 import { ADDRESS_MAX, DESCRIPTION_MAX, SERVICE_AREA_MAX } from "@/lib/vendor-application";
 
 export const metadata: Metadata = {
@@ -83,7 +84,13 @@ export default async function PartnerJoinPage({
             </p>
           )}
 
-          <form action={submitVendorApplication} className="space-y-6 rounded-2xl border-2 border-ink bg-white p-6 md:p-10">
+          {/* data-clarity-mask: session replay must never capture what someone
+              types into this form. Keep it on any replacement. */}
+          <form
+            action={submitVendorApplication}
+            data-clarity-mask="true"
+            className="space-y-6 rounded-2xl border-2 border-ink bg-white p-6 md:p-10"
+          >
             <div>
               <label className={labelCls} htmlFor="businessName">Business name</label>
               <input id="businessName" name="businessName" required maxLength={200} className={inputCls} />
@@ -165,6 +172,8 @@ export default async function PartnerJoinPage({
                   autoComplete="new-password" className={inputCls} />
               </div>
             </fieldset>
+
+            <ApplicationDraftAutosave />
 
             {/* Honeypot: hidden from people, catnip for bots. */}
             <input

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRosterForDate } from "@/lib/queries/roster";
+import { purgeOldDrafts } from "@/lib/queries/application-drafts";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
 import { esc } from "@/lib/email/templates";
 import { todayToronto, formatDateLong } from "@/lib/dates";
@@ -10,12 +11,16 @@ export async function GET(req: NextRequest) {
   if (!secret || auth !== `Bearer ${secret}`)
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
+  // Unfinished applications hold contact details from people who never signed
+  // up for anything, so they expire. Runs before any early return below.
+  const purged = await purgeOldDrafts();
+
   const admin = adminNotifyEmail();
-  if (!admin) return NextResponse.json({ skipped: "no ADMIN_NOTIFY_EMAIL" });
+  if (!admin) return NextResponse.json({ purged, skipped: "no ADMIN_NOTIFY_EMAIL" });
 
   const day = todayToronto();
   const rosters = await getRosterForDate(day);
-  if (rosters.length === 0) return NextResponse.json({ skipped: "no locations today" });
+  if (rosters.length === 0) return NextResponse.json({ purged, skipped: "no locations today" });
 
   const sections = rosters
     .map((r) => {
@@ -48,5 +53,5 @@ export async function GET(req: NextRequest) {
   </div>`;
 
   await sendEmail(admin, `Rosters for ${formatDateLong(day)}`, html);
-  return NextResponse.json({ sent: true, locations: rosters.length });
+  return NextResponse.json({ sent: true, locations: rosters.length, purged });
 }

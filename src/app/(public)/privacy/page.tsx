@@ -8,6 +8,7 @@ const ITEMS = [
   ["How we use it", "We use your information to confirm your spot, communicate schedule changes, and safely run attendance."],
   ["How payments work", "Stripe processes card payments; we never see or store your card number. E-transfers are matched using a reference code."],
   ["What we never do", "We do not sell your information or share it outside the club and the partners needed to deliver your program."],
+  ["How we improve the site", "We use Microsoft Clarity to see which parts of the site people use and where they get stuck. It records clicks and scrolling on our public pages. What you type into a form is hidden from it, and staff pages are never recorded."],
 ];
 
 export default function PrivacyPage() {

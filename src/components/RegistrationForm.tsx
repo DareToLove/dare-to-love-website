@@ -128,8 +128,11 @@ export function RegistrationForm({
         <BookingSummary court={court} selection={selection} />
       </aside>
 
+      {/* data-clarity-mask: session replay must never capture a player's name,
+          email, or phone number. Keep it on any replacement. */}
       <form
         onSubmit={(e) => e.preventDefault()}
+        data-clarity-mask="true"
         className="space-y-10 pb-24 lg:order-1 lg:col-span-3 lg:pb-0"
       >
       {/* Package */}

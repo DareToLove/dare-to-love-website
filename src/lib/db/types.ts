@@ -116,6 +116,24 @@ export interface Vendor {
   created_at: string;
 }
 
+/** A partner application someone started on /partners/join and never sent. */
+export interface ApplicationDraft {
+  id: string;
+  draft_key: string;
+  business_name: string | null;
+  service_type: string | null;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  address: string | null;
+  service_area: string | null;
+  business_number: string | null;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type VendorPostStatus = "draft" | "pending_approval" | "approved" | "archived";
 
 export interface VendorPost {
