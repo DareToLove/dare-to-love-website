@@ -47,7 +47,10 @@ export default async function VendorPage({
           </p>
           <p className="mt-3">
             Need to reach us sooner? Email{" "}
-            <a href="mailto:daretolovesportsclub@yahoo.com" className="underline underline-offset-4">
+            <a
+              href="mailto:daretolovesportsclub@yahoo.com"
+              className="break-words underline underline-offset-4"
+            >
               daretolovesportsclub@yahoo.com
             </a>{" "}
             or text 416-712-9992.
@@ -65,7 +68,10 @@ export default async function VendorPage({
           <p className="mt-3">
             We aren&rsquo;t able to take this partnership forward right now. If you think
             that&rsquo;s a mistake, email{" "}
-            <a href="mailto:daretolovesportsclub@yahoo.com" className="underline underline-offset-4">
+            <a
+              href="mailto:daretolovesportsclub@yahoo.com"
+              className="break-words underline underline-offset-4"
+            >
               daretolovesportsclub@yahoo.com
             </a>{" "}
             and we&rsquo;ll take another look.

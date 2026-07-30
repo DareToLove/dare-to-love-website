@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
 
@@ -67,6 +68,13 @@ export default function ContactPage() {
                 ))}
               </ul>
             </div>
+            <p className="mt-7 text-lg">
+              Reaching out about your business? Interested in becoming a partner?{" "}
+              <Link href="/partners/join" className="font-bold underline decoration-2 underline-offset-4">
+                Join our application
+              </Link>{" "}
+              instead &mdash; it goes straight to the person who reviews them.
+            </p>
           </div>
         </div>
       </section>

@@ -6,6 +6,8 @@ import { exec, one } from "@/lib/db/mysql";
 import {
   validateVendorApplication,
   normalizeWebsite,
+  normalizeBusinessNumber,
+  resolveServiceType,
   type VendorApplicationInput,
 } from "@/lib/vendor-application";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
@@ -29,10 +31,15 @@ export async function submitVendorApplication(formData: FormData) {
 
   const input: VendorApplicationInput = {
     businessName: s("businessName").trim(),
+    serviceType: s("serviceType"),
+    serviceTypeOther: s("serviceTypeOther"),
     contactName: s("contactName").trim(),
     email: s("email").trim().toLowerCase(),
     phone: s("phone").trim(),
     website: s("website"),
+    address: s("address").trim(),
+    serviceArea: s("serviceArea").trim(),
+    businessNumber: s("businessNumber"),
     description: s("description").trim(),
     password: s("password"),
     confirm: s("confirm"),
@@ -43,6 +50,12 @@ export async function submitVendorApplication(formData: FormData) {
 
   const website = normalizeWebsite(input.website);
   if (website === false) fail("That website address doesn't look right.");
+  // validateVendorApplication already rejected the unusable values; these calls
+  // are here for the normalized form the database should hold.
+  const serviceType = resolveServiceType(input.serviceType, input.serviceTypeOther);
+  if (serviceType === false) fail("Please choose the type of service you provide.");
+  const businessNumber = normalizeBusinessNumber(input.businessNumber);
+  if (businessNumber === false) fail("That business number doesn't look right.");
 
   const taken = await one<{ id: string }>(
     `SELECT CAST(id AS CHAR) AS id FROM dtl_vendors WHERE contactEmail = ?`,
@@ -69,8 +82,9 @@ export async function submitVendorApplication(formData: FormData) {
   await db.from("profiles").insert({ user_id: userId, role: "vendor" });
   await exec(
     `INSERT INTO dtl_vendors
-       (supabaseUserId, businessName, contactEmail, contactName, phone, website, description, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
+       (supabaseUserId, businessName, contactEmail, contactName, phone, website, description,
+        serviceType, address, serviceArea, businessNumber, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
     [
       userId,
       input.businessName,
@@ -79,6 +93,10 @@ export async function submitVendorApplication(formData: FormData) {
       input.phone,
       website,
       input.description,
+      serviceType,
+      input.address,
+      input.serviceArea,
+      businessNumber,
     ]
   );
 
@@ -89,6 +107,10 @@ export async function submitVendorApplication(formData: FormData) {
     phone: input.phone,
     website,
     description: input.description,
+    serviceType,
+    address: input.address,
+    serviceArea: input.serviceArea,
+    businessNumber,
   };
   await sendEmail(
     input.email,

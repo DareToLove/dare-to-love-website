@@ -107,6 +107,11 @@ export interface Vendor {
   phone: string | null;
   website: string | null;
   description: string | null;
+  /** Null on vendors created before self-registration, and on admin-created ones. */
+  service_type: string | null;
+  address: string | null;
+  service_area: string | null;
+  business_number: string | null;
   status: VendorStatus;
   created_at: string;
 }

@@ -1,4 +1,5 @@
 import type { Registration } from "@/lib/db/types";
+import { formatPriceWithHst, formatTotalWithHst } from "@/lib/tax";
 
 export interface SessionSummary {
   locationName: string;
@@ -16,15 +17,15 @@ const wrap = (body: string) => `
   <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
 </div>`;
 
-const money = (cents: number) => cents === 0 ? "Free" : `$${(cents / 100).toFixed(2)} +tax`;
+const money = formatPriceWithHst;
 
 /** Escapes text typed by the public before it goes into an email body. */
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function confirmationHtml(reg: Registration, s: SessionSummary): string {
   return wrap(`
-  <h2>You're registered, ${reg.first_name}!</h2>
+  <h2>You're registered, ${esc(reg.first_name)}!</h2>
   <p><strong>${s.locationName}</strong><br/>
   ${s.dayLabel} · ${s.timeLabel}<br/>
   ${s.address}${s.entryNotes ? `<br/>${s.entryNotes}` : ""}</p>
@@ -35,12 +36,12 @@ export function confirmationHtml(reg: Registration, s: SessionSummary): string {
 
 export function etransferInstructionsHtml(reg: Registration, s: SessionSummary): string {
   return wrap(`
-  <h2>One step left, ${reg.first_name}: send your e-transfer</h2>
+  <h2>One step left, ${esc(reg.first_name)}: send your e-transfer</h2>
   <p>Your spot at <strong>${s.locationName}</strong> (${s.dayLabel} · ${s.timeLabel}) is saved
   as <strong>pending</strong> and confirmed once your transfer arrives.</p>
   <ol>
-    <li>Send an Interac e-Transfer of <strong>${money(reg.amount_cents)}</strong>
-        to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
+    <li>Send an Interac e-Transfer of <strong>${formatTotalWithHst(reg.amount_cents)}</strong>
+        (${money(reg.amount_cents)}) to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
     <li>Put this code in the message field: <strong style="font-size: 22px;">${reg.etransfer_ref}</strong></li>
   </ol>
   <p>Package: ${s.packageLabel}</p>`);
@@ -53,6 +54,10 @@ export interface VendorApplicationSummary {
   phone: string;
   website: string | null;
   description: string;
+  serviceType: string;
+  address: string;
+  serviceArea: string;
+  businessNumber: string | null;
 }
 
 export function vendorApplicationReceivedHtml(v: VendorApplicationSummary): string {
@@ -67,8 +72,12 @@ export function vendorApplicationReceivedHtml(v: VendorApplicationSummary): stri
 export function adminNewVendorApplicationHtml(v: VendorApplicationSummary): string {
   return wrap(`
   <h2>New partner application: ${esc(v.businessName)}</h2>
+  <p><strong>${esc(v.serviceType)}</strong></p>
   <p><strong>${esc(v.contactName)}</strong><br/>
   ${esc(v.email)} · ${esc(v.phone)}${v.website ? `<br/>${esc(v.website)}` : ""}</p>
+  <p>${esc(v.address)}<br/>
+  Serves: ${esc(v.serviceArea)}<br/>
+  Business number: ${v.businessNumber ? esc(v.businessNumber) : "<em>not given</em>"}</p>
   <p>${esc(v.description)}</p>
   <p>Approve or decline it under Vendors in the admin dashboard.</p>`);
 }
@@ -90,8 +99,8 @@ export function adminNewRegistrationHtml(
 ): string {
   return wrap(`
   <h2>New registration: ${s.locationName}</h2>
-  <p><strong>${reg.first_name} ${reg.last_name}</strong> (${reg.age_bracket}, ${reg.skill_level})<br/>
-  ${reg.email} · ${reg.phone}</p>
+  <p><strong>${esc(reg.first_name)} ${esc(reg.last_name)}</strong> (${reg.age_bracket}, ${esc(reg.skill_level)})<br/>
+  ${esc(reg.email)} · ${esc(reg.phone)}</p>
   <p>Package: ${s.packageLabel}, ${money(reg.amount_cents)}<br/>
   Payment: ${reg.payment_method}, <strong>${reg.status === "paid" ? "PAID" : "PENDING"}</strong>
   ${reg.etransfer_ref ? `(ref ${reg.etransfer_ref})` : ""}</p>

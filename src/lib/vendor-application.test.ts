@@ -2,15 +2,23 @@ import { describe, it, expect } from "vitest";
 import {
   validateVendorApplication,
   normalizeWebsite,
+  normalizeBusinessNumber,
+  resolveServiceType,
+  OTHER_SERVICE_TYPE,
   type VendorApplicationInput,
 } from "./vendor-application";
 
 const valid: VendorApplicationInput = {
   businessName: "Bolton Paddle Co.",
+  serviceType: "Sports equipment & apparel",
+  serviceTypeOther: "",
   contactName: "Jamie Lee",
   email: "jamie@boltonpaddle.ca",
   phone: "905-555-0142",
   website: "boltonpaddle.ca",
+  address: "12 King St W, Bolton, ON L7E 1C7",
+  serviceArea: "Bolton, Brampton, Caledon",
+  businessNumber: "123456789",
   description: "We string paddles and sell court shoes in Bolton.",
   password: "goodpass1",
   confirm: "goodpass1",
@@ -25,8 +33,22 @@ describe("validateVendorApplication", () => {
     expect(validateVendorApplication({ ...valid, website: "" })).toBeNull();
   });
 
+  it("accepts a blank business number", () => {
+    expect(validateVendorApplication({ ...valid, businessNumber: "" })).toBeNull();
+  });
+
   it("requires a business name", () => {
     expect(validateVendorApplication({ ...valid, businessName: "  " })).toMatch(/business name/i);
+  });
+
+  it("requires a service type", () => {
+    expect(validateVendorApplication({ ...valid, serviceType: "" })).toMatch(/type of service/i);
+  });
+
+  it("requires the typed value when the service type is Other", () => {
+    expect(
+      validateVendorApplication({ ...valid, serviceType: OTHER_SERVICE_TYPE, serviceTypeOther: " " })
+    ).toMatch(/type of service/i);
   });
 
   it("requires a contact name", () => {
@@ -39,6 +61,20 @@ describe("validateVendorApplication", () => {
 
   it("requires a 10-digit phone", () => {
     expect(validateVendorApplication({ ...valid, phone: "555-0142" })).toMatch(/phone/i);
+  });
+
+  it("requires a business address", () => {
+    expect(validateVendorApplication({ ...valid, address: "  " })).toMatch(/address/i);
+  });
+
+  it("requires an area served", () => {
+    expect(validateVendorApplication({ ...valid, serviceArea: "" })).toMatch(/areas you serve/i);
+  });
+
+  it("rejects a business number that is not a registry format", () => {
+    expect(validateVendorApplication({ ...valid, businessNumber: "12345" })).toMatch(
+      /business number/i
+    );
   });
 
   it("requires a description", () => {
@@ -65,6 +101,49 @@ describe("validateVendorApplication", () => {
     expect(validateVendorApplication({ ...valid, website: "javascript:alert(1)" })).toMatch(
       /website/i
     );
+  });
+});
+
+describe("resolveServiceType", () => {
+  it("returns a category straight from the list", () => {
+    expect(resolveServiceType("Health & wellness", "")).toBe("Health & wellness");
+  });
+
+  it("stores what they typed instead of the word Other", () => {
+    expect(resolveServiceType(OTHER_SERVICE_TYPE, " Physiotherapy ")).toBe("Physiotherapy");
+  });
+
+  it("rejects a category that is not on the list", () => {
+    expect(resolveServiceType("Crypto mining", "")).toBe(false);
+  });
+
+  it("rejects Other with nothing typed", () => {
+    expect(resolveServiceType(OTHER_SERVICE_TYPE, "")).toBe(false);
+  });
+
+  it("rejects an over-long typed category", () => {
+    expect(resolveServiceType(OTHER_SERVICE_TYPE, "x".repeat(121))).toBe(false);
+  });
+});
+
+describe("normalizeBusinessNumber", () => {
+  it("returns null for blank input", () => {
+    expect(normalizeBusinessNumber("")).toBeNull();
+    expect(normalizeBusinessNumber("   ")).toBeNull();
+  });
+
+  it("accepts the 9-digit business number", () => {
+    expect(normalizeBusinessNumber("123 456 789")).toBe("123456789");
+  });
+
+  it("accepts a full CRA program account", () => {
+    expect(normalizeBusinessNumber("123456789-rt0001")).toBe("123456789RT0001");
+  });
+
+  it("rejects anything else", () => {
+    expect(normalizeBusinessNumber("12345")).toBe(false);
+    expect(normalizeBusinessNumber("ABCDEFGHI")).toBe(false);
+    expect(normalizeBusinessNumber("123456789RT")).toBe(false);
   });
 });
 

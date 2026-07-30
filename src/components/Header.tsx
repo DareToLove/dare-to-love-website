@@ -12,6 +12,7 @@ const NAV = [
   { href: "/summer-camp", label: "Summer Camp" },
   { href: "/who-we-are", label: "Our Story" },
   { href: "/volunteer", label: "Volunteer" },
+  { href: "/partners", label: "Partners" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -38,11 +39,13 @@ export function Header() {
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
         <Link href="/" className="flex shrink-0 items-center gap-3 rounded-none" onClick={() => setOpen(false)}>
-          <Image src="/logo-white.png" alt="DARE to LOVE Sports Club" width={150} height={44} className="h-11 w-auto" priority />
+          <Image src="/logo-white.png" alt="DARE to LOVE Sports Club" width={150} height={44} className="h-9 w-auto xl:h-11" priority />
         </Link>
-        <nav className="hidden items-center gap-5 font-nav lg:flex" aria-label="Main navigation">
+        {/* Seven links plus the Register button only fit a 1024px laptop once the
+            spacing and type step down; they go back up at xl. */}
+        <nav className="hidden items-center gap-3 font-nav lg:flex xl:gap-5" aria-label="Main navigation">
           {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="text-[1.02rem] font-semibold hover:text-sun">
+            <Link key={item.href} href={item.href} className="text-[0.95rem] font-semibold hover:text-sun xl:text-[1.02rem]">
               {item.label}
             </Link>
           ))}

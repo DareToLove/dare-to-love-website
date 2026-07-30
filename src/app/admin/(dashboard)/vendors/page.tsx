@@ -12,7 +12,9 @@ export default async function VendorsAdminPage({
   const { error } = await searchParams;
   const vendors = await q<Vendor>(
     `SELECT CAST(id AS CHAR) AS id, businessName AS business_name, contactEmail AS contact_email,
-            contactName AS contact_name, phone, website, description, status, createdAt AS created_at
+            contactName AS contact_name, phone, website, description, serviceType AS service_type,
+            address, serviceArea AS service_area, businessNumber AS business_number,
+            status, createdAt AS created_at
        FROM dtl_vendors ORDER BY businessName`
   );
   const pending = vendors.filter((v) => v.status === "pending");
@@ -43,6 +45,7 @@ export default async function VendorsAdminPage({
               <strong>{v.business_name}</strong>
               {v.contact_name && <> · {v.contact_name}</>}
             </p>
+            {v.service_type && <p className="text-base mt-1 font-bold">{v.service_type}</p>}
             <p className="text-base mt-1">
               {v.contact_email}
               {v.phone && <> · {v.phone}</>}
@@ -53,6 +56,13 @@ export default async function VendorsAdminPage({
                   className="underline underline-offset-4">{v.website}</a>
               </p>
             )}
+            {/* The verification details: what to check before approving. */}
+            {v.address && <p className="text-base mt-1">{v.address}</p>}
+            {v.service_area && <p className="text-base mt-1">Serves: {v.service_area}</p>}
+            <p className="text-base mt-1">
+              Business number:{" "}
+              {v.business_number ?? <span className="text-ink/60">not given</span>}
+            </p>
             {v.description && <p className="text-base mt-2">{v.description}</p>}
             <div className="mt-3 flex gap-2">
               <form action={setVendorStatus}>

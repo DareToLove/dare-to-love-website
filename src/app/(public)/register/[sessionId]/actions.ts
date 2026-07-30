@@ -75,11 +75,17 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
           price_data: {
             currency: "cad",
             unit_amount: amountCents,
+            // Posted prices are pre-tax, so Stripe adds HST on top rather than
+            // carving it out of the amount. Automatic tax needs an address to
+            // decide the rate from.
+            tax_behavior: "exclusive",
             product_data: { name: `${locName}: ${priceOption.label}` },
           },
           quantity: 1,
         },
       ],
+      automatic_tax: { enabled: true },
+      billing_address_collection: "required",
       customer_email: registration.email,
       metadata: { registration_id: registration.id },
       success_url: `${site}/register/confirmed/${registration.id}`,

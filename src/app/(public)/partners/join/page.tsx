@@ -3,7 +3,8 @@ import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { Button } from "@/components/Button";
 import { submitVendorApplication } from "./actions";
-import { DESCRIPTION_MAX } from "@/lib/vendor-application";
+import { ServiceTypeField } from "@/components/ServiceTypeField";
+import { ADDRESS_MAX, DESCRIPTION_MAX, SERVICE_AREA_MAX } from "@/lib/vendor-application";
 
 export const metadata: Metadata = {
   title: "Become a partner | DARE to LOVE Sports Club",
@@ -87,13 +88,14 @@ export default async function PartnerJoinPage({
               <label className={labelCls} htmlFor="businessName">Business name</label>
               <input id="businessName" name="businessName" required maxLength={200} className={inputCls} />
             </div>
+            <ServiceTypeField inputCls={inputCls} labelCls={labelCls} />
             <div className="grid gap-6 sm:grid-cols-2">
               <div>
                 <label className={labelCls} htmlFor="contactName">Your name</label>
                 <input id="contactName" name="contactName" required maxLength={200} autoComplete="name" className={inputCls} />
               </div>
               <div>
-                <label className={labelCls} htmlFor="phone">Phone</label>
+                <label className={labelCls} htmlFor="phone">Business phone</label>
                 <input id="phone" name="phone" type="tel" required autoComplete="tel" className={inputCls} />
               </div>
             </div>
@@ -107,6 +109,30 @@ export default async function PartnerJoinPage({
                   Website <span className="font-normal text-ink/60">(optional)</span>
                 </label>
                 <input id="website" name="website" placeholder="example.com" className={inputCls} />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="address">Business address</label>
+              <input id="address" name="address" required maxLength={ADDRESS_MAX}
+                autoComplete="street-address" placeholder="12 King St W, Bolton, ON L7E 1C7"
+                className={inputCls} />
+            </div>
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <label className={labelCls} htmlFor="serviceArea">Areas you serve</label>
+                <input id="serviceArea" name="serviceArea" required maxLength={SERVICE_AREA_MAX}
+                  placeholder="Mississauga, Brampton, Bolton" className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="businessNumber">
+                  Business number <span className="font-normal text-ink/60">(optional)</span>
+                </label>
+                <input id="businessNumber" name="businessNumber" maxLength={40}
+                  placeholder="123456789" className={inputCls} />
+                <p className="mt-2 text-base text-ink/70">
+                  Your Ontario business number or HST number. It helps us confirm your
+                  business quickly.
+                </p>
               </div>
             </div>
             <div>

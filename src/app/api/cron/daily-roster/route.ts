@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRosterForDate } from "@/lib/queries/roster";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
+import { esc } from "@/lib/email/templates";
 import { todayToronto, formatDateLong } from "@/lib/dates";
 
 export async function GET(req: NextRequest) {
@@ -21,9 +22,9 @@ export async function GET(req: NextRequest) {
       const rows = r.players
         .map(
           (p) =>
-            `<tr><td style="padding:4px 8px;">${p.name}</td><td style="padding:4px 8px;">${p.skill}</td>` +
+            `<tr><td style="padding:4px 8px;">${esc(p.name)}</td><td style="padding:4px 8px;">${esc(p.skill)}</td>` +
             `<td style="padding:4px 8px;">${p.status === "paid" ? "✓ paid" : `⚠ pending (${p.method})`}</td>` +
-            `<td style="padding:4px 8px;">${p.phone}</td></tr>`
+            `<td style="padding:4px 8px;">${esc(p.phone)}</td></tr>`
         )
         .join("");
       return `

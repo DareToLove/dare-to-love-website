@@ -32,7 +32,7 @@ export default function PrivacyPage() {
           </div>
           <div className="mt-8 rounded-xl border-2 border-black bg-sun p-7">
             <h2 className="font-display text-2xl uppercase">Your rights</h2>
-            <p className="mt-4 text-lg">You can ask us to export or delete your personal data at any time, except information we must keep for legal or administrative reasons. Email <a className="font-bold underline" href="mailto:daretolovesportsclub@yahoo.com">daretolovesportsclub@yahoo.com</a>.</p>
+            <p className="mt-4 text-lg">You can ask us to export or delete your personal data at any time, except information we must keep for legal or administrative reasons. Email <a className="font-bold underline break-words" href="mailto:daretolovesportsclub@yahoo.com">daretolovesportsclub@yahoo.com</a>.</p>
           </div>
         </div>
       </section>

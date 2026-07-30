@@ -19,9 +19,12 @@ test("application form rejects mismatched passwords", async ({ page }) => {
   const form = page.locator("form").first();
 
   await form.getByLabel("Business name").fill("Bolton Paddle Co.");
+  await form.getByLabel("Type of service you provide").selectOption("Sports equipment & apparel");
   await form.getByLabel("Your name").fill("Jamie Lee");
-  await form.getByLabel("Phone").fill("905-555-0142");
+  await form.getByLabel("Business phone").fill("905-555-0142");
   await form.getByLabel("Email (this is your sign-in)").fill(`e2e-${Date.now()}@example.com`);
+  await form.getByLabel("Business address").fill("12 King St W, Bolton, ON L7E 1C7");
+  await form.getByLabel("Areas you serve").fill("Bolton, Caledon");
   await form.getByLabel("What does your business do?").fill("We string paddles in Bolton.");
   await form.getByLabel("Password", { exact: true }).fill("goodpass1");
   await form.getByLabel("Confirm password").fill("goodpass2");

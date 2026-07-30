@@ -205,6 +205,31 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="border-t-2 border-ink bg-brand-tint px-5 py-20 sm:px-8">
+        <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[1.15fr_0.85fr] md:items-center">
+          <div>
+            <p className="eyebrow text-brand">Local business?</p>
+            <h2 className="mt-3 font-display text-4xl uppercase leading-none md:text-5xl">
+              Put your name on the court
+            </h2>
+            <p className="mt-5 max-w-xl text-xl leading-relaxed">
+              Our partners keep community sport affordable for families across Peel Region,
+              and get seen by every player who registers. Interested in becoming a partner?
+              Applying takes about two minutes.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 md:items-end">
+            <Button href="/partners/join" size="lg">Join our application →</Button>
+            <Link
+              href="/partners"
+              className="min-h-12 content-center font-bold underline decoration-2 underline-offset-4"
+            >
+              See who already partners with us
+            </Link>
+          </div>
+        </div>
+      </section>
+
       <section className="px-5 py-20 sm:px-8">
         <div className="mx-auto max-w-6xl rounded-2xl border-2 border-ink bg-sun px-6 py-12 text-ink sm:px-10 md:flex md:items-center md:justify-between md:gap-10">
           <div>

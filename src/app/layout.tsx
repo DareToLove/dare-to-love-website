@@ -10,10 +10,31 @@ const archivoBlack = Archivo_Black({
   subsets: ["latin"],
 });
 
+const DESCRIPTION =
+  "Community sports for adults 50+ and families in Mississauga, Brampton and Bolton: pickleball, basketball and summer camps since 1999.";
+
+// Absolute URLs for shared links come from the deployed origin, so a preview
+// build never advertises localhost as the canonical site.
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://daretolovesports.ca";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "DARE to LOVE Sports Club",
-  description:
-    "Community sports for adults 50+ and families in Mississauga, Brampton and Bolton: pickleball, basketball and summer camps since 1999.",
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "DARE to LOVE Sports Club",
+    title: "DARE to LOVE Sports Club",
+    description: DESCRIPTION,
+    url: "/",
+    images: [{ url: "/images/home-hero.jpg", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "DARE to LOVE Sports Club",
+    description: DESCRIPTION,
+    images: ["/images/home-hero.jpg"],
+  },
 };
 
 export default function RootLayout({

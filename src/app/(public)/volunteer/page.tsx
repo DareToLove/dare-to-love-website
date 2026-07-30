@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
 
@@ -24,7 +25,11 @@ export default function VolunteerPage() {
       <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
         <div className="mx-auto max-w-6xl">
           <p className="eyebrow text-brand">Three simple steps</p>
-          <h2 className="mt-3 font-display text-4xl uppercase md:text-5xl">How volunteering works</h2>
+          {/* "VOLUNTEERING" in the display face overruns a 320px phone at
+              text-4xl, so it steps down and may break rather than scroll. */}
+          <h2 className="mt-3 break-words font-display text-3xl uppercase sm:text-4xl md:text-5xl">
+            How volunteering works
+          </h2>
           <ol className="mt-10 grid gap-5 md:grid-cols-3">
             {STEPS.map(([number, title, body]) => (
               <li key={number} className="rounded-xl border-2 border-ink bg-white p-6">
@@ -43,6 +48,13 @@ export default function VolunteerPage() {
               {ROLES.map((role) => <li key={role} className="rounded-full border-2 border-ink bg-white px-4 py-2 font-bold">{role}</li>)}
             </ul>
           </div>
+          <p className="mt-10 text-lg">
+            Giving time isn&rsquo;t the only way to help. Interested in becoming a partner?{" "}
+            <Link href="/partners/join" className="font-bold underline decoration-2 underline-offset-4">
+              Join our application
+            </Link>
+            .
+          </p>
         </div>
       </section>
       <section className="bg-brand px-5 py-14 text-white sm:px-8">

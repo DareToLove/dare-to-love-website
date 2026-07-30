@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getRegistrationById, sessionSummaryFor } from "@/lib/queries/registrations";
 import { Button } from "@/components/Button";
+import { formatPriceWithHst, formatTotalWithHst } from "@/lib/tax";
 
 export const metadata: Metadata = { title: "Registration confirmed | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function ConfirmedPage({
   const summary = await sessionSummaryFor(reg);
   if (!summary) notFound();
 
-  const money = reg.amount_cents === 0 ? "Free" : `$${(reg.amount_cents / 100).toFixed(2)} +tax`;
+  const money = formatPriceWithHst(reg.amount_cents);
   const isPendingEtransfer = reg.status === "pending_payment" && reg.payment_method === "etransfer";
   const isProcessingCard = reg.status === "pending_payment" && reg.payment_method === "stripe";
 
@@ -40,7 +41,8 @@ export default async function ConfirmedPage({
           <h2 className="font-bold text-xl">Send your e-transfer to hold your spot</h2>
           <ol className="list-decimal list-inside space-y-2">
             <li>
-              Send an Interac e-Transfer of <strong>{money}</strong> to{" "}
+              Send an Interac e-Transfer of{" "}
+              <strong>{formatTotalWithHst(reg.amount_cents)}</strong> ({money}) to{" "}
               <strong>daretolovesportsclub@yahoo.com</strong>.
             </li>
             <li>
