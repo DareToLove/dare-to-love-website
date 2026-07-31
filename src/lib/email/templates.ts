@@ -1,5 +1,5 @@
 import type { Registration } from "@/lib/db/types";
-import { formatPriceWithHst, formatTotalWithHst } from "@/lib/tax";
+import { formatPriceWithHst, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 
 export interface SessionSummary {
   locationName: string;
@@ -41,7 +41,7 @@ export function etransferInstructionsHtml(reg: Registration, s: SessionSummary):
   as <strong>pending</strong> and confirmed once your transfer arrives.</p>
   <ol>
     <li>Send an Interac e-Transfer of <strong>${formatTotalWithHst(reg.amount_cents)}</strong>
-        (${money(reg.amount_cents)}) to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
+        (${formatSubtotalPlusHst(reg.amount_cents)}) to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
     <li>Put this code in the message field: <strong style="font-size: 22px;">${reg.etransfer_ref}</strong></li>
   </ol>
   <p>Package: ${s.packageLabel}</p>`);
@@ -80,6 +80,34 @@ export function adminNewVendorApplicationHtml(v: VendorApplicationSummary): stri
   Business number: ${v.businessNumber ? esc(v.businessNumber) : "<em>not given</em>"}</p>
   <p>${esc(v.description)}</p>
   <p>Approve or decline it under Vendors in the admin dashboard.</p>`);
+}
+
+export interface VolunteerSummary {
+  name: string;
+  email: string;
+  phone: string;
+  roles: string;
+  availability: string;
+  experience: string;
+}
+
+export function volunteerThanksHtml(v: VolunteerSummary): string {
+  return wrap(`
+  <h2>Thanks, ${esc(v.name)} — we got your offer to help</h2>
+  <p>You told us you'd like to help with: <strong>${esc(v.roles)}</strong>.</p>
+  <p>Our Volunteer Committee will be in touch to arrange a short call. Before you start
+  we'll ask you to complete free Safe Sport Training and provide a Vulnerable Sector
+  Check — we'll walk you through both.</p>`);
+}
+
+export function adminNewVolunteerHtml(v: VolunteerSummary): string {
+  return wrap(`
+  <h2>New volunteer: ${esc(v.name)}</h2>
+  <p>${esc(v.email)} · ${esc(v.phone)}</p>
+  <p><strong>Wants to help with:</strong> ${esc(v.roles)}</p>
+  ${v.availability ? `<p><strong>Available:</strong> ${esc(v.availability)}</p>` : ""}
+  ${v.experience ? `<p>${esc(v.experience)}</p>` : ""}
+  <p>Work through it under Volunteers in the admin dashboard.</p>`);
 }
 
 export function vendorApprovedHtml(businessName: string, loginUrl: string): string {

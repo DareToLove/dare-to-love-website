@@ -1,7 +1,18 @@
 import "server-only";
 import { Resend } from "resend";
 
+// FROM has to stay on the Resend-verified daretolovesports.ca domain — sending
+// as daretolovesportsclub@yahoo.com is rejected 403 "The yahoo.com domain is
+// not verified". Replies are routed to the club's yahoo inbox instead.
 const FROM = "DARE to LOVE Sports <notify@daretolovesports.ca>";
+const REPLY_TO = "daretolovesportsclub@yahoo.com";
+
+/**
+ * How long to wait on Resend before giving up. Registrations and sign-ups are
+ * submitted in front of a person watching a spinner, and several of these run
+ * back to back, so a slow or unreachable API must not hold the page hostage.
+ */
+const SEND_TIMEOUT_MS = 8000;
 
 /** No-throw email send: registration must never fail because email did. */
 export async function sendEmail(to: string, subject: string, html: string): Promise<void> {
@@ -15,8 +26,15 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
     // Resend resolves with { data, error } instead of throwing on an API
     // rejection (unverified domain, quota, bad address), so the error has to be
     // read off the result or a dead send looks exactly like a delivered one.
-    const { error } = await resend.emails.send({ from: FROM, to, subject, html });
-    if (error) console.error("email rejected", subject, to, error.name, error.message);
+    const sent = await Promise.race([
+      resend.emails.send({ from: FROM, replyTo: REPLY_TO, to, subject, html }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), SEND_TIMEOUT_MS)),
+    ]);
+    if (sent === null) {
+      console.error("email timed out", subject, to, `${SEND_TIMEOUT_MS}ms`);
+      return;
+    }
+    if (sent.error) console.error("email rejected", subject, to, sent.error.name, sent.error.message);
   } catch (e) {
     console.error("email failed", subject, to, e);
   }

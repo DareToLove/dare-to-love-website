@@ -39,7 +39,15 @@ export function Header() {
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
         <Link href="/" className="flex shrink-0 items-center gap-3 rounded-none" onClick={() => setOpen(false)}>
-          <Image src="/logo-white.png" alt="DARE to LOVE Sports Club" width={150} height={44} className="h-9 w-auto xl:h-11" priority />
+          <Image
+            src="/logo-white.png"
+            alt="DARE to LOVE Sports Club"
+            width={150}
+            height={44}
+            loading="eager"
+            className="h-9 w-auto xl:h-11"
+            style={{ width: "auto" }}
+          />
         </Link>
         {/* Seven links plus the Register button only fit a 1024px laptop once the
             spacing and type step down; they go back up at xl. */}

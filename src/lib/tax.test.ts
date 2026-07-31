@@ -4,6 +4,7 @@ import {
   hstCents,
   totalWithHstCents,
   formatPriceWithHst,
+  formatSubtotalPlusHst,
   formatTotalWithHst,
 } from "./tax";
 
@@ -51,5 +52,21 @@ describe("formatPriceWithHst", () => {
 describe("formatTotalWithHst", () => {
   it("gives just the amount owed", () => {
     expect(formatTotalWithHst(17500)).toBe("$197.75");
+  });
+});
+
+describe("formatSubtotalPlusHst", () => {
+  it("names the pre-tax price without repeating the total", () => {
+    expect(formatSubtotalPlusHst(17500)).toBe("$175.00 plus HST");
+  });
+
+  it("does not restate the figure beside it", () => {
+    // The e-transfer line reads "$197.75 ($175.00 plus HST)"; showing
+    // "= $197.75" twice reads like two different amounts owed.
+    expect(formatSubtotalPlusHst(17500)).not.toContain(formatTotalWithHst(17500));
+  });
+
+  it("says Free instead of $0.00 plus HST", () => {
+    expect(formatSubtotalPlusHst(0)).toBe("Free");
   });
 });

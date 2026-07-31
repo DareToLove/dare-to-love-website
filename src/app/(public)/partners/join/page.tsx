@@ -188,6 +188,14 @@ export default async function PartnerJoinPage({
             <Button type="submit" size="lg" className="w-full sm:w-auto">
               Send application
             </Button>
+
+            {/* The autosave above keeps partial answers, so say so here rather
+                than only in the privacy policy. */}
+            <p className="text-base text-ink/70">
+              If you start this form and don&rsquo;t finish, we keep what you typed for 30
+              days so we can follow up, then delete it. Your password is never saved this
+              way.
+            </p>
           </form>
 
           <p className="mt-8 text-lg">

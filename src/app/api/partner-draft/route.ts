@@ -7,14 +7,35 @@ import { saveDraft } from "@/lib/queries/application-drafts";
  * staff can see applications that were started and abandoned.
  *
  * Public by necessity — the person filling it in has no account yet. What keeps
- * that safe: only the ten known fields are read (never the password), each is
- * truncated, an empty payload writes nothing, and one draft key owns one row,
- * so a browser can only ever churn its own.
+ * that bounded: the body is capped before it is parsed, only the ten known
+ * fields are read (never the password), each is truncated, an empty payload
+ * writes nothing, and saveDraft() trims the table to DRAFT_ROW_CAP rows so a
+ * script posting fresh keys cannot grow the shared database without limit.
  */
+
+/** Ten fields at their column limits come to ~2.5 KB; 16 KB is generous. */
+const MAX_BODY_BYTES = 16_384;
+
 export async function POST(req: NextRequest) {
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "too large" }, { status: 413 });
+  }
+
+  // content-length can be absent or lie, so the text is measured too.
+  let raw: string;
+  try {
+    raw = await req.text();
+  } catch {
+    return NextResponse.json({ error: "bad request" }, { status: 400 });
+  }
+  if (raw.length > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "too large" }, { status: 413 });
+  }
+
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }

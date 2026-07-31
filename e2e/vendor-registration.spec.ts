@@ -4,7 +4,32 @@ import { test, expect } from "@playwright/test";
  * Public partner application + the split sign-ins. Nothing here creates an
  * account: a successful submission would leave a real Supabase user behind, so
  * the happy path stops at client-side validation and the error states.
+ *
+ * Typing into the form does trip the draft autosave, which writes to the shared
+ * database, so anything this file leaves behind is cleaned up afterwards.
  */
+const E2E_BUSINESS = "Bolton Paddle Co.";
+
+test.afterAll(async () => {
+  // Playwright does not read .env the way Next does, so the connection string
+  // is loaded here. Best-effort: without it (CI with no secrets) the rows age
+  // out on their own after DRAFT_RETENTION_DAYS.
+  const { readFileSync, existsSync } = await import("fs");
+  const { resolve } = await import("path");
+  for (const file of [".env.local", ".env"]) {
+    const path = resolve(process.cwd(), file);
+    if (!existsSync(path)) continue;
+    for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+      const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
+      if (match && !process.env[match[1]]) process.env[match[1]] = match[2];
+    }
+  }
+  if (!process.env.DATABASE_URL) return;
+
+  const { sexec, scriptMysql } = await import("../scripts/mysql");
+  await sexec(`DELETE FROM dtl_vendor_application_drafts WHERE businessName = ?`, [E2E_BUSINESS]);
+  await scriptMysql().end();
+});
 
 test("partners page links to the application and the partner sign-in", async ({ page }) => {
   await page.goto("/partners");
@@ -18,7 +43,7 @@ test("application form rejects mismatched passwords", async ({ page }) => {
   await page.goto("/partners/join");
   const form = page.locator("form").first();
 
-  await form.getByLabel("Business name").fill("Bolton Paddle Co.");
+  await form.getByLabel("Business name").fill(E2E_BUSINESS);
   await form.getByLabel("Type of service you provide").selectOption("Sports equipment & apparel");
   await form.getByLabel("Your name").fill("Jamie Lee");
   await form.getByLabel("Business phone").fill("905-555-0142");

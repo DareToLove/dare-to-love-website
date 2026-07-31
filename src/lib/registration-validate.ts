@@ -11,7 +11,8 @@ export interface RegistrationInput {
   ageBracket: AgeBracket;
   skillLevel: string;
   waiverAccepted: boolean;
-  paymentMethod: "stripe" | "etransfer";
+  // STRIPE DISABLED — was `"stripe" | "etransfer"`.
+  paymentMethod: "etransfer";
 }
 
 const BRACKETS: AgeBracket[] = ["under18", "18-49", "50-64", "65plus"];
@@ -32,7 +33,7 @@ export function validateRegistrationInput(
   if (priceKind === "dropin" && i.selectedDateIds.length < 1)
     return "Please pick at least one date for drop-in.";
   if (!i.waiverAccepted) return "Please read and accept the waiver to register.";
-  if (i.paymentMethod !== "stripe" && i.paymentMethod !== "etransfer")
-    return "Please choose how you'd like to pay.";
+  // STRIPE DISABLED — was `i.paymentMethod !== "stripe" && i.paymentMethod !== "etransfer"`.
+  if (i.paymentMethod !== "etransfer") return "Please choose how you'd like to pay.";
   return null;
 }

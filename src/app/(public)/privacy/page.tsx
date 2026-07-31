@@ -6,9 +6,11 @@ export const metadata: Metadata = { title: "Privacy Policy | DARE to LOVE Sports
 const ITEMS = [
   ["What we collect", "When you register, we collect your name, email, phone number, age bracket, and skill level."],
   ["How we use it", "We use your information to confirm your spot, communicate schedule changes, and safely run attendance."],
-  ["How payments work", "Stripe processes card payments; we never see or store your card number. E-transfers are matched using a reference code."],
+  // STRIPE DISABLED — card wording was: "Stripe processes card payments; we never see or store your card number. E-transfers are matched using a reference code."
+  ["How payments work", "We take payment by Interac e-Transfer, matched to your registration using a reference code. We never see or store card numbers."],
   ["What we never do", "We do not sell your information or share it outside the club and the partners needed to deliver your program."],
   ["How we improve the site", "We use Microsoft Clarity to see which parts of the site people use and where they get stuck. It records clicks and scrolling on our public pages. What you type into a form is hidden from it, and staff pages are never recorded."],
+  ["Unfinished partner applications", "If a business starts our partner application and doesn't finish, we keep the details entered for 30 days so we can follow up, then delete them automatically. Passwords are never kept this way."],
 ];
 
 export default function PrivacyPage() {

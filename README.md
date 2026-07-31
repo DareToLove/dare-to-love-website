@@ -27,6 +27,8 @@ Plan: `docs/superpowers/plans/2026-07-15-daretolovesports-redesign.md`
 - `npm run dev` / `npm run build` / `npm start`
 - `npm run test` — unit tests (Vitest)
 - `npx playwright test` — E2E (needs seeded DB; admin spec needs `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD`)
+- `npm run release:check` — lint + unit tests + production build + production dependency audit
+- `npm run release:check:full` — all release checks plus E2E against the production server
 - `npm run seed` — seed database from `scripts/seed.ts`
 
 ## Stripe webhook (local)
@@ -43,6 +45,10 @@ winter). Set `CRON_SECRET` in Vercel so the route accepts the scheduled call.
 
 ## Launch checklist (needs Lillian)
 
+- [ ] `npm run release:check:full` passes on the exact commit being deployed
+- [ ] Release commit is pushed and the deployment uses that commit
+- [ ] Vercel production environment has every key from `.env.example`
+- [ ] `supabase/migrations/0007_vendor_application_drafts.sql` applied to the Aiven MySQL database
 - [ ] Supabase project created; migration applied; seed run; admin user created
 - [ ] Stripe account owned by the club; live keys + live webhook endpoint configured
 - [ ] Resend domain verification for `daretolovesports.ca` (sender: notify@daretolovesports.ca)

@@ -6,6 +6,16 @@ import { DRAFT_FIELD_ORDER } from "@/lib/application-drafts";
 const STORAGE_KEY = "dtl-partner-draft-key";
 const DEBOUNCE_MS = 1200;
 
+/** UUID for the draft row. Falls back where crypto.randomUUID is unavailable. */
+function newKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const hex = (n: number) =>
+    Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  return `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
+}
+
 /**
  * Saves the partner application as it is typed, so staff can see applications
  * that were started and never sent (/admin/applications). Render it inside the
@@ -24,15 +34,33 @@ export function ApplicationDraftAutosave() {
     const form = input?.form;
     if (!input || !form) return;
 
-    let key = sessionStorage.getItem(STORAGE_KEY);
-    if (!key) {
-      key = crypto.randomUUID();
-      sessionStorage.setItem(STORAGE_KEY, key);
+    // Everything here is best-effort: sessionStorage throws in old iOS private
+    // mode, and crypto.randomUUID is missing on Safari before 15.4 and on any
+    // page served over plain http. Autosave is a staff convenience, so a browser
+    // that cannot do it must still get a working application form.
+    let key: string;
+    try {
+      key = sessionStorage.getItem(STORAGE_KEY) ?? "";
+      if (!key) {
+        key = newKey();
+        sessionStorage.setItem(STORAGE_KEY, key);
+      }
+    } catch {
+      try {
+        key = newKey();
+      } catch {
+        return;
+      }
     }
+    if (!key) return;
     input.value = key;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending = false;
+    // Once the application is on its way, the server deletes the draft. A late
+    // autosave landing after that would resurrect it and show someone who did
+    // apply as unfinished, so sending stops here.
+    let done = false;
 
     const collect = () => {
       const data = new FormData(form);
@@ -53,7 +81,7 @@ export function ApplicationDraftAutosave() {
     const send = () => {
       const values = collect();
       pending = false;
-      if (Object.keys(values).length === 0) return;
+      if (done || Object.keys(values).length === 0) return;
       void fetch("/api/partner-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -65,9 +93,16 @@ export function ApplicationDraftAutosave() {
     };
 
     const onEdit = () => {
+      if (done) return;
       pending = true;
       clearTimeout(timer);
       timer = setTimeout(send, DEBOUNCE_MS);
+    };
+
+    const onSubmit = () => {
+      done = true;
+      pending = false;
+      clearTimeout(timer);
     };
 
     // Leaving the page is exactly the case this feature exists for, so flush
@@ -84,6 +119,7 @@ export function ApplicationDraftAutosave() {
 
     form.addEventListener("input", onEdit);
     form.addEventListener("change", onEdit);
+    form.addEventListener("submit", onSubmit);
     window.addEventListener("pagehide", onLeave);
     document.addEventListener("visibilitychange", onHide);
 
@@ -91,6 +127,7 @@ export function ApplicationDraftAutosave() {
       clearTimeout(timer);
       form.removeEventListener("input", onEdit);
       form.removeEventListener("change", onEdit);
+      form.removeEventListener("submit", onSubmit);
       window.removeEventListener("pagehide", onLeave);
       document.removeEventListener("visibilitychange", onHide);
     };

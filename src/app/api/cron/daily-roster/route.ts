@@ -12,8 +12,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   // Unfinished applications hold contact details from people who never signed
-  // up for anything, so they expire. Runs before any early return below.
-  const purged = await purgeOldDrafts();
+  // up for anything, so they expire. Runs before any early return below, and
+  // never takes the roster email down with it: the rosters are what coaches
+  // depend on, the purge can wait for tomorrow's run.
+  let purged: number | null = null;
+  try {
+    purged = await purgeOldDrafts();
+  } catch (error) {
+    console.error("draft purge failed", String(error));
+  }
 
   const admin = adminNotifyEmail();
   if (!admin) return NextResponse.json({ purged, skipped: "no ADMIN_NOTIFY_EMAIL" });

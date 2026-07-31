@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/db/server";
 import { exec, one } from "@/lib/db/mysql";
 import {
@@ -114,19 +115,24 @@ export async function submitVendorApplication(formData: FormData) {
     serviceArea: input.serviceArea,
     businessNumber,
   };
-  await sendEmail(
-    input.email,
-    "We got your DARE to LOVE partner application",
-    vendorApplicationReceivedHtml(summary)
-  );
-  const notify = adminNotifyEmail();
-  if (notify) {
+  // The account and the application row already exist, so the confirmations go
+  // out after the response rather than making the applicant watch two Resend
+  // round trips finish.
+  after(async () => {
     await sendEmail(
-      notify,
-      `New partner application: ${input.businessName}`,
-      adminNewVendorApplicationHtml(summary)
+      input.email,
+      "We got your DARE to LOVE partner application",
+      vendorApplicationReceivedHtml(summary)
     );
-  }
+    const notify = adminNotifyEmail();
+    if (notify) {
+      await sendEmail(
+        notify,
+        `New partner application: ${input.businessName}`,
+        adminNewVendorApplicationHtml(summary)
+      );
+    }
+  });
 
   // The application exists now, so it is no longer an unfinished one.
   const draftKey = s("draftKey");

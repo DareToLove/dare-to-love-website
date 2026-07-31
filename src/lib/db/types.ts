@@ -1,5 +1,7 @@
 export type AgeBracket = "under18" | "18-49" | "50-64" | "65plus";
 export type RegistrationStatus = "pending_payment" | "paid" | "cancelled";
+// "stripe" is kept only so historical rows still parse — STRIPE DISABLED, no
+// new registration is written with it.
 export type PaymentMethod = "stripe" | "etransfer" | "manual";
 export type PriceKind = "season" | "session" | "dropin";
 
@@ -113,6 +115,21 @@ export interface Vendor {
   service_area: string | null;
   business_number: string | null;
   status: VendorStatus;
+  created_at: string;
+}
+
+/** Someone who offered to help, from the sign-up form on /volunteer. */
+export interface VolunteerApplication {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  /** Comma-separated roles from VOLUNTEER_ROLES. */
+  roles: string;
+  availability: string | null;
+  experience: string | null;
+  status: "new" | "contacted" | "approved" | "declined";
+  notes: string | null;
   created_at: string;
 }
 

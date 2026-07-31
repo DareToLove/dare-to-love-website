@@ -2,17 +2,30 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
+import { submitVolunteerApplication } from "./actions";
+import { AVAILABILITY_MAX, EXPERIENCE_MAX, VOLUNTEER_ROLES } from "@/lib/volunteer-application";
 
 export const metadata: Metadata = { title: "Volunteer | DARE to LOVE Sports Club" };
 
-const ROLES = ["Coach", "Assistant Coach", "Referee", "Scorekeeper", "Player", "Administration", "Fundraising"];
+const ROLES = VOLUNTEER_ROLES;
 const STEPS = [
   ["01", "Say hello", "Email or text us and tell us how you’d like to help."],
   ["02", "Meet the team", "Our Volunteer Committee will arrange a short call or meeting."],
   ["03", "Get ready", "Complete free Safe Sport Training and provide a Vulnerable Sector Check."],
 ];
 
-export default function VolunteerPage() {
+const inputCls =
+  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg " +
+  "focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
+const labelCls = "block font-bold text-lg mb-1";
+
+export default async function VolunteerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; submitted?: string }>;
+}) {
+  const { error, submitted } = await searchParams;
+
   return (
     <>
       <PageHero
@@ -55,13 +68,104 @@ export default function VolunteerPage() {
             </Link>
             .
           </p>
+
+          <div id="signup" className="mt-14 scroll-mt-[var(--header-h)]">
+            <p className="eyebrow text-brand">Sign up</p>
+            <h2 className="mt-3 break-words font-display text-3xl uppercase sm:text-4xl">
+              Tell us how you&rsquo;d like to help
+            </h2>
+
+            {submitted ? (
+              <div className="mt-6 max-w-3xl rounded-2xl border-2 border-black bg-sun p-7 md:p-8">
+                <h3 className="font-display text-2xl uppercase">Thanks — we&rsquo;ve got it</h3>
+                <p className="mt-4 text-xl">
+                  Our Volunteer Committee reads every offer and will be in touch to arrange
+                  a short call. We&rsquo;ve emailed you a copy of what you sent.
+                </p>
+              </div>
+            ) : (
+              <>
+                {error && (
+                  <p
+                    role="alert"
+                    className="mt-6 max-w-3xl rounded-xl border-2 border-brand bg-white p-5 text-lg font-bold text-brand"
+                  >
+                    {error}
+                  </p>
+                )}
+                <form
+                  action={submitVolunteerApplication}
+                  data-clarity-mask="true"
+                  className="mt-6 max-w-3xl space-y-6 rounded-2xl border-2 border-ink bg-white p-6 md:p-8"
+                >
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <div>
+                      <label className={labelCls} htmlFor="name">Your name</label>
+                      <input id="name" name="name" required maxLength={200} autoComplete="name" className={inputCls} />
+                    </div>
+                    <div>
+                      <label className={labelCls} htmlFor="phone">Phone</label>
+                      <input id="phone" name="phone" type="tel" required autoComplete="tel" className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls} htmlFor="email">Email</label>
+                    <input id="email" name="email" type="email" required autoComplete="email" className={inputCls} />
+                  </div>
+
+                  <fieldset>
+                    <legend className={labelCls}>Where you&rsquo;d like to help</legend>
+                    <p className="mb-3 text-base text-ink/70">Choose as many as you like.</p>
+                    <div className="flex flex-wrap gap-3">
+                      {ROLES.map((role) => (
+                        <label
+                          key={role}
+                          className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full border-2 border-ink px-4 py-2 font-bold has-checked:bg-sun"
+                        >
+                          <input type="checkbox" name="roles" value={role} className="size-5 accent-brand" />
+                          {role}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <div>
+                    <label className={labelCls} htmlFor="availability">
+                      When you&rsquo;re free <span className="font-normal text-ink/60">(optional)</span>
+                    </label>
+                    <input id="availability" name="availability" maxLength={AVAILABILITY_MAX}
+                      placeholder="Tuesday and Thursday evenings" className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls} htmlFor="experience">
+                      Anything else we should know? <span className="font-normal text-ink/60">(optional)</span>
+                    </label>
+                    <textarea id="experience" name="experience" rows={4} maxLength={EXPERIENCE_MAX}
+                      className="w-full rounded-lg border-2 border-ink bg-white px-4 py-3 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2" />
+                  </div>
+
+                  {/* Honeypot: hidden from people, catnip for bots. */}
+                  <input type="text" name="company_url" tabIndex={-1} autoComplete="off"
+                    aria-hidden="true" className="hidden" />
+
+                  <Button type="submit" size="lg" className="w-full sm:w-auto">
+                    Send my offer to help
+                  </Button>
+                  <p className="text-base text-ink/70">
+                    Volunteers working with our players complete free Safe Sport Training and a
+                    Vulnerable Sector Check. We&rsquo;ll guide you through both.
+                  </p>
+                </form>
+              </>
+            )}
+          </div>
         </div>
       </section>
       <section className="bg-brand px-5 py-14 text-white sm:px-8">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-7 md:flex-row md:items-center">
           <div><p className="eyebrow text-white/75">Ready to pitch in?</p><h2 className="mt-2 font-display text-4xl uppercase">We’d love to hear from you.</h2></div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Button href="mailto:daretolovesportsclub@yahoo.com?subject=I want to volunteer" variant="ghost" size="lg">Email the club</Button>
+            <Button href="#signup" variant="ghost" size="lg">Sign up to volunteer</Button>
             <Button href="sms:4167129992" variant="ghost" size="lg">Text us</Button>
           </div>
         </div>

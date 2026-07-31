@@ -2,10 +2,19 @@ import Link from "next/link";
 import { q } from "@/lib/db/mysql";
 import { toggleSessionDate, updateSession, updatePriceOption } from "./actions";
 import { formatTime } from "@/lib/queries/locations";
+import {
+  WEEKDAY_LABELS,
+  monthGrid,
+  monthLabel,
+  monthOf,
+  resolveMonth,
+  shiftMonth,
+} from "@/lib/calendar-grid";
 
 export const dynamic = "force-dynamic";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const ALL = "all";
 
 interface SessionRow {
   id: string;
@@ -18,8 +27,11 @@ interface SessionRow {
 }
 interface DateRow {
   id: string;
+  session_id: string;
   play_date: string;
   status: string;
+  location_name: string;
+  start_time: string;
 }
 interface PriceRow {
   id: string;
@@ -35,153 +47,234 @@ export default async function CalendarPage({
 }: {
   searchParams: Promise<{ session?: string; month?: string }>;
 }) {
-  const { session: sessionId, month } = await searchParams;
+  const { session: sessionParam, month } = await searchParams;
 
   const sessions = await q<SessionRow>(
     `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
             s.capacity, l.name AS location_name, l.defaultCapacity AS default_capacity
        FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
-      WHERE s.active = 1 ORDER BY s.weekday`
+      WHERE s.active = 1 ORDER BY l.name, s.weekday`
   );
 
-  const selected = sessions.find((s) => s.id === sessionId) ?? sessions[0] ?? null;
-
-  let monthKey = month ?? "";
-  if (selected) {
-    const all = await q<DateRow>(
-      `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status
-         FROM dtl_session_dates WHERE sessionId = ? ORDER BY playDate`,
-      [selected.id]
-    );
-    const prices = await q<PriceRow>(
-      `SELECT CAST(id AS CHAR) AS id, kind, label, amountCents AS amount_cents,
-              saleStart AS sale_start, saleEnd AS sale_end
-         FROM dtl_price_options WHERE sessionId = ?`,
-      [selected.id]
-    );
-
-    const months = [...new Set(all.map((d) => d.play_date.slice(0, 7)))];
-    if (!monthKey || !months.includes(monthKey)) monthKey = months[0] ?? "";
-    const dates = all.filter((d) => d.play_date.startsWith(monthKey));
-
-    const idx = months.indexOf(monthKey);
+  if (sessions.length === 0) {
     return (
       <div>
         <h1 className="font-display text-3xl uppercase mb-6">Calendar & sessions</h1>
-
-        <form method="get" className="mb-8 flex flex-wrap items-center gap-3">
-          <label htmlFor="session" className="font-bold text-lg">Location:</label>
-          <select id="session" name="session" defaultValue={selected.id}
-            className="min-h-12 border-2 border-ink px-3 text-lg max-w-full">
-            {sessions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.location_name}, {DAY_LABELS[s.weekday]} {formatTime(s.start_time)}
-              </option>
-            ))}
-          </select>
-          <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Open</button>
-        </form>
-
-        <div className="flex items-center gap-4 mb-4">
-          {idx > 0 && (
-            <Link className="text-lg underline underline-offset-4"
-              href={`/admin/calendar?session=${selected.id}&month=${months[idx - 1]}`}>← {months[idx - 1]}</Link>
-          )}
-          <h2 className="font-bold text-2xl">{monthKey}</h2>
-          {idx < months.length - 1 && (
-            <Link className="text-lg underline underline-offset-4"
-              href={`/admin/calendar?session=${selected.id}&month=${months[idx + 1]}`}>{months[idx + 1]} →</Link>
-          )}
-        </div>
-
-        <p className="text-lg mb-4">Tap a date to cancel or restore it. Struck-out dates are cancelled.</p>
-
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 max-w-2xl">
-          {dates.map((d) => (
-            <form key={d.id} action={toggleSessionDate}>
-              <input type="hidden" name="sessionDateId" value={d.id} />
-              <button
-                className={`w-full min-h-14 border-2 text-lg font-bold ${
-                  d.status === "available"
-                    ? "border-go text-go bg-white hover:bg-court"
-                    : "border-ink/40 text-ink/40 line-through bg-court"
-                }`}
-                title={d.status === "available" ? "Tap to cancel" : "Tap to restore"}
-              >
-                {d.play_date.slice(8)}
-                <span className="block text-sm font-normal">
-                  {d.status === "available" ? "on" : "cancelled"}
-                </span>
-              </button>
-            </form>
-          ))}
-        </div>
-
-        <h2 className="font-display text-2xl uppercase mt-12 mb-4">Session settings</h2>
-        <form action={updateSession} className="flex flex-wrap items-end gap-4 border-2 border-ink p-4 max-w-2xl">
-          <input type="hidden" name="sessionId" value={selected.id} />
-          <div>
-            <label htmlFor="startTime" className="block font-bold">Start</label>
-            <input id="startTime" name="startTime" type="time" defaultValue={selected.start_time.slice(0, 5)}
-              className="min-h-12 border-2 border-ink px-2 text-lg" />
-          </div>
-          <div>
-            <label htmlFor="endTime" className="block font-bold">End</label>
-            <input id="endTime" name="endTime" type="time" defaultValue={selected.end_time.slice(0, 5)}
-              className="min-h-12 border-2 border-ink px-2 text-lg" />
-          </div>
-          <div>
-            <label htmlFor="capacity" className="block font-bold">
-              Capacity (blank = default {selected.default_capacity})
-            </label>
-            <input id="capacity" name="capacity" type="number" min={1}
-              defaultValue={selected.capacity ?? ""}
-              className="min-h-12 border-2 border-ink px-2 text-lg w-32" />
-          </div>
-          <button className="min-h-12 px-5 border-2 border-ink bg-brand text-white font-bold text-lg">Save</button>
-        </form>
-
-        <h2 className="font-display text-2xl uppercase mt-10 mb-4">Prices</h2>
-        <div className="space-y-3 max-w-2xl">
-          {prices.map((p) => (
-            <form key={p.id} action={updatePriceOption}
-              className="flex flex-wrap items-end gap-3 border-2 border-ink p-3">
-              <input type="hidden" name="priceOptionId" value={p.id} />
-              <div className="flex-1 min-w-48">
-                <label className="block font-bold" htmlFor={`label-${p.id}`}>Label ({p.kind})</label>
-                <input id={`label-${p.id}`} name="label" defaultValue={p.label}
-                  className="w-full min-h-12 border-2 border-ink px-2 text-lg" />
-              </div>
-              <div>
-                <label className="block font-bold" htmlFor={`amt-${p.id}`}>Price ($)</label>
-                <input id={`amt-${p.id}`} name="amountDollars" type="number" step="0.01" min={0}
-                  defaultValue={(p.amount_cents / 100).toFixed(2)}
-                  className="min-h-12 border-2 border-ink px-2 text-lg w-28" />
-              </div>
-              <div>
-                <label className="block font-bold" htmlFor={`sale-start-${p.id}`}>On sale</label>
-                <input id={`sale-start-${p.id}`} name="saleStart" type="date"
-                  defaultValue={p.sale_start ?? ""}
-                  className="min-h-12 border-2 border-ink px-2 text-lg" />
-              </div>
-              <div>
-                <label className="block font-bold" htmlFor={`sale-end-${p.id}`}>Sale ends</label>
-                <input id={`sale-end-${p.id}`} name="saleEnd" type="date"
-                  defaultValue={p.sale_end ?? ""}
-                  className="min-h-12 border-2 border-ink px-2 text-lg" />
-              </div>
-              <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Save</button>
-            </form>
-          ))}
-        </div>
+        <p className="text-xl">No sessions yet. Seed the database first.</p>
       </div>
     );
   }
 
+  // Everything by default: the calendar is for seeing the whole schedule, and
+  // narrowing to one court is the exception rather than the way in.
+  const selected = sessions.find((s) => s.id === sessionParam) ?? null;
+  const scope = selected ? selected.id : ALL;
+
+  const dates = selected
+    ? await q<DateRow>(
+        `SELECT CAST(d.id AS CHAR) AS id, CAST(d.sessionId AS CHAR) AS session_id,
+                d.playDate AS play_date, d.status, l.name AS location_name, s.startTime AS start_time
+           FROM dtl_session_dates d
+           JOIN dtl_sessions s ON s.id = d.sessionId
+           JOIN dtl_locations l ON l.id = s.locationId
+          WHERE d.sessionId = ? ORDER BY d.playDate, s.startTime`,
+        [selected.id]
+      )
+    : await q<DateRow>(
+        `SELECT CAST(d.id AS CHAR) AS id, CAST(d.sessionId AS CHAR) AS session_id,
+                d.playDate AS play_date, d.status, l.name AS location_name, s.startTime AS start_time
+           FROM dtl_session_dates d
+           JOIN dtl_sessions s ON s.id = d.sessionId
+           JOIN dtl_locations l ON l.id = s.locationId
+          WHERE s.active = 1 ORDER BY d.playDate, s.startTime`
+      );
+
+  const months = [...new Set(dates.map((d) => monthOf(d.play_date)))].sort();
+  const monthKey = resolveMonth(month, months);
+  const weeks = monthKey ? monthGrid(monthKey) : [];
+
+  const byDate = new Map<string, DateRow[]>();
+  for (const d of dates) {
+    if (!byDate.has(d.play_date)) byDate.set(d.play_date, []);
+    byDate.get(d.play_date)!.push(d);
+  }
+
+  const monthHref = (key: string) => `/admin/calendar?session=${scope}&month=${key}`;
+  const prev = monthKey ? shiftMonth(monthKey, -1) : "";
+  const next = monthKey ? shiftMonth(monthKey, 1) : "";
+  const inMonth = dates.filter((d) => monthOf(d.play_date) === monthKey);
+  const cancelledCount = inMonth.filter((d) => d.status !== "available").length;
+
+  const prices = selected
+    ? await q<PriceRow>(
+        `SELECT CAST(id AS CHAR) AS id, kind, label, amountCents AS amount_cents,
+                saleStart AS sale_start, saleEnd AS sale_end
+           FROM dtl_price_options WHERE sessionId = ?`,
+        [selected.id]
+      )
+    : [];
+
   return (
     <div>
       <h1 className="font-display text-3xl uppercase mb-6">Calendar & sessions</h1>
-      <p className="text-xl">No sessions yet. Seed the database first.</p>
+
+      <form method="get" className="mb-6 flex flex-wrap items-center gap-3">
+        <label htmlFor="session" className="font-bold text-lg">Court / location:</label>
+        <select id="session" name="session" defaultValue={scope}
+          className="min-h-12 border-2 border-ink px-3 text-lg max-w-full">
+          <option value={ALL}>All courts and locations</option>
+          {sessions.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.location_name}, {DAY_LABELS[s.weekday]} {formatTime(s.start_time)}
+            </option>
+          ))}
+        </select>
+        {monthKey && <input type="hidden" name="month" value={monthKey} />}
+        <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Show</button>
+        {selected && (
+          <Link href={`/admin/calendar?month=${monthKey}`}
+            className="min-h-12 content-center text-lg underline underline-offset-4">
+            Show all
+          </Link>
+        )}
+      </form>
+
+      <div className="flex flex-wrap items-center gap-4 mb-3">
+        <Link className="min-h-12 content-center text-lg underline underline-offset-4" href={monthHref(prev)}>
+          ← {monthLabel(prev)}
+        </Link>
+        <h2 className="font-bold text-2xl">{monthKey ? monthLabel(monthKey) : "No dates"}</h2>
+        <Link className="min-h-12 content-center text-lg underline underline-offset-4" href={monthHref(next)}>
+          {monthLabel(next)} →
+        </Link>
+      </div>
+
+      <p className="text-lg mb-4">
+        {inMonth.length} {inMonth.length === 1 ? "session" : "sessions"} this month
+        {cancelledCount > 0 && `, ${cancelledCount} cancelled`}. Tap one to cancel or restore it.
+      </p>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-3xl border-2 border-ink table-fixed">
+          <thead>
+            <tr>
+              {WEEKDAY_LABELS.map((day) => (
+                <th key={day} className="border border-ink bg-ink text-white p-2 text-lg w-[14.28%]">
+                  {day}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((week, i) => (
+              <tr key={i}>
+                {week.map((day, j) => {
+                  const entries = day ? byDate.get(day) ?? [] : [];
+                  return (
+                    <td key={j} className={`border border-ink align-top p-1 h-28 ${day ? "" : "bg-court/40"}`}>
+                      {day && (
+                        <>
+                          <span className="block text-base font-bold text-ink/70">{day.slice(8)}</span>
+                          <ul className="space-y-1 mt-1">
+                            {entries.map((entry) => (
+                              <li key={entry.id}>
+                                <form action={toggleSessionDate}>
+                                  <input type="hidden" name="sessionDateId" value={entry.id} />
+                                  <button
+                                    title={`${entry.location_name} · ${formatTime(entry.start_time)} — ${
+                                      entry.status === "available" ? "tap to cancel" : "tap to restore"
+                                    }`}
+                                    className={`w-full text-left px-1 py-0.5 text-sm border-2 ${
+                                      entry.status === "available"
+                                        ? "border-go text-go bg-white hover:bg-court"
+                                        : "border-ink/40 text-ink/40 line-through bg-court"
+                                    }`}
+                                  >
+                                    <span className="block font-bold truncate">{entry.location_name}</span>
+                                    <span className="block">{formatTime(entry.start_time)}</span>
+                                  </button>
+                                </form>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {selected ? (
+        <>
+          <h2 className="font-display text-2xl uppercase mt-12 mb-4">
+            Session settings: {selected.location_name}
+          </h2>
+          <form action={updateSession} className="flex flex-wrap items-end gap-4 border-2 border-ink p-4 max-w-2xl">
+            <input type="hidden" name="sessionId" value={selected.id} />
+            <div>
+              <label htmlFor="startTime" className="block font-bold">Start</label>
+              <input id="startTime" name="startTime" type="time" defaultValue={selected.start_time.slice(0, 5)}
+                className="min-h-12 border-2 border-ink px-2 text-lg" />
+            </div>
+            <div>
+              <label htmlFor="endTime" className="block font-bold">End</label>
+              <input id="endTime" name="endTime" type="time" defaultValue={selected.end_time.slice(0, 5)}
+                className="min-h-12 border-2 border-ink px-2 text-lg" />
+            </div>
+            <div>
+              <label htmlFor="capacity" className="block font-bold">
+                Capacity (blank = default {selected.default_capacity})
+              </label>
+              <input id="capacity" name="capacity" type="number" min={1}
+                defaultValue={selected.capacity ?? ""}
+                className="min-h-12 border-2 border-ink px-2 text-lg w-32" />
+            </div>
+            <button className="min-h-12 px-5 border-2 border-ink bg-brand text-white font-bold text-lg">Save</button>
+          </form>
+
+          <h2 className="font-display text-2xl uppercase mt-10 mb-4">Prices</h2>
+          <div className="space-y-3 max-w-2xl">
+            {prices.map((p) => (
+              <form key={p.id} action={updatePriceOption}
+                className="flex flex-wrap items-end gap-3 border-2 border-ink p-3">
+                <input type="hidden" name="priceOptionId" value={p.id} />
+                <div className="flex-1 min-w-48">
+                  <label className="block font-bold" htmlFor={`label-${p.id}`}>Label ({p.kind})</label>
+                  <input id={`label-${p.id}`} name="label" defaultValue={p.label}
+                    className="w-full min-h-12 border-2 border-ink px-2 text-lg" />
+                </div>
+                <div>
+                  <label className="block font-bold" htmlFor={`amt-${p.id}`}>Price ($)</label>
+                  <input id={`amt-${p.id}`} name="amountDollars" type="number" step="0.01" min={0}
+                    defaultValue={(p.amount_cents / 100).toFixed(2)}
+                    className="min-h-12 border-2 border-ink px-2 text-lg w-28" />
+                </div>
+                <div>
+                  <label className="block font-bold" htmlFor={`sale-start-${p.id}`}>On sale</label>
+                  <input id={`sale-start-${p.id}`} name="saleStart" type="date"
+                    defaultValue={p.sale_start ?? ""}
+                    className="min-h-12 border-2 border-ink px-2 text-lg" />
+                </div>
+                <div>
+                  <label className="block font-bold" htmlFor={`sale-end-${p.id}`}>Sale ends</label>
+                  <input id={`sale-end-${p.id}`} name="saleEnd" type="date"
+                    defaultValue={p.sale_end ?? ""}
+                    className="min-h-12 border-2 border-ink px-2 text-lg" />
+                </div>
+                <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Save</button>
+              </form>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="text-lg mt-10 border-2 border-ink p-4 max-w-2xl">
+          Choose a single court above to edit its times, capacity, and prices.
+        </p>
+      )}
     </div>
   );
 }

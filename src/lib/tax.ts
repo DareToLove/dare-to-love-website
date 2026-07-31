@@ -1,7 +1,7 @@
 /**
- * Ontario HST. Every posted price is pre-tax: Stripe adds the tax at checkout
- * (automatic_tax), and anyone paying by e-transfer has to be told the exact
- * with-tax figure to send, so the same numbers are computed here for both.
+ * Ontario HST. Every posted price is pre-tax, and anyone paying by e-transfer
+ * has to be told the exact with-tax figure to send, so the numbers are computed
+ * here. (Card checkout used to add the tax itself — STRIPE DISABLED.)
  */
 export const HST_RATE = 0.13;
 
@@ -29,4 +29,13 @@ export function formatPriceWithHst(subtotalCents: number): string {
 /** Just the amount owed, for sentences that already explain the tax. */
 export function formatTotalWithHst(subtotalCents: number): string {
   return subtotalCents === 0 ? "Free" : dollars(totalWithHstCents(subtotalCents));
+}
+
+/**
+ * The pre-tax price on its own, e.g. "$175.00 plus HST". For sentences that
+ * have already named the total — repeating "= $197.75" beside "$197.75" reads
+ * like two different numbers to the person sending the money.
+ */
+export function formatSubtotalPlusHst(subtotalCents: number): string {
+  return subtotalCents === 0 ? "Free" : `${dollars(subtotalCents)} plus HST`;
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getRegistrationById, sessionSummaryFor } from "@/lib/queries/registrations";
 import { Button } from "@/components/Button";
-import { formatPriceWithHst, formatTotalWithHst } from "@/lib/tax";
+import { formatPriceWithHst, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 
 export const metadata: Metadata = { title: "Registration confirmed | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -20,7 +20,8 @@ export default async function ConfirmedPage({
 
   const money = formatPriceWithHst(reg.amount_cents);
   const isPendingEtransfer = reg.status === "pending_payment" && reg.payment_method === "etransfer";
-  const isProcessingCard = reg.status === "pending_payment" && reg.payment_method === "stripe";
+  // STRIPE DISABLED
+  // const isProcessingCard = reg.status === "pending_payment" && reg.payment_method === "stripe";
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16">
@@ -42,7 +43,8 @@ export default async function ConfirmedPage({
           <ol className="list-decimal list-inside space-y-2">
             <li>
               Send an Interac e-Transfer of{" "}
-              <strong>{formatTotalWithHst(reg.amount_cents)}</strong> ({money}) to{" "}
+              <strong>{formatTotalWithHst(reg.amount_cents)}</strong>{" "}
+              ({formatSubtotalPlusHst(reg.amount_cents)}) to{" "}
               <strong>daretolovesportsclub@yahoo.com</strong>.
             </li>
             <li>
@@ -54,11 +56,12 @@ export default async function ConfirmedPage({
         </div>
       )}
 
+      {/* STRIPE DISABLED — card-processing notice:
       {isProcessingCard && (
         <p className="mt-8 text-lg border-2 border-ink p-6">
           Your card payment is processing. You&apos;ll get a confirmation email shortly.
         </p>
-      )}
+      )} */}
 
       <div className="mt-8 text-lg space-y-2">
         <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one (we have loaners).</p>

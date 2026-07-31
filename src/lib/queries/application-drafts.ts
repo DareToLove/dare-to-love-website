@@ -3,6 +3,7 @@ import { q, exec } from "@/lib/db/mysql";
 import {
   DRAFT_FIELD_ORDER,
   DRAFT_RETENTION_DAYS,
+  DRAFT_ROW_CAP,
   type DraftValues,
 } from "@/lib/application-drafts";
 import type { ApplicationDraft } from "@/lib/db/types";
@@ -18,16 +19,38 @@ export async function saveDraft(draftKey: string, values: DraftValues): Promise<
   if (fields.length === 0) return;
 
   const columns = ["draftKey", ...fields];
-  const placeholders = columns.map(() => "?").join(", ");
+  // Timestamps are written as UTC rather than left to the column default, which
+  // would use the session timezone: the reads, the purge, and torontoParts() all
+  // treat the stored value as UTC, so the write has to agree with them.
+  const placeholders = [...columns.map(() => "?"), "UTC_TIMESTAMP()", "UTC_TIMESTAMP()"].join(", ");
   // updatedAt is bumped explicitly: MySQL leaves ON UPDATE alone when the new
   // values match the old ones, and "they were still here" is the point of the log.
-  const updates = [...fields.map((f) => `${f} = VALUES(${f})`), "updatedAt = CURRENT_TIMESTAMP"];
+  const updates = [...fields.map((f) => `${f} = VALUES(${f})`), "updatedAt = UTC_TIMESTAMP()"];
 
   await exec(
-    `INSERT INTO dtl_vendor_application_drafts (${columns.join(", ")})
+    `INSERT INTO dtl_vendor_application_drafts (${columns.join(", ")}, createdAt, updatedAt)
      VALUES (${placeholders})
      ON DUPLICATE KEY UPDATE ${updates.join(", ")}`,
     [draftKey, ...fields.map((f) => values[f])]
+  );
+  await trimToCap();
+}
+
+/**
+ * Hard ceiling on the table. The autosave endpoint is public, so without this a
+ * script posting a new key per request could grow the database PKLball+ shares.
+ * Oldest rows go first; a real abandoned application is only useful while it is
+ * recent anyway.
+ */
+async function trimToCap(): Promise<void> {
+  await exec(
+    `DELETE d FROM dtl_vendor_application_drafts d
+       JOIN (
+         SELECT updatedAt FROM dtl_vendor_application_drafts
+          ORDER BY updatedAt DESC LIMIT 1 OFFSET ?
+       ) AS cutoff
+      WHERE d.updatedAt <= cutoff.updatedAt`,
+    [DRAFT_ROW_CAP]
   );
 }
 
@@ -53,8 +76,9 @@ export async function getDrafts(): Promise<ApplicationDraft[]> {
             createdAt AS created_at, updatedAt AS updated_at
        FROM dtl_vendor_application_drafts
       WHERE updatedAt >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)
-      ORDER BY updatedAt DESC`,
-    [DRAFT_RETENTION_DAYS]
+      ORDER BY updatedAt DESC
+      LIMIT ?`,
+    [DRAFT_RETENTION_DAYS, DRAFT_ROW_CAP]
   );
 }
 

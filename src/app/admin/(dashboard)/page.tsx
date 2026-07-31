@@ -7,28 +7,55 @@ export const dynamic = "force-dynamic";
 export default async function AdminTodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string }>;
+  searchParams: Promise<{ date?: string; loc?: string }>;
 }) {
-  const { date } = await searchParams;
+  const { date, loc } = await searchParams;
   const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayToronto();
-  const rosters = await getRosterForDate(day);
+  const all = await getRosterForDate(day);
+
+  // Every court playing today, so the filter lists what is actually on rather
+  // than the full location table.
+  const locations = [...new Set(all.map((r) => r.locationName))].sort();
+  const filterLocation = loc && locations.includes(loc) ? loc : null;
+  const rosters = filterLocation ? all.filter((r) => r.locationName === filterLocation) : all;
+  const players = rosters.reduce((sum, r) => sum + r.players.length, 0);
 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-4 mb-8 no-print">
         <h1 className="font-display text-3xl uppercase">Rosters</h1>
-        <form method="get" className="flex items-center gap-2">
+        <form method="get" className="flex flex-wrap items-center gap-2">
           <label htmlFor="date" className="font-bold text-lg">Date:</label>
           <input id="date" type="date" name="date" defaultValue={day}
             className="min-h-12 border-2 border-ink px-3 text-lg" />
+          <label htmlFor="loc" className="font-bold text-lg">Court:</label>
+          <select id="loc" name="loc" defaultValue={filterLocation ?? ""}
+            className="min-h-12 border-2 border-ink px-3 text-lg max-w-full">
+            <option value="">All courts</option>
+            {locations.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
           <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Go</button>
+          {filterLocation && (
+            <a href={`/admin?date=${day}`} className="min-h-12 content-center text-lg underline underline-offset-4">
+              Show all
+            </a>
+          )}
         </form>
         <PrintButton />
       </div>
 
-      <h2 className="text-xl font-bold mb-6">{formatDateLong(day)}</h2>
+      <h2 className="text-xl font-bold mb-2">{formatDateLong(day)}</h2>
+      {all.length > 0 && (
+        <p className="text-lg mb-6">
+          {rosters.length} of {all.length} {all.length === 1 ? "court" : "courts"} ·{" "}
+          {players} {players === 1 ? "player" : "players"}
+          {filterLocation && <> · filtered to <strong>{filterLocation}</strong></>}
+        </p>
+      )}
 
-      {rosters.length === 0 && (
+      {all.length === 0 && (
         <p className="text-xl">No locations are playing on this date.</p>
       )}
 

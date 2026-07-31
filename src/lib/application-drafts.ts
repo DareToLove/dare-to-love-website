@@ -8,6 +8,13 @@
 export const DRAFT_RETENTION_DAYS = 30;
 
 /**
+ * Most rows the table ever holds. The autosave endpoint is public, so this is
+ * what stops a script from filling the database PKLball+ shares; it is also the
+ * page's read limit. Far above any plausible real volume.
+ */
+export const DRAFT_ROW_CAP = 500;
+
+/**
  * The fields the autosave endpoint will accept, and the length it truncates
  * each to. Password and confirm are deliberately absent: a half-finished
  * application must never leave a credential behind. Anything not on this list

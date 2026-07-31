@@ -36,8 +36,8 @@ export function PageHero({
           <div className="max-w-2xl">
             <p className="eyebrow text-sun">{eyebrow}</p>
             <h1
-              className={`mt-3 font-display uppercase leading-[0.98] ${
-                compact ? "text-3xl sm:text-4xl" : "mt-4 text-4xl sm:text-5xl md:text-6xl"
+              className={`font-display uppercase leading-[0.98] ${
+                compact ? "mt-3 text-3xl sm:text-4xl" : "mt-4 text-4xl sm:text-5xl md:text-6xl"
               }`}
             >
               {title}
@@ -53,7 +53,15 @@ export function PageHero({
         </div>
         {image ? (
           <div className={`relative lg:min-h-full ${compact ? "min-h-48" : "min-h-72"}`}>
-            <Image src={image} alt={imageAlt ?? ""} fill quality={90} className="object-cover" sizes="(min-width: 1024px) 60vw, 100vw" />
+            <Image
+              src={image}
+              alt={imageAlt ?? ""}
+              fill
+              quality={90}
+              loading="eager"
+              className="object-cover"
+              sizes="(min-width: 1024px) 60vw, 100vw"
+            />
             <div className="absolute inset-0 bg-gradient-to-r from-night via-night/15 to-transparent lg:block" />
           </div>
         ) : (

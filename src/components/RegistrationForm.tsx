@@ -86,7 +86,8 @@ export function RegistrationForm({
     );
   }
 
-  function submit(paymentMethod: "stripe" | "etransfer") {
+  // STRIPE DISABLED — was `paymentMethod: "stripe" | "etransfer"`.
+  function submit(paymentMethod: "etransfer") {
     setError(null);
     if (!ageBracket) {
       setError("Please choose your age group.");
@@ -110,11 +111,9 @@ export function RegistrationForm({
         setError(res.error);
         return;
       }
-      if (res.mode === "stripe") {
-        window.location.href = res.checkoutUrl;
-      } else {
-        router.push(`/register/confirmed/${res.registrationId}`);
-      }
+      // STRIPE DISABLED — the card path used to redirect here:
+      // if (res.mode === "stripe") { window.location.href = res.checkoutUrl; return; }
+      router.push(`/register/confirmed/${res.registrationId}`);
     });
   }
 
@@ -277,21 +276,21 @@ export function RegistrationForm({
           </p>
         )}
         {hasPriceableSelection && total === 0 ? (
-          <Button size="lg" disabled={pending} onClick={() => submit("stripe")}>
+          <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
             {pending ? "One moment…" : "Register for free"}
           </Button>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/* STRIPE DISABLED — the "Pay by card" button lived here, in a
+                `grid gap-4 sm:grid-cols-2` next to the e-transfer button:
               <Button size="lg" disabled={pending} onClick={() => submit("stripe")}>
                 {pending ? "One moment…" : "Pay by card"}
-              </Button>
-              <Button size="lg" variant="outline" disabled={pending} onClick={() => submit("etransfer")}>
-                {pending ? "One moment…" : "Pay by Interac e-Transfer"}
-              </Button>
-            </div>
+              </Button> */}
+            <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
+              {pending ? "One moment…" : "Pay by Interac e-Transfer"}
+            </Button>
             <p className="mt-4 text-lg text-ink/70">
-              Card payments are secure via Stripe. E-transfer instructions arrive by email.
+              E-transfer instructions arrive by email right after you register.
             </p>
           </>
         )}

@@ -49,7 +49,8 @@ const PROGRAMS: {
 const STEPS = [
   { n: "01", title: "Choose where to play", body: "Search nearby courts by city, day, or distance." },
   { n: "02", title: "Pick a date", body: "See the schedule, price, and open spots before you commit." },
-  { n: "03", title: "Register simply", body: "One short form. Pay securely by card or e-transfer." },
+  // STRIPE DISABLED — body was: "One short form. Pay securely by card or e-transfer."
+  { n: "03", title: "Register simply", body: "One short form. Pay securely by Interac e-Transfer." },
 ];
 
 const tagAccent = { brand: "bg-brand text-white", ink: "bg-ink text-white", sun: "bg-sun text-ink" } as const;
