@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Button } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Icon, type IconName } from "@/components/Icon";
+import { PKLBALL_PLUS_URL } from "@/components/SisterSiteNote";
 
 const PROGRAMS: {
   href: string;
@@ -95,7 +96,8 @@ export default function HomePage() {
           {[
             ["3 communities", "Mississauga · Brampton · Bolton"],
             ["All levels welcome", "New players belong here"],
-            ["Simple registration", "Card or e-transfer"],
+            // STRIPE DISABLED — was "Card or e-transfer".
+            ["Simple registration", "Interac e-Transfer"],
           ].map(([title, body]) => (
             <div key={title} className="py-5 sm:px-6 sm:first:pl-0 sm:last:pr-0">
               <p className="font-display text-xl uppercase">{title}</p>
@@ -178,6 +180,34 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Sister site. PKLball+ shares this database, so the same courts and the
+          same open spots show up there — worth saying right after the how-to-
+          register steps, while booking is on the reader's mind. */}
+      <section className="border-b-2 border-ink bg-white px-5 py-14 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="eyebrow text-brand">Our sister site</p>
+            <h2 className="mt-3 font-display text-3xl uppercase leading-none md:text-4xl">
+              You can book on PKLball+ too
+            </h2>
+            <p className="mt-4 max-w-xl text-lg leading-relaxed">
+              Same courts, same schedule, same open spots — pick whichever site you like.
+              Book here or at pklballplus.com.
+            </p>
+          </div>
+          <div className="shrink-0">
+            <a
+              href={PKLBALL_PLUS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-14 items-center justify-center gap-2 rounded-lg border-2 border-ink bg-white px-7 text-xl font-bold transition-all hover:bg-court focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2"
+            >
+              Visit pklballplus.com <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section className="overflow-hidden bg-court px-5 py-20 sm:px-8">
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div className="relative min-h-[28rem] overflow-hidden rounded-xl border-2 border-ink lg:order-2">
@@ -206,6 +236,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* PARTNERS PAGE OFF — partner CTA hidden while /partners and /partners/join are down.
       <section className="border-t-2 border-ink bg-brand-tint px-5 py-20 sm:px-8">
         <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[1.15fr_0.85fr] md:items-center">
           <div>
@@ -229,7 +260,7 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
-      </section>
+      </section> */}
 
       <section className="px-5 py-20 sm:px-8">
         <div className="mx-auto max-w-6xl rounded-2xl border-2 border-ink bg-sun px-6 py-12 text-ink sm:px-10 md:flex md:items-center md:justify-between md:gap-10">

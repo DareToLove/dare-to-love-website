@@ -28,8 +28,9 @@ export function Footer() {
           <ul className="mt-4 space-y-3">
             <li><Link href="/who-we-are" className={linkClass}>Our Story</Link></li>
             <li><Link href="/volunteer" className={linkClass}>Volunteer</Link></li>
+            {/* PARTNERS PAGE OFF
             <li><Link href="/partners" className={linkClass}>Partners</Link></li>
-            <li><Link href="/partners/join" className={linkClass}>Become a partner</Link></li>
+            <li><Link href="/partners/join" className={linkClass}>Become a partner</Link></li> */}
             <li><Link href="/policies" className={linkClass}>Policies</Link></li>
             <li><Link href="/privacy" className={linkClass}>Privacy</Link></li>
           </ul>

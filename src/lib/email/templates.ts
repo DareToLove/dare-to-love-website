@@ -19,6 +19,13 @@ const wrap = (body: string) => `
 
 const money = formatPriceWithHst;
 
+/** PKLball+ is the club's sister booking site, sharing courts and spots with this one. */
+const sisterSite = `
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>`;
+
 /** Escapes text typed by the public before it goes into an email body. */
 export const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -31,7 +38,8 @@ export function confirmationHtml(reg: Registration, s: SessionSummary): string {
   ${s.address}${s.entryNotes ? `<br/>${s.entryNotes}` : ""}</p>
   <p>Package: <strong>${s.packageLabel}</strong>, ${money(reg.amount_cents)}</p>
   <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one
-  (we have loaners).</p>`);
+  (we have loaners).</p>
+  ${sisterSite}`);
 }
 
 export function etransferInstructionsHtml(reg: Registration, s: SessionSummary): string {
@@ -44,7 +52,8 @@ export function etransferInstructionsHtml(reg: Registration, s: SessionSummary):
         (${formatSubtotalPlusHst(reg.amount_cents)}) to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
     <li>Put this code in the message field: <strong style="font-size: 22px;">${reg.etransfer_ref}</strong></li>
   </ol>
-  <p>Package: ${s.packageLabel}</p>`);
+  <p>Package: ${s.packageLabel}</p>
+  ${sisterSite}`);
 }
 
 export interface VendorApplicationSummary {

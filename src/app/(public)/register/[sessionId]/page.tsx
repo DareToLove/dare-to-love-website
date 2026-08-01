@@ -8,21 +8,21 @@ import { isPriceOptionOnSale } from "@/lib/pricing";
 import { formatTime } from "@/lib/queries/locations";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
 import type { CourtInfo } from "@/components/BookingSummary";
+import { SisterSiteNote } from "@/components/SisterSiteNote";
 
 export const metadata: Metadata = { title: "Register | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
 
 const DAY_LABELS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 
+// STRIPE DISABLED — this page also took `searchParams: Promise<{ cancelled?: string }>`
+// to show a notice when Stripe checkout was abandoned.
 export default async function RegisterPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ cancelled?: string }>;
 }) {
   const { sessionId } = await params;
-  const { cancelled } = await searchParams;
 
   const session = await one<{
     weekday: number;
@@ -101,11 +101,13 @@ export default async function RegisterPage({
       <h1 className="font-display text-3xl md:text-4xl uppercase">
         Register: {session.loc_name}
       </h1>
+      {/* STRIPE DISABLED — ?cancelled=1 was the Stripe checkout cancel_url:
       {cancelled && (
         <p className="mt-4 border-2 border-brand p-4 text-lg">
           Your card payment wasn&apos;t completed. You can try again below or choose e-transfer.
         </p>
-      )}
+      )} */}
+      <SisterSiteNote className="mt-6" />
       <div className="mt-8">
         {prices.length > 0 ? (
           <RegistrationForm sessionId={sessionId} prices={prices} dates={dateTiles} court={court} />

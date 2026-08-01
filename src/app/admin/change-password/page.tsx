@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSupabaseServer } from "@/lib/auth";
 import { Button } from "@/components/Button";
+import { SignInLogo } from "@/components/SignInLogo";
 import { setPassword } from "./actions";
 
 export const metadata: Metadata = { title: "Set a new password | DARE to LOVE Sports Club" };
@@ -29,7 +30,8 @@ export default async function ChangePasswordPage({
   const message = error ? ERRORS[error] ?? "Something went wrong. Please try again." : null;
 
   return (
-    <div className="mx-auto max-w-md px-4 py-24">
+    <div className="mx-auto max-w-md px-4 py-16">
+      <SignInLogo />
       <h1 className="font-display text-3xl uppercase mb-2">Set a new password</h1>
       <p className="mb-8 text-lg">
         Your account was created with a temporary password. Choose a new one to finish signing in.

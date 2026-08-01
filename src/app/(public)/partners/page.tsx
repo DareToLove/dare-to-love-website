@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 /* eslint-disable @next/next/no-img-element */
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { Button } from "@/components/Button";
@@ -31,6 +32,11 @@ interface CurrentPartner {
 }
 
 export default async function PartnersPage() {
+  // PARTNERS PAGE OFF — pulled from the public site for now. The page and its
+  // queries are left intact; delete this line to put it back, along with the
+  // nav/footer links and the home-page partner CTA (all tagged PARTNERS PAGE OFF).
+  notFound();
+
   let posts: PartnerPost[] = [];
   let partners: CurrentPartner[] = [];
   try {

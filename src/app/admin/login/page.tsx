@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { signIn } from "./actions";
 import { Button } from "@/components/Button";
+import { SignInLogo } from "@/components/SignInLogo";
 
 // Staff-only, reachable by typing the URL. The role check in signInAs() is the
 // actual control; noindex just keeps the page out of search results.
@@ -16,7 +17,8 @@ export default async function LoginPage({
 }) {
   const { error } = await searchParams;
   return (
-    <div className="mx-auto max-w-md px-4 py-24">
+    <div className="mx-auto max-w-md px-4 py-16">
+      <SignInLogo />
       <h1 className="font-display text-3xl uppercase mb-8">Staff sign in</h1>
       {error && (
         <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
