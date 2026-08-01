@@ -1,15 +1,24 @@
 import Link from "next/link";
 import { q } from "@/lib/db/mysql";
 import { RowActions } from "@/components/RowActions";
+import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
 export default async function RegistrationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; session?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    status?: string;
+    session?: string;
+    from?: string;
+    to?: string;
+    sort?: string;
+  }>;
 }) {
-  const { q: search, status, session } = await searchParams;
+  const { q: search, status, session, from, to, sort } = await searchParams;
+  const oldestFirst = sort === "oldest";
 
   const sessions = await q<{ id: string; location_name: string }>(
     `SELECT CAST(s.id AS CHAR) AS id, l.name AS location_name
@@ -20,6 +29,7 @@ export default async function RegistrationsPage({
   let sql = `SELECT CAST(r.id AS CHAR) AS id, r.firstName AS first_name, r.lastName AS last_name,
                     r.email, r.phone, r.amountCents AS amount_cents, r.status,
                     r.paymentMethod AS payment_method, r.etransferRef AS etransfer_ref,
+                    r.createdAt AS created_at,
                     l.name AS location_name, po.label AS package_label
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
@@ -40,7 +50,18 @@ export default async function RegistrationsPage({
     const like = `%${search}%`;
     params.push(like, like, like, like);
   }
-  sql += ` ORDER BY r.createdAt DESC LIMIT 300`;
+  // Staff pick Toronto calendar days; createdAt is stored UTC.
+  const fromUtc = from ? torontoDayBoundaryUtc(from, "start") : null;
+  const toUtc = to ? torontoDayBoundaryUtc(to, "end") : null;
+  if (fromUtc) {
+    sql += ` AND r.createdAt >= ?`;
+    params.push(fromUtc);
+  }
+  if (toUtc) {
+    sql += ` AND r.createdAt <= ?`;
+    params.push(toUtc);
+  }
+  sql += ` ORDER BY r.createdAt ${oldestFirst ? "ASC" : "DESC"} LIMIT 300`;
 
   const regs = await q<{
     id: string;
@@ -52,6 +73,7 @@ export default async function RegistrationsPage({
     status: string;
     payment_method: string;
     etransfer_ref: string | null;
+    created_at: string;
     location_name: string;
     package_label: string;
   }>(sql, params);
@@ -60,6 +82,9 @@ export default async function RegistrationsPage({
   if (search) exportParams.set("q", search);
   if (status) exportParams.set("status", status);
   if (session) exportParams.set("session", session);
+  if (from) exportParams.set("from", from);
+  if (to) exportParams.set("to", to);
+  if (oldestFirst) exportParams.set("sort", "oldest");
 
   return (
     <div>
@@ -77,7 +102,7 @@ export default async function RegistrationsPage({
         </div>
       </div>
 
-      <form method="get" className="flex flex-wrap gap-3 mb-6">
+      <form method="get" className="flex flex-wrap items-end gap-3 mb-6">
         <input name="q" defaultValue={search ?? ""} placeholder="Search name, email or ref code"
           className="min-h-12 border-2 border-ink px-3 text-lg flex-1 min-w-60" />
         <select name="status" defaultValue={status ?? ""}
@@ -96,6 +121,21 @@ export default async function RegistrationsPage({
             </option>
           ))}
         </select>
+        <div>
+          <label className="block font-bold text-base mb-1" htmlFor="from">Registered from</label>
+          <input type="date" id="from" name="from" defaultValue={from ?? ""}
+            className="min-h-12 border-2 border-ink px-3 text-lg" />
+        </div>
+        <div>
+          <label className="block font-bold text-base mb-1" htmlFor="to">Registered to</label>
+          <input type="date" id="to" name="to" defaultValue={to ?? ""}
+            className="min-h-12 border-2 border-ink px-3 text-lg" />
+        </div>
+        <select name="sort" defaultValue={oldestFirst ? "oldest" : "newest"}
+          className="min-h-12 border-2 border-ink px-3 text-lg">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
         <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">Filter</button>
       </form>
 
@@ -104,6 +144,7 @@ export default async function RegistrationsPage({
           <thead>
             <tr className="text-left border-b-2 border-ink">
               <th className="px-2 py-2">Name</th>
+              <th className="px-2 py-2">Registered</th>
               <th className="px-2 py-2">Location</th>
               <th className="px-2 py-2">Package</th>
               <th className="px-2 py-2">Amount</th>
@@ -118,6 +159,9 @@ export default async function RegistrationsPage({
                 <td className="px-2 py-3">
                   <strong>{r.first_name} {r.last_name}</strong>
                   <span className="block text-base text-ink/70">{r.email} · {r.phone}</span>
+                </td>
+                <td className="px-2 py-3 whitespace-nowrap">
+                  {r.created_at ? formatTimestampToronto(r.created_at) : "-"}
                 </td>
                 <td className="px-2 py-3">{r.location_name}</td>
                 <td className="px-2 py-3">{r.package_label}</td>

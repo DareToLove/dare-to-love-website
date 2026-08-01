@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { q } from "@/lib/db/mysql";
+import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
 
 function csvCell(v: unknown): string {
   const s = String(v ?? "");
@@ -16,6 +17,9 @@ export async function GET(req: NextRequest) {
   const search = searchParams.get("q");
   const status = searchParams.get("status");
   const session = searchParams.get("session");
+  const from = searchParams.get("from");
+  const to = searchParams.get("to");
+  const oldestFirst = searchParams.get("sort") === "oldest";
 
   let sql = `SELECT r.firstName AS first_name, r.lastName AS last_name, r.email, r.phone,
                     r.ageBracket AS age_bracket, r.skillLevel AS skill_level,
@@ -41,7 +45,18 @@ export async function GET(req: NextRequest) {
     const like = `%${search}%`;
     params.push(like, like, like, like);
   }
-  sql += ` ORDER BY r.createdAt DESC`;
+  // Staff pick Toronto calendar days; createdAt is stored UTC.
+  const fromUtc = from ? torontoDayBoundaryUtc(from, "start") : null;
+  const toUtc = to ? torontoDayBoundaryUtc(to, "end") : null;
+  if (fromUtc) {
+    sql += ` AND r.createdAt >= ?`;
+    params.push(fromUtc);
+  }
+  if (toUtc) {
+    sql += ` AND r.createdAt <= ?`;
+    params.push(toUtc);
+  }
+  sql += ` ORDER BY r.createdAt ${oldestFirst ? "ASC" : "DESC"}`;
 
   let regs: Record<string, unknown>[];
   try {
@@ -53,6 +68,7 @@ export async function GET(req: NextRequest) {
   const header = [
     "first_name", "last_name", "email", "phone", "age_bracket", "skill_level",
     "location", "package", "amount", "method", "status", "ref", "created_at",
+    "registered_toronto",
   ];
   const rows = regs.map((r) =>
     [
@@ -60,6 +76,7 @@ export async function GET(req: NextRequest) {
       r.location ?? "", r.package ?? "",
       (Number(r.amount_cents) / 100).toFixed(2), r.payment_method, r.status,
       r.etransfer_ref ?? "", r.created_at,
+      r.created_at ? formatTimestampToronto(String(r.created_at)) : "",
     ].map(csvCell).join(",")
   );
   const csv = [header.join(","), ...rows].join("\r\n");
