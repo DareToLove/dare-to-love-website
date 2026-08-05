@@ -1,6 +1,6 @@
 /**
  * Unfinished partner applications: the fields someone typed into
- * /partners/join and never sent. Pure helpers only — the reads and writes live
+ * /partners/join and never sent. Pure helpers only - the reads and writes live
  * in src/lib/queries/application-drafts.ts and the autosave route.
  */
 
@@ -54,7 +54,7 @@ export type DraftValues = Partial<Record<DraftField, string>>;
 
 /**
  * Keeps only the known fields, trimmed and truncated. Returns null when nothing
- * usable is left, which is the signal not to write a row at all — an empty
+ * usable is left, which is the signal not to write a row at all - an empty
  * draft is noise, and an open endpoint should not create rows for free.
  */
 export function sanitizeDraft(input: unknown): DraftValues | null {

@@ -2,20 +2,20 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give the court finder (pickleball/basketball) and registration page an Expedia-style booking UX — filter bar, horizontal cards with price rail and availability badges, sticky booking summary — while making the capacity computation single-pass and typed.
+**Goal:** Give the court finder (pickleball/basketball) and registration page an Expedia-style booking UX - filter bar, horizontal cards with price rail and availability badges, sticky booking summary - while making the capacity computation single-pass and typed.
 
 **Architecture:** Pure capacity helper in `src/lib/capacity.ts` consumed by both server data paths. New presentational components `CourtCard` and `BookingSummary`. `LocationFinder` (client) gets city+day filters and results header. `RegistrationForm` (client) owns summary state and renders the two-column layout. One nullable `photo_url` column on `locations`.
 
-**Tech Stack:** Next.js App Router (this repo's version — see constraint below), TypeScript, Tailwind v4 tokens (`brand`, `ink`, `court`, `go`), Supabase, Vitest, Playwright. **No new dependencies.**
+**Tech Stack:** Next.js App Router (this repo's version - see constraint below), TypeScript, Tailwind v4 tokens (`brand`, `ink`, `court`, `go`), Supabase, Vitest, Playwright. **No new dependencies.**
 
 ## Global Constraints
 
-- AGENTS.md: this repo's Next.js has breaking changes — read the relevant guide in `node_modules/next/dist/docs/` before writing route/component code. Existing code already follows the conventions (e.g. `params: Promise<...>`); match it.
+- AGENTS.md: this repo's Next.js has breaking changes - read the relevant guide in `node_modules/next/dist/docs/` before writing route/component code. Existing code already follows the conventions (e.g. `params: Promise<...>`); match it.
 - Seniors-first (parent spec): base text ≥ 18px (`text-lg`), touch targets ≥ 44px (`min-h-12`+), every status uses text + color (never color alone), no hover-only UI.
 - Brand tokens only: `brand` (#e22b2b), `ink` (#141414), `court` (#f5f4f1), `go` (#1e7a46), `font-display`. Amber badge uses inline `#8a5a00` (no token exists; dark enough for white bg contrast).
-- No new dependencies. No map. No stock photos — image zone renders only when `photo_url` set.
-- Keep e2e-load-bearing strings: h1 `Register — {name}`, button `Pay by Interac e-Transfer`, link name `Register`.
-- Playwright needs a seeded DB + `.env.local`. If env keys are absent, run `npx vitest run` + `npm run build` and report e2e as blocked — do not fake a pass.
+- No new dependencies. No map. No stock photos - image zone renders only when `photo_url` set.
+- Keep e2e-load-bearing strings: h1 `Register - {name}`, button `Pay by Interac e-Transfer`, link name `Register`.
+- Playwright needs a seeded DB + `.env.local`. If env keys are absent, run `npx vitest run` + `npm run build` and report e2e as blocked - do not fake a pass.
 
 ---
 
@@ -47,7 +47,7 @@
   }): RegForCapacity;
   ```
 
-- [ ] **Step 1: Write the failing tests** — append to `src/lib/capacity.test.ts`:
+- [ ] **Step 1: Write the failing tests** - append to `src/lib/capacity.test.ts`:
 
 ```ts
 import { computeSpotsByDate, regRowToCapacityInput } from "./capacity";
@@ -112,9 +112,9 @@ describe("regRowToCapacityInput", () => {
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `npx vitest run src/lib/capacity.test.ts`
-Expected: FAIL — `computeSpotsByDate` is not exported.
+Expected: FAIL - `computeSpotsByDate` is not exported.
 
-- [ ] **Step 3: Implement** — append to `src/lib/capacity.ts`:
+- [ ] **Step 3: Implement** - append to `src/lib/capacity.ts`:
 
 ```ts
 export interface RegForCapacity {
@@ -206,13 +206,13 @@ git commit -m "feat: single-pass capacity computation helper"
 - Consumes: `computeSpotsByDate`, `regRowToCapacityInput` from Task 1.
 - Produces: `SessionCardData` gains `photoUrl: string | null`, `entryNotes: string | null` (Task 3's `CourtCard` reads them). Register page keeps producing `DateTile[]` and `PriceChoice[]` unchanged.
 
-- [ ] **Step 1: Migration** — create `supabase/migrations/0002_location_photo.sql`:
+- [ ] **Step 1: Migration** - create `supabase/migrations/0002_location_photo.sql`:
 
 ```sql
 alter table locations add column if not exists photo_url text;
 ```
 
-- [ ] **Step 2: Refactor register page capacity block** — in `src/app/(public)/register/[sessionId]/page.tsx`, add imports and replace lines 49–73 (the `dateTiles` construction):
+- [ ] **Step 2: Refactor register page capacity block** - in `src/app/(public)/register/[sessionId]/page.tsx`, add imports and replace lines 49–73 (the `dateTiles` construction):
 
 ```ts
 import { computeSpotsByDate, regRowToCapacityInput, spotsLeft } from "@/lib/capacity";
@@ -242,9 +242,9 @@ import { computeSpotsByDate, regRowToCapacityInput, spotsLeft } from "@/lib/capa
 
 No `as unknown as` remains in this file.
 
-- [ ] **Step 3: Refactor `getSessionsByProgram`** — in `src/lib/queries/locations.ts`:
+- [ ] **Step 3: Refactor `getSessionsByProgram`** - in `src/lib/queries/locations.ts`:
 
-Add to imports: `import { computeSpotsByDate, regRowToCapacityInput } from "@/lib/capacity";` (replace the `spotsLeft` import — no longer used here).
+Add to imports: `import { computeSpotsByDate, regRowToCapacityInput } from "@/lib/capacity";` (replace the `spotsLeft` import - no longer used here).
 
 Extend the interface:
 
@@ -306,8 +306,8 @@ Replace the per-session capacity block (lines 69–92) inside the final `.map`:
 
 - [ ] **Step 4: Verify**
 
-Run: `npx vitest run` — Expected: PASS.
-Run: `npm run build` — Expected: compiles with no type errors.
+Run: `npx vitest run` - Expected: PASS.
+Run: `npm run build` - Expected: compiles with no type errors.
 
 - [ ] **Step 5: Commit**
 
@@ -336,7 +336,7 @@ git commit -m "refactor: single-pass capacity in server paths; add locations.pho
   ```
   Test ids for e2e: `data-testid="court-card"` on each card, `data-testid="results-count"` on the header count line.
 
-- [ ] **Step 1: Money helper** — create `src/lib/money.ts` (extracted from `RegistrationForm`'s local `money`):
+- [ ] **Step 1: Money helper** - create `src/lib/money.ts` (extracted from `RegistrationForm`'s local `money`):
 
 ```ts
 export function formatMoney(cents: number): string {
@@ -356,7 +356,7 @@ import type { SessionCardData } from "@/lib/queries/locations";
 function AvailabilityBadge({ spots }: { spots: number }) {
   if (spots === 0) {
     return (
-      <p className="font-display uppercase text-brand text-lg">Full — drop-ins may open</p>
+      <p className="font-display uppercase text-brand text-lg">Full - drop-ins may open</p>
     );
   }
   if (spots <= 5) {
@@ -493,7 +493,7 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setGeoError("We couldn't get your location. Pick a city instead — that works just as well.")
+      () => setGeoError("We couldn't get your location. Pick a city instead - that works just as well.")
     );
   }
 
@@ -531,7 +531,7 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
       </div>
 
       {geoError && <p className="mb-6 text-lg">{geoError}</p>}
-      {me && <p className="mb-6 text-lg">Sorted by distance from you — nearest first.</p>}
+      {me && <p className="mb-6 text-lg">Sorted by distance from you - nearest first.</p>}
 
       <div className="space-y-6">
         {list.map((s) => (
@@ -555,12 +555,12 @@ export function LocationFinder({ sessions }: { sessions: SessionCardData[] }) {
 }
 ```
 
-(Day pill row renders only when the data has ≥2 distinct days — no pointless single-option filter.)
+(Day pill row renders only when the data has ≥2 distinct days - no pointless single-option filter.)
 
 - [ ] **Step 4: Verify**
 
-Run: `npm run build` — Expected: no type errors.
-Run: `npm run dev` in background, open `http://localhost:3000/pickleball` — cards horizontal on desktop width, pills filter, count updates. (If no DB env, page renders empty state — build check suffices.)
+Run: `npm run build` - Expected: no type errors.
+Run: `npm run dev` in background, open `http://localhost:3000/pickleball` - cards horizontal on desktop width, pills filter, count updates. (If no DB env, page renders empty state - build check suffices.)
 
 - [ ] **Step 5: Commit**
 
@@ -645,7 +645,7 @@ export function BookingSummary({
         {court.spotsLeft > 0 ? (
           <span className="font-bold text-go">{court.spotsLeft} spots left</span>
         ) : (
-          <span className="font-bold text-brand">Full — drop-ins may open</span>
+          <span className="font-bold text-brand">Full - drop-ins may open</span>
         )}
       </p>
 
@@ -703,7 +703,7 @@ export function BookingSummary({
   };
 ```
 
-4. Wrap the render in the two-column grid — summary first in DOM (top on mobile), right rail on `lg:`; add the mobile sticky bar; give payment fieldset `id="payment"` and bottom padding so the bar never covers it:
+4. Wrap the render in the two-column grid - summary first in DOM (top on mobile), right rail on `lg:`; add the mobile sticky bar; give payment fieldset `id="payment"` and bottom padding so the bar never covers it:
 
 ```tsx
   return (
@@ -732,7 +732,7 @@ export function BookingSummary({
 ```
 
 Deltas inside the fieldsets (content otherwise unchanged):
-- Package radio label: price right-aligned and bigger — replace the trailing `<strong>` with:
+- Package radio label: price right-aligned and bigger - replace the trailing `<strong>` with:
 
 ```tsx
               <strong className="text-xl text-right shrink-0">
@@ -755,7 +755,7 @@ Deltas inside the fieldsets (content otherwise unchanged):
   (4px border + 14px padding keeps the box the same outer size as 2px + 16px.)
 - Payment fieldset: `<fieldset id="payment">`.
 
-- [ ] **Step 3: Pass `court` from the page** — in `src/app/(public)/register/[sessionId]/page.tsx`:
+- [ ] **Step 3: Pass `court` from the page** - in `src/app/(public)/register/[sessionId]/page.tsx`:
 
 ```tsx
 import type { CourtInfo } from "@/components/BookingSummary";
@@ -775,7 +775,7 @@ After `dateTiles`:
   };
 ```
 
-Replace the header block: keep the `h1` (`Register — {name}`) and the `cancelled` warning; delete the two `<p>` subtitle lines (day/time and address — now in the summary). Widen the container: `max-w-3xl` → `max-w-6xl`. Pass the prop:
+Replace the header block: keep the `h1` (`Register - {name}`) and the `cancelled` warning; delete the two `<p>` subtitle lines (day/time and address - now in the summary). Widen the container: `max-w-3xl` → `max-w-6xl`. Pass the prop:
 
 ```tsx
       <div className="mt-8">
@@ -785,8 +785,8 @@ Replace the header block: keep the `h1` (`Register — {name}`) and the `cancell
 
 - [ ] **Step 4: Verify**
 
-Run: `npx vitest run` — PASS.
-Run: `npm run build` — no type errors.
+Run: `npx vitest run` - PASS.
+Run: `npm run build` - no type errors.
 
 - [ ] **Step 5: Commit**
 
@@ -805,7 +805,7 @@ git commit -m "feat: sticky booking summary and two-column registration layout"
 **Interfaces:**
 - Consumes: `data-testid="results-count"`, `data-testid="court-card"` (Task 3), `data-testid="booking-summary"` (Task 4).
 
-- [ ] **Step 1: Add specs** — append to `e2e/registration.spec.ts`:
+- [ ] **Step 1: Add specs** - append to `e2e/registration.spec.ts`:
 
 ```ts
 test("day filter narrows the court list", async ({ page }) => {
@@ -848,7 +848,7 @@ npm run build
 npx playwright test e2e/registration.spec.ts
 ```
 
-Expected: vitest PASS, build clean, Playwright PASS (all 4 specs — the 2 pre-existing ones prove no selector broke). If `.env.local`/seed missing, report e2e blocked per Global Constraints; do not claim a pass.
+Expected: vitest PASS, build clean, Playwright PASS (all 4 specs - the 2 pre-existing ones prove no selector broke). If `.env.local`/seed missing, report e2e blocked per Global Constraints; do not claim a pass.
 
 - [ ] **Step 3: Commit**
 

@@ -24,7 +24,7 @@ export default async function PartnerJoinPage({
 }: {
   searchParams: Promise<{ error?: string; submitted?: string }>;
 }) {
-  // PARTNERS PAGE OFF — the application is closed for now; form left intact.
+  // PARTNERS PAGE OFF - the application is closed for now; form left intact.
   notFound();
 
   const { error, submitted } = await searchParams;

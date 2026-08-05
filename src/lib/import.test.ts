@@ -34,6 +34,29 @@ describe("parseImportCsv", () => {
     expect(rows[0].firstName).toBe("Lee, Jr.");
     expect(rows[0].packageLabel).toBe("Session 2 (Dec–Feb)");
   });
+  it("takes an optional dob column", () => {
+    const { rows, errors } = parseImportCsv(
+      `${HEADER},dob\nRita,Singh,rita@example.com,4165550100,65plus,Novice,Lorne Park SS,Full season,175,1955-04-19`,
+      "2026-08-01"
+    );
+    expect(errors).toEqual([]);
+    expect(rows[0].dob).toBe("1955-04-19");
+  });
+  it("rejects an unusable dob with its line number", () => {
+    const { rows, errors } = parseImportCsv(
+      `${HEADER},dob\nRita,Singh,rita@example.com,4165550100,65plus,Novice,Lorne Park SS,Full season,175,19-04-1955`,
+      "2026-08-01"
+    );
+    expect(rows).toHaveLength(0);
+    expect(errors[0]).toMatch(/line 2/i);
+    expect(errors[0]).toMatch(/dob/i);
+  });
+  it("leaves dob null when the column is absent", () => {
+    const { rows } = parseImportCsv(
+      `${HEADER}\nRita,Singh,rita@example.com,4165550100,65plus,Novice,Lorne Park SS,Full season,175`
+    );
+    expect(rows[0].dob).toBeNull();
+  });
   it("header-only file yields nothing", () => {
     const { rows, errors } = parseImportCsv(HEADER);
     expect(rows).toEqual([]);

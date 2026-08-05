@@ -5,10 +5,19 @@ export interface CapacityInput {
   seasonLikeCount: number;
   /** dropin registrations that picked this date */
   dropinCountForDate: number;
+  /**
+   * Unexpired seat holds on this date - spots claimed by people part-way
+   * through the form. They occupy a spot exactly as a registration does, or the
+   * hold would promise something the next page view could sell out from under.
+   */
+  heldCountForDate?: number;
 }
 
 export function spotsLeft(i: CapacityInput): number {
-  return Math.max(0, i.capacity - i.seasonLikeCount - i.dropinCountForDate);
+  return Math.max(
+    0,
+    i.capacity - i.seasonLikeCount - i.dropinCountForDate - (i.heldCountForDate ?? 0)
+  );
 }
 
 export interface RegForCapacity {
@@ -26,7 +35,9 @@ export interface RegForCapacity {
 export function computeSpotsByDate(
   capacity: number,
   regs: RegForCapacity[],
-  dates: { id: string; play_date: string }[]
+  dates: { id: string; play_date: string }[],
+  /** Live seat holds per date id; absent means nobody is mid-booking. */
+  heldByDate?: Map<string, number>
 ): Map<string, number> {
   const windows: { start: string | null; end: string | null }[] = [];
   const dropinByDate = new Map<string, number>();
@@ -45,7 +56,12 @@ export function computeSpotsByDate(
     }
     out.set(
       d.id,
-      spotsLeft({ capacity, seasonLikeCount, dropinCountForDate: dropinByDate.get(d.id) ?? 0 })
+      spotsLeft({
+        capacity,
+        seasonLikeCount,
+        dropinCountForDate: dropinByDate.get(d.id) ?? 0,
+        heldCountForDate: heldByDate?.get(d.id) ?? 0,
+      })
     );
   }
   return out;

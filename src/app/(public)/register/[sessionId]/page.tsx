@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { q, one } from "@/lib/db/mysql";
 import { computeSpotsByDate } from "@/lib/capacity";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
+import { HOLD_COOKIE } from "@/lib/holds";
+import { heldByDate } from "@/lib/queries/holds";
 import { todayToronto } from "@/lib/dates";
 import { isPriceOptionOnSale } from "@/lib/pricing";
 import { formatTime } from "@/lib/queries/locations";
@@ -15,26 +18,32 @@ export const dynamic = "force-dynamic";
 
 const DAY_LABELS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 
-// STRIPE DISABLED — this page also took `searchParams: Promise<{ cancelled?: string }>`
-// to show a notice when Stripe checkout was abandoned.
 export default async function RegisterPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
+  searchParams: Promise<{ cancelled?: string }>;
 }) {
   const { sessionId } = await params;
+  // Stripe's cancel_url, for someone who backed out of the hosted checkout.
+  const { cancelled } = await searchParams;
 
   const session = await one<{
     weekday: number;
     start_time: string;
     end_time: string;
     capacity: number | null;
+    skill_level: string;
+    court_notes: string;
+    status: "open" | "full" | "training";
     loc_name: string;
     loc_address: string;
     loc_entry_notes: string | null;
     loc_default_capacity: number;
   }>(
     `SELECT s.weekday, s.startTime AS start_time, s.endTime AS end_time, s.capacity,
+            s.skillLevel AS skill_level, s.courtNotes AS court_notes, s.status,
             l.name AS loc_name, l.address AS loc_address, l.entryNotes AS loc_entry_notes,
             l.defaultCapacity AS loc_default_capacity
        FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
@@ -44,8 +53,19 @@ export default async function RegisterPage({
   if (!session) notFound();
 
   const today = todayToronto();
-  const dates = await q<{ id: string; play_date: string; status: string }>(
-    `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status
+  // A night can be moved on its own, so each tile carries its own time when it
+  // differs from the weekly one.
+  const dates = await q<{
+    id: string;
+    play_date: string;
+    status: string;
+    start_time: string | null;
+    end_time: string | null;
+    dink_and_dash: number;
+  }>(
+    `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status,
+            startTime AS start_time, endTime AS end_time,
+            isDinkAndDash AS dink_and_dash
        FROM dtl_session_dates
       WHERE sessionId = ? AND playDate >= ?
       ORDER BY playDate LIMIT 30`,
@@ -56,10 +76,17 @@ export default async function RegisterPage({
 
   const capacity: number = session.capacity ?? session.loc_default_capacity;
 
+  // Everyone else's live holds hide the nights they are claiming. This
+  // visitor's own hold is excluded, so a night they are already holding still
+  // shows as theirs to book rather than as full.
+  const myToken = (await cookies()).get(HOLD_COOKIE)?.value ?? null;
+  const held = await heldByDate([sessionId], myToken);
+
   const spotsByDate = computeSpotsByDate(
     capacity,
     regs,
-    dates.map((d) => ({ id: d.id, play_date: d.play_date }))
+    dates.map((d) => ({ id: d.id, play_date: d.play_date })),
+    held
   );
 
   const dateTiles: DateTile[] = dates.map((d) => {
@@ -71,6 +98,12 @@ export default async function RegisterPage({
       available,
       spotsLeft: left,
       unavailableReason: available ? null : d.status === "cancelled" ? "cancelled" : "full",
+      timeLabel:
+        d.start_time && d.end_time
+          ? `${formatTime(d.start_time)}–${formatTime(d.end_time)}`
+          : null,
+      // MySQL hands TINYINT(1) back as 0/1.
+      dinkAndDash: Boolean(d.dink_and_dash),
     };
   });
 
@@ -94,6 +127,8 @@ export default async function RegisterPage({
     address: session.loc_address,
     entryNotes: session.loc_entry_notes ?? null,
     spotsLeft: nextAvailable?.spotsLeft ?? 0,
+    skillLevel: session.skill_level,
+    courtNotes: session.court_notes,
   };
 
   return (
@@ -101,15 +136,29 @@ export default async function RegisterPage({
       <h1 className="font-display text-3xl md:text-4xl uppercase">
         Register: {session.loc_name}
       </h1>
-      {/* STRIPE DISABLED — ?cancelled=1 was the Stripe checkout cancel_url:
       {cancelled && (
         <p className="mt-4 border-2 border-brand p-4 text-lg">
           Your card payment wasn&apos;t completed. You can try again below or choose e-transfer.
         </p>
-      )} */}
+      )}
+      {session.status === "training" && (
+        <p className="mt-4 rounded-xl border-2 border-ink bg-court p-4 text-lg">
+          This is a <strong>Training Ground</strong> night - a coached block rather than open
+          play, booked for the whole run.
+        </p>
+      )}
       <SisterSiteNote className="mt-6" />
       <div className="mt-8">
-        {prices.length > 0 ? (
+        {/* A session the club has closed still shows its schedule and details,
+            so someone sent the link can see what they missed and pick another
+            night, rather than hitting a dead page. */}
+        {session.status === "full" ? (
+          <p className="rounded-xl border-2 border-brand bg-brand-tint p-6 text-xl">
+            <strong>This session is full for the season.</strong> No further spots are
+            available here. Please <a className="underline" href="/pickleball">choose another
+            night</a> - several venues still have room.
+          </p>
+        ) : prices.length > 0 ? (
           <RegistrationForm sessionId={sessionId} prices={prices} dates={dateTiles} court={court} />
         ) : (
           <p className="rounded-xl border-2 border-ink bg-court p-6 text-xl">

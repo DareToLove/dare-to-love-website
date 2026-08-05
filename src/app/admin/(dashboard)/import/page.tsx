@@ -13,6 +13,10 @@ export default function ImportPage() {
 first_name,last_name,email,phone,age_bracket,skill_level,location_name,package_label,amount_paid
       </pre>
       <p className="text-lg mb-6">
+        An optional <code>dob</code> column (<code>YYYY-MM-DD</code>) sets the birth date, which
+        overrides <code>age_bracket</code> and turns on the birthday greeting.
+      </p>
+      <p className="text-lg mb-6">
         Age brackets: <code>under18</code>, <code>18-49</code>, <code>50-64</code>, <code>65plus</code>.
         Imported rows are saved as <strong>paid (manual)</strong>. Rows matching an existing
         registration (same email + location + package) are skipped.

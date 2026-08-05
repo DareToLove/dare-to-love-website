@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { CourtCard } from "./CourtCard";
+import { Icon } from "./Icon";
 import { distanceKm } from "@/lib/distance";
 import { sortSessions, SORT_LABELS, type SortKey } from "@/lib/finder";
 import type { SessionCardData } from "@/lib/queries/locations";
@@ -46,6 +47,7 @@ export function LocationFinder({
   const [day, setDay] = useState<string>(ALL_DAYS);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("soonest");
+  const [filtersOpen, setFiltersOpen] = useState(true);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -57,6 +59,9 @@ export function LocationFinder({
   );
 
   const filtersActive = city !== "All" || day !== ALL_DAYS || query.trim() !== "";
+  // The search box is not counted: it stays on screen when the pills fold away,
+  // so it can speak for itself.
+  const activeFilterCount = (city !== "All" ? 1 : 0) + (day !== ALL_DAYS ? 1 : 0);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -130,14 +135,15 @@ export function LocationFinder({
       </div>
 
       <div className="sticky top-[var(--header-h)] z-20 mb-8 rounded-xl border-2 border-ink bg-white p-4 shadow-[0_8px_24px_rgb(16_35_63_/_0.12)]">
-        <div className="mb-3 flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <label htmlFor="court-search" className="sr-only">
             Search by {itemLabel} or city
           </label>
           <div className="relative w-full">
-            <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg text-ink/50">
-              🔍
-            </span>
+            <Icon
+              name="search"
+              className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink/50"
+            />
             <input
               id="court-search"
               ref={searchRef}
@@ -159,31 +165,54 @@ export function LocationFinder({
               Clear
             </button>
           )}
+          {/* Folds the pills away so the sticky bar is one line while someone
+              reads the list underneath. The count keeps a collapsed filter from
+              being a filter nobody remembers setting. */}
+          <button
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-controls="court-filters"
+            className="flex min-h-12 shrink-0 items-center gap-2 border-2 border-ink px-4 text-lg font-bold hover:bg-court"
+          >
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-brand px-2 text-base text-white">
+                {activeFilterCount}
+              </span>
+            )}
+            <Icon
+              name="chevron"
+              className={`h-5 w-5 transition-transform ${filtersOpen ? "rotate-180" : ""}`}
+            />
+          </button>
         </div>
-        <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Filter by city">
-          {CITIES.map((c) => (
-            <Pill key={c} active={city === c} onClick={() => setCity(c)}>
-              {c}
-            </Pill>
-          ))}
-        </div>
-        {days.length > 2 && (
-          <div className="mt-3 flex flex-wrap items-center gap-3" role="group" aria-label="Filter by day">
-            {days.map((d) => (
-              <Pill key={d} active={day === d} onClick={() => setDay(d)}>
-                {d}
+
+        <div id="court-filters" hidden={!filtersOpen}>
+          <div className="mt-3 flex flex-wrap items-center gap-3" role="group" aria-label="Filter by city">
+            {CITIES.map((c) => (
+              <Pill key={c} active={city === c} onClick={() => setCity(c)}>
+                {c}
               </Pill>
             ))}
           </div>
-        )}
-        {filtersActive && (
-          <button
-            onClick={clearAll}
-            className="mt-3 min-h-12 rounded-full border-2 border-brand bg-white px-5 text-lg font-bold text-brand hover:bg-brand hover:text-white"
-          >
-            Clear all filters
-          </button>
-        )}
+          {days.length > 2 && (
+            <div className="mt-3 flex flex-wrap items-center gap-3" role="group" aria-label="Filter by day">
+              {days.map((d) => (
+                <Pill key={d} active={day === d} onClick={() => setDay(d)}>
+                  {d}
+                </Pill>
+              ))}
+            </div>
+          )}
+          {filtersActive && (
+            <button
+              onClick={clearAll}
+              className="mt-3 min-h-12 rounded-full border-2 border-brand bg-white px-5 text-lg font-bold text-brand hover:bg-brand hover:text-white"
+            >
+              Clear all filters
+            </button>
+          )}
+        </div>
       </div>
 
       {locating && <p className="mb-6 text-lg">Finding your location…</p>}

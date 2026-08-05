@@ -11,7 +11,7 @@ import type { ApplicationDraft } from "@/lib/db/types";
 /**
  * Writes what a visitor has typed so far. One row per draft key, so a person
  * filling the form updates a single row rather than leaving a trail. Only the
- * fields present in this save are overwritten — a save that carries just the
+ * fields present in this save are overwritten - a save that carries just the
  * phone number must not blank out the business name typed a minute ago.
  */
 export async function saveDraft(draftKey: string, values: DraftValues): Promise<void> {

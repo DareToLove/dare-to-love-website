@@ -14,6 +14,13 @@ export function todayToronto(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
 }
 
+/** A YYYY-MM-DD date shifted by whole days, still YYYY-MM-DD. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function formatDateLong(iso: string): string {
   return new Date(iso + "T00:00:00").toLocaleDateString("en-CA", {
     weekday: "short",

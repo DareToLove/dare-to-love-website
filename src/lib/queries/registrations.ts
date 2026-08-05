@@ -3,10 +3,34 @@ import { q, one, exec, getMysql } from "@/lib/db/mysql";
 import { computeSpotsByDate } from "@/lib/capacity";
 import { computeAmountCents } from "@/lib/pricing";
 import { newEtransferRef } from "@/lib/reference-code";
+import { isConfirmationToken, newConfirmationToken } from "@/lib/confirmation-token";
 import { todayToronto } from "@/lib/dates";
+import { bracketFromDob } from "@/lib/dob";
+import { normalizeCode } from "@/lib/dropin-code";
+import { discountCents, type PromoCode } from "@/lib/promo-code";
+import {
+  recordPromoRedemption,
+  releasePromoUse,
+  reservePromoUse,
+  resolvePromoCode,
+} from "@/lib/queries/promo-codes";
+import {
+  getRedemptionForRegistration,
+  recordRedemption,
+  releaseCodeUse,
+  reserveCodeUse,
+  resolveDropinCode,
+} from "@/lib/queries/dropin-codes";
 import { formatTime } from "@/lib/queries/locations";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
-import type { PaymentMethod, PriceOption, Registration, RegistrationStatus } from "@/lib/db/types";
+import { heldByDate, releaseHold } from "@/lib/queries/holds";
+import type {
+  DropinCode,
+  PaymentMethod,
+  PriceOption,
+  Registration,
+  RegistrationStatus,
+} from "@/lib/db/types";
 import type { RegistrationInput } from "@/lib/registration-validate";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
 import {
@@ -23,24 +47,50 @@ const REG_COLS = `CAST(id AS CHAR) AS id,
   CAST(sessionId AS CHAR) AS session_id,
   CAST(priceOptionId AS CHAR) AS price_option_id,
   firstName AS first_name, lastName AS last_name, email, phone,
+  DATE_FORMAT(dob, '%Y-%m-%d') AS dob,
   ageBracket AS age_bracket, skillLevel AS skill_level,
   amountCents AS amount_cents, paymentMethod AS payment_method, status,
   stripeCheckoutId AS stripe_checkout_id, etransferRef AS etransfer_ref,
+  heardAbout AS heard_about, city, postalCode AS postal_code,
   createdAt AS created_at`;
 
 export async function getRegistrationById(id: string): Promise<Registration | null> {
   return one<Registration>(`SELECT ${REG_COLS} FROM dtl_registrations WHERE id = ?`, [id]);
 }
 
+/**
+ * Receipt lookup by an unguessable bearer token. This intentionally has no
+ * numeric-ID fallback: legacy enumerable URLs must fail closed.
+ */
+export async function getRegistrationByConfirmationToken(
+  token: string
+): Promise<Registration | null> {
+  if (!isConfirmationToken(token)) return null;
+  return one<Registration>(
+    `SELECT ${REG_COLS} FROM dtl_registrations WHERE confirmationToken = ?`,
+    [token]
+  );
+}
+
 export interface InsertOptions {
   method: PaymentMethod;
   status: RegistrationStatus;
+  /**
+   * The seat hold this booking is cashing in, when there is one. Admin and
+   * import entry have none and are checked against whatever is genuinely free.
+   */
+  holdToken?: string | null;
 }
 
 export interface InsertResult {
   ok: true;
   registration: Registration;
+  confirmationToken: string;
   amountCents: number;
+  /** Set when a drop-in code was redeemed on this registration. */
+  redeemedCode: { code: string; freeNights: number } | null;
+  /** Set when a promo code was redeemed on this registration. */
+  redeemedPromo: { code: string; discountCents: number } | null;
 }
 export interface InsertError {
   ok: false;
@@ -64,11 +114,51 @@ export async function insertRegistration(
   );
   if (!priceOption) return { ok: false, error: "That package is no longer available." };
 
+  const today = todayToronto();
+
+  // Codes only ever apply to drop-in nights, so one typed against a season
+  // package is rejected rather than silently ignored.
+  const typedCode = normalizeCode(input.dropinCode ?? "");
+  let code: DropinCode | null = null;
+  if (typedCode) {
+    if (priceOption.kind !== "dropin")
+      return { ok: false, error: "Codes only work on the drop-in package." };
+    const resolved = await resolveDropinCode(typedCode, today, input.email);
+    if (!resolved.ok) return resolved;
+    code = resolved.code;
+  }
+
   let amountCents: number;
   try {
-    amountCents = computeAmountCents(priceOption, input.selectedDateIds.length);
+    amountCents = computeAmountCents(
+      priceOption,
+      input.selectedDateIds.length,
+      code?.free_nights ?? 0
+    );
   } catch {
     return { ok: false, error: "Please pick at least one date for drop-in." };
+  }
+
+  // A promo code applies to whatever is left after free nights, so the two kinds
+  // of code stack in the player's favour rather than cancelling each other.
+  const typedPromo = normalizeCode(input.promoCode ?? "");
+  let promo: PromoCode | null = null;
+  let promoDiscount = 0;
+  if (typedPromo) {
+    const programRow = await one<{ program_id: string }>(
+      `SELECT CAST(programId AS CHAR) AS program_id FROM dtl_sessions WHERE id = ?`,
+      [input.sessionId]
+    );
+    const resolved = await resolvePromoCode(
+      typedPromo,
+      today,
+      amountCents,
+      programRow?.program_id ?? null
+    );
+    if (!resolved.ok) return resolved;
+    promo = resolved.promo;
+    promoDiscount = discountCents(promo, amountCents);
+    amountCents -= promoDiscount;
   }
 
   // Capacity check on the dates this registration would occupy.
@@ -81,7 +171,6 @@ export async function insertRegistration(
   if (!session) return { ok: false, error: "That program was not found." };
   const capacity: number = session.capacity ?? session.default_capacity;
 
-  const today = todayToronto();
   let checkDateIds: string[] = [];
   if (priceOption.kind === "dropin") {
     checkDateIds = input.selectedDateIds;
@@ -98,19 +187,47 @@ export async function insertRegistration(
 
   if (checkDateIds.length > 0) {
     const placeholders = checkDateIds.map(() => "?").join(",");
-    const dateRows = await q<{ id: string; play_date: string; status: string }>(
-      `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status
-         FROM dtl_session_dates WHERE id IN (${placeholders})`,
-      checkDateIds
+    const dateRows = await q<{
+      id: string;
+      play_date: string;
+      status: string;
+      dink_and_dash: number;
+    }>(
+      // Constrained to this session and to nights still to come. The date ids
+      // arrive from a public server action, and without these two clauses a
+      // crafted list could book another session's nights, or nights already
+      // played: the capacity check would pass trivially and the registration
+      // would land on no roster anyone reads.
+      `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status,
+              isDinkAndDash AS dink_and_dash
+         FROM dtl_session_dates
+        WHERE id IN (${placeholders}) AND sessionId = ? AND playDate >= ?`,
+      [...checkDateIds, input.sessionId, today]
     );
     if (dateRows.some((d) => d.status !== "available") || dateRows.length !== checkDateIds.length)
       return { ok: false, error: "One of your chosen dates is no longer available." };
 
+    // A Dink & Dash voucher buys a tournament entry, not a night of open play.
+    // Checked here rather than in describeCodeError because it needs the dates.
+    if (code?.kind === "dink_and_dash" && !dateRows.every((d) => d.dink_and_dash)) {
+      return {
+        ok: false,
+        error: "That voucher is for a Dink & Dash night. Please pick one of those dates.",
+      };
+    }
+
     const regs = await loadCapacityRegs([input.sessionId]);
+    // Other people's live holds occupy spots here exactly as registrations do.
+    // This registrant's own hold is excluded, or they would be blocked by the
+    // very spot being held for them - and if it has already expired, they simply
+    // take their chances against whatever is left, which is the point of the
+    // expiry. Nobody is turned away while the night still has room.
+    const held = await heldByDate([input.sessionId], opts.holdToken ?? null);
     const spots = computeSpotsByDate(
       capacity,
       regs,
-      dateRows.map((d) => ({ id: d.id, play_date: d.play_date }))
+      dateRows.map((d) => ({ id: d.id, play_date: d.play_date })),
+      held
     );
     for (const d of dateRows) {
       if ((spots.get(d.id) ?? 0) < 1)
@@ -118,39 +235,101 @@ export async function insertRegistration(
     }
   }
 
-  const etransferRef = opts.method === "etransfer" ? newEtransferRef() : null;
-  const res = await exec(
-    `INSERT INTO dtl_registrations
-       (sessionId, priceOptionId, firstName, lastName, email, phone, ageBracket,
-        skillLevel, amountCents, paymentMethod, status, etransferRef)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [
-      input.sessionId,
-      input.priceOptionId,
-      input.firstName.trim(),
-      input.lastName.trim(),
-      input.email.trim().toLowerCase(),
-      input.phone.trim(),
-      input.ageBracket,
-      input.skillLevel,
-      amountCents,
-      opts.method,
-      opts.status,
-      etransferRef,
-    ]
-  );
-  const reg = await getRegistrationById(String(res.insertId));
-  if (!reg)
-    return { ok: false, error: "Something went wrong saving your registration. Please try again." };
+  // Nothing left to pay means nothing left to chase: a fully discounted or free
+  // package is booked as paid rather than sending someone an e-transfer for $0.
+  const method: PaymentMethod = amountCents === 0 ? "manual" : opts.method;
+  const status: RegistrationStatus = amountCents === 0 ? "paid" : opts.status;
 
-  if (priceOption.kind === "dropin" && input.selectedDateIds.length) {
-    await getMysql().query(
-      `INSERT INTO dtl_registration_dates (registrationId, sessionDateId) VALUES ?`,
-      [input.selectedDateIds.map((id) => [Number(reg.id), Number(id)])]
-    );
+  // Take the uses before writing the registration, so two people racing for the
+  // last one can't both get it. Released again if anything below fails.
+  if (code && !(await reserveCodeUse(code.id)))
+    return { ok: false, error: "That code has been fully used." };
+  if (promo && !(await reservePromoUse(promo.id))) {
+    if (code) await releaseCodeUse(code.id);
+    return { ok: false, error: "That promo code has been fully used." };
   }
 
-  return { ok: true, registration: reg, amountCents };
+  const dob = input.dob?.trim() || null;
+  const ageBracket = (dob ? bracketFromDob(dob, today) : null) ?? input.ageBracket ?? "18-49";
+  const etransferRef = method === "etransfer" ? newEtransferRef() : null;
+  const confirmationToken = newConfirmationToken();
+
+  // Rolled back by hand if a later step fails: a half-written registration
+  // would hold a spot, show up in the admin list, and be charged for nothing.
+  let insertedId: string | null = null;
+
+  try {
+    const res = await exec(
+      `INSERT INTO dtl_registrations
+         (confirmationToken, sessionId, priceOptionId, firstName, lastName, email, phone, dob, ageBracket,
+          skillLevel, amountCents, paymentMethod, status, etransferRef, heardAbout, city)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        confirmationToken,
+        input.sessionId,
+        input.priceOptionId,
+        input.firstName.trim(),
+        input.lastName.trim(),
+        input.email.trim().toLowerCase(),
+        input.phone.trim(),
+        dob,
+        ageBracket,
+        input.skillLevel,
+        amountCents,
+        method,
+        status,
+        etransferRef,
+        input.heardAbout ?? "",
+        (input.city ?? "").trim(),
+      ]
+    );
+    insertedId = String(res.insertId);
+    const reg = await getRegistrationById(insertedId);
+    if (!reg) throw new Error("registration row vanished after insert");
+
+    if (priceOption.kind === "dropin" && input.selectedDateIds.length) {
+      await getMysql().query(
+        `INSERT INTO dtl_registration_dates (registrationId, sessionDateId) VALUES ?`,
+        [input.selectedDateIds.map((id) => [Number(reg.id), Number(id)])]
+      );
+    }
+    if (code) await recordRedemption(code.id, reg.id, code.free_nights);
+    if (promo) await recordPromoRedemption(promo.id, reg.id, promoDiscount);
+
+    // The registration row now occupies the spot the hold was standing in for,
+    // so the hold has done its job. Left in place it would double-count against
+    // capacity until it expired.
+    if (opts.holdToken) {
+      try {
+        await releaseHold(opts.holdToken);
+      } catch (e) {
+        // Worst case it lingers for a few minutes and then expires on its own.
+        console.error("releasing seat hold after registration failed", e);
+      }
+    }
+
+    return {
+      ok: true,
+      registration: reg,
+      confirmationToken,
+      amountCents,
+      redeemedCode: code ? { code: code.code, freeNights: code.free_nights } : null,
+      redeemedPromo: promo ? { code: promo.code, discountCents: promoDiscount } : null,
+    };
+  } catch (e) {
+    console.error("registration insert failed", e);
+    if (insertedId) {
+      // Dates and redemptions cascade with the row.
+      try {
+        await exec(`DELETE FROM dtl_registrations WHERE id = ?`, [insertedId]);
+      } catch (cleanup) {
+        console.error("registration rollback failed", insertedId, cleanup);
+      }
+    }
+    if (code) await releaseCodeUse(code.id);
+    if (promo) await releasePromoUse(promo.id);
+    return { ok: false, error: "Something went wrong saving your registration. Please try again." };
+  }
 }
 
 export async function sessionSummaryFor(
@@ -190,17 +369,22 @@ export async function sendRegistrationEmails(registration: Registration): Promis
   const summary = await sessionSummaryFor(registration);
   if (!summary) return;
 
+  const redemption = await getRedemptionForRegistration(registration.id);
+  const redeemed = redemption
+    ? { code: redemption.code, nightsFree: redemption.nights_free }
+    : null;
+
   if (registration.status === "paid") {
     await sendEmail(
       registration.email,
       `You're registered: ${summary.locationName}`,
-      confirmationHtml(registration, summary)
+      confirmationHtml(registration, summary, redeemed)
     );
   } else if (registration.payment_method === "etransfer") {
     await sendEmail(
       registration.email,
       `Almost done: send your e-transfer (${registration.etransfer_ref})`,
-      etransferInstructionsHtml(registration, summary)
+      etransferInstructionsHtml(registration, summary, redeemed)
     );
   }
 

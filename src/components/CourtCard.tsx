@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "./Icon";
 import { Button } from "./Button";
 import { formatDateLong, todayToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -38,7 +39,7 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
           rel="noopener noreferrer"
           className="relative z-10 mt-2 inline-flex items-center gap-1 text-base font-bold text-ink underline decoration-2 underline-offset-4 hover:text-brand"
         >
-          <span aria-hidden="true">📍</span> Get directions
+          <Icon name="pin" className="h-5 w-5" /> Get directions
           <span className="sr-only"> to {s.locationName} (opens Google Maps)</span>
         </a>
         {distance != null && (

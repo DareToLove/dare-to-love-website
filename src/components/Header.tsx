@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Icon } from "./Icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "./Button";
@@ -12,7 +13,7 @@ const NAV = [
   { href: "/summer-camp", label: "Summer Camp" },
   { href: "/who-we-are", label: "Our Story" },
   { href: "/volunteer", label: "Volunteer" },
-  // PARTNERS PAGE OFF — { href: "/partners", label: "Partners" },
+  // PARTNERS PAGE OFF - { href: "/partners", label: "Partners" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -66,7 +67,10 @@ export function Header() {
           aria-label={open ? "Close menu" : "Open menu"}
           onClick={() => setOpen((value) => !value)}
         >
-          {open ? "× Close" : "☰ Menu"}
+          <span className="flex items-center gap-2">
+            <Icon name={open ? "close" : "menu"} className="h-5 w-5" />
+            {open ? "Close" : "Menu"}
+          </span>
         </button>
       </div>
       {open && (

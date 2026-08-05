@@ -2,6 +2,7 @@ import "server-only";
 import { q } from "@/lib/db/mysql";
 import { computeSpotsByDate } from "@/lib/capacity";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
+import { heldByDate } from "@/lib/queries/holds";
 import { todayToronto } from "@/lib/dates";
 import { isPriceOptionOnSale, type SaleWindow } from "@/lib/pricing";
 
@@ -92,6 +93,10 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
   );
 
   const regs = await loadCapacityRegs(sessionIds);
+  // Seats somebody is part-way through booking are not on offer here. A court
+  // listed as having one spot left, which then refuses the next person to click
+  // it, is worse than one honestly listed as full for ten minutes.
+  const held = await heldByDate(sessionIds, null);
 
   return sessions.map((s) => {
     const next = nextDates.find((d) => d.session_id === s.id) ?? null;
@@ -100,9 +105,12 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
     if (next) {
       const sessionRegs = regs.filter((r) => r.session_id === s.id);
       left =
-        computeSpotsByDate(capacity, sessionRegs, [
-          { id: next.id, play_date: next.play_date },
-        ]).get(next.id) ?? 0;
+        computeSpotsByDate(
+          capacity,
+          sessionRegs,
+          [{ id: next.id, play_date: next.play_date }],
+          held
+        ).get(next.id) ?? 0;
     }
 
     const onSale = prices.filter(

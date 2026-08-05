@@ -1,15 +1,30 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Icon } from "./Icon";
 import { useRouter } from "next/navigation";
 import { Button } from "./Button";
-import { AGE_BRACKETS, SKILL_LEVELS, type AgeBracket, type PriceKind } from "@/lib/db/types";
+import { type PriceKind } from "@/lib/db/types";
+import { DobField } from "./DobField";
+import { SkillLevelSelect } from "./SkillLevelSelect";
+import { CityField } from "./CityField";
+import { HEARD_ABOUT_OPTIONS } from "@/lib/intake";
 import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } from "@/lib/waiver";
 import { formatDateLong } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { formatCardFeeNote } from "@/lib/tax";
+import { discountCents } from "@/lib/promo-code";
 import { BookingSummary, type CourtInfo } from "./BookingSummary";
 import { DateCalendar } from "./DateCalendar";
-import { submitRegistration } from "@/app/(public)/register/[sessionId]/actions";
+import {
+  checkDropinCode,
+  checkPromoCode,
+  holdSeats,
+  releaseSeats,
+  submitRegistration,
+} from "@/app/(public)/register/[sessionId]/actions";
+import { SeatHoldBanner } from "./SeatHoldBanner";
+import { computeAmountCents } from "@/lib/pricing";
 
 export interface PriceChoice {
   id: string;
@@ -29,6 +44,10 @@ export interface DateTile {
   spotsLeft: number;
   /** Why the tile is unavailable, so the UI can name the reason instead of relying on color alone. Null when available. */
   unavailableReason: "full" | "cancelled" | null;
+  /** Set only when this night was moved off the session's usual time. */
+  timeLabel: string | null;
+  /** A Dink & Dash mini-tournament night rather than ordinary open play. */
+  dinkAndDash: boolean;
 }
 
 export function RegistrationForm({
@@ -51,20 +70,59 @@ export function RegistrationForm({
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [ageBracket, setAgeBracket] = useState<AgeBracket | "">("");
+  const [dob, setDob] = useState("");
   const [skillLevel, setSkillLevel] = useState("");
+  const [city, setCity] = useState("");
+  const [heardAbout, setHeardAbout] = useState("");
   const [waiver, setWaiver] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [codeInput, setCodeInput] = useState("");
+  const [appliedCode, setAppliedCode] = useState<{ code: string; freeNights: number } | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codePending, startCodeTransition] = useTransition();
+  const [promoInput, setPromoInput] = useState("");
+  // The promo's terms, not the discount it happened to be worth when applied:
+  // the night count can change afterwards, and only the terms survive that.
+  const [appliedPromo, setAppliedPromo] = useState<
+    | {
+        code: string;
+        label: string;
+        kind: "percent" | "amount";
+        value: number;
+        minSpendCents: number;
+      }
+    | null
+  >(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [promoPending, startPromoTransition] = useTransition();
+  // Seat hold: taken once the player commits to a night, not on arrival.
+  const [committed, setCommitted] = useState(false);
+  const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
+  const [holdError, setHoldError] = useState<string | null>(null);
+  const [holdPending, startHoldTransition] = useTransition();
+  const heldKeyRef = useRef<string | null>(null);
 
   const price = prices.find((p) => p.id === priceId);
   const isDropin = price?.kind === "dropin";
+  const freeNights = isDropin && appliedCode ? appliedCode.freeNights : 0;
 
   const total = useMemo(() => {
     if (!price) return 0;
-    return price.kind === "dropin"
-      ? price.amount_cents * selectedDates.length
-      : price.amount_cents;
-  }, [price, selectedDates]);
+    if (price.kind !== "dropin") return price.amount_cents;
+    return selectedDates.length ? computeAmountCents(price, selectedDates.length, freeNights) : 0;
+  }, [price, selectedDates, freeNights]);
+
+  // Recomputed from the code's own terms against the current total, exactly as
+  // insertRegistration will at submit. Capping the preview's figure instead
+  // would keep a 25%-of-four-nights discount alive after three were dropped,
+  // and the page would offer "Register for free" for a booking still owing
+  // money. The minimum spend is re-checked for the same reason.
+  const promoDiscount = useMemo(() => {
+    if (!appliedPromo) return 0;
+    if (total < appliedPromo.minSpendCents) return 0;
+    return discountCents({ kind: appliedPromo.kind, value: appliedPromo.value }, total);
+  }, [appliedPromo, total]);
+  const payable = total - promoDiscount;
 
   const selection = {
     packageLabel: price?.label ?? null,
@@ -73,8 +131,58 @@ export function RegistrationForm({
     dates: isDropin
       ? dates.filter((d) => selectedDates.includes(d.id)).map((d) => ({ date: d.date }))
       : [],
-    totalCents: total,
+    totalCents: payable,
+    appliedCode: isDropin ? appliedCode : null,
+    appliedPromo: appliedPromo ? { label: appliedPromo.label, discountCents: promoDiscount } : null,
   };
+
+  function applyCode() {
+    setCodeError(null);
+    const typed = codeInput.trim();
+    if (!typed) return;
+    startCodeTransition(async () => {
+      const res = await checkDropinCode(typed, email);
+      if (!res.ok) {
+        setAppliedCode(null);
+        setCodeError(res.error);
+        return;
+      }
+      setAppliedCode({ code: res.code, freeNights: res.freeNights });
+      setCodeInput(res.code);
+    });
+  }
+
+  function applyPromo() {
+    setPromoError(null);
+    const typed = promoInput.trim();
+    if (!typed) return;
+    startPromoTransition(async () => {
+      const res = await checkPromoCode(typed, sessionId, total);
+      if (!res.ok) {
+        setAppliedPromo(null);
+        setPromoError(res.error);
+        return;
+      }
+      setAppliedPromo({
+        code: res.code,
+        label: res.label,
+        kind: res.kind,
+        value: res.value,
+        minSpendCents: res.minSpendCents,
+      });
+      setPromoInput(res.code);
+    });
+  }
+
+  function choosePackage(id: string) {
+    setPriceId(id);
+    // A code is worth drop-in nights and nothing else, so it doesn't follow the
+    // player over to a season package.
+    if (prices.find((p) => p.id === id)?.kind !== "dropin") {
+      setAppliedCode(null);
+      setCodeError(null);
+    }
+  }
 
   // A per-night total is meaningless until at least one date is picked,
   // otherwise it reads as a finished $0 price instead of "nothing chosen yet".
@@ -84,13 +192,86 @@ export function RegistrationForm({
     setSelectedDates((cur) =>
       cur.includes(id) ? cur.filter((d) => d !== id) : [...cur, id]
     );
+    // Picking a night is the moment someone stops browsing and starts booking.
+    setCommitted(true);
   }
 
-  // STRIPE DISABLED — was `paymentMethod: "stripe" | "etransfer"`.
-  function submit(paymentMethod: "etransfer") {
+  // Which nights this booking would occupy. A season or session package is not
+  // tied to one night, so it holds the next upcoming date - the same
+  // representative night the server's capacity check uses.
+  const holdDateIds = useMemo(() => {
+    if (isDropin) return selectedDates;
+    const next = dates.find((d) => d.available);
+    return next ? [next.id] : [];
+  }, [isDropin, selectedDates, dates]);
+
+  // Re-claims whenever the selection changes, and never for a selection already
+  // held: the effect would otherwise re-fire on its own state updates.
+  const holdKey = holdDateIds.join(",");
+  useEffect(() => {
+    if (!committed || heldKeyRef.current === holdKey) return;
+
+    // Every night has been unpicked. Nothing is being booked any more, so the
+    // rows go back now rather than sitting on the last night's spot for the
+    // remainder of the ten minutes - long enough, on a nearly full court, to
+    // turn someone else away from a seat nobody wants.
+    if (holdDateIds.length === 0) {
+      heldKeyRef.current = null;
+      startHoldTransition(async () => {
+        await releaseSeats();
+        setHoldExpiresAt(null);
+        setHoldError(null);
+      });
+      return;
+    }
+
+    heldKeyRef.current = holdKey;
+    startHoldTransition(async () => {
+      const res = await holdSeats(sessionId, holdDateIds);
+      if (!res.ok) {
+        setHoldExpiresAt(null);
+        setHoldError(res.error);
+        // Drop the nights that went while they were choosing, so the summary and
+        // the total stop counting something they cannot have.
+        if (res.fullDateIds.length)
+          setSelectedDates((cur) => cur.filter((d) => !res.fullDateIds.includes(d)));
+        return;
+      }
+      setHoldError(null);
+      setHoldExpiresAt(res.expiresAtMs);
+    });
+  }, [committed, holdKey, holdDateIds, sessionId]);
+
+  // The hold is gone; the banner keeps saying so until they ask for it back.
+  const handleHoldExpired = useCallback(() => {
+    heldKeyRef.current = null;
+  }, []);
+
+  // Lets the banner ask for the spot back once the ten minutes are up. The
+  // clock is never extended in place - this is a fresh claim, and it loses to
+  // anyone who took the night in the meantime.
+  function recheckHold() {
+    heldKeyRef.current = null;
+    setCommitted(true);
+    setHoldExpiresAt(null);
+    setHoldError(null);
+    startHoldTransition(async () => {
+      const res = await holdSeats(sessionId, holdDateIds);
+      if (!res.ok) {
+        setHoldError(res.error);
+        if (res.fullDateIds.length)
+          setSelectedDates((cur) => cur.filter((d) => !res.fullDateIds.includes(d)));
+        return;
+      }
+      heldKeyRef.current = holdKey;
+      setHoldExpiresAt(res.expiresAtMs);
+    });
+  }
+
+  function submit(paymentMethod: "stripe" | "etransfer") {
     setError(null);
-    if (!ageBracket) {
-      setError("Please choose your age group.");
+    if (!dob) {
+      setError("Please enter your date of birth.");
       return;
     }
     startTransition(async () => {
@@ -102,8 +283,12 @@ export function RegistrationForm({
         lastName,
         email,
         phone,
-        ageBracket,
+        dob,
         skillLevel,
+        city: city.trim() || null,
+        heardAbout: heardAbout || null,
+        dropinCode: isDropin && appliedCode ? appliedCode.code : null,
+        promoCode: appliedPromo ? appliedPromo.code : null,
         waiverAccepted: waiver,
         paymentMethod,
       });
@@ -111,9 +296,11 @@ export function RegistrationForm({
         setError(res.error);
         return;
       }
-      // STRIPE DISABLED — the card path used to redirect here:
-      // if (res.mode === "stripe") { window.location.href = res.checkoutUrl; return; }
-      router.push(`/register/confirmed/${res.registrationId}`);
+      if (res.mode === "stripe") {
+        window.location.href = res.checkoutUrl;
+        return;
+      }
+      router.push(`/register/confirmed/${res.confirmationToken}`);
     });
   }
 
@@ -134,6 +321,18 @@ export function RegistrationForm({
         data-clarity-mask="true"
         className="space-y-10 pb-24 lg:order-1 lg:col-span-3 lg:pb-0"
       >
+      <SeatHoldBanner
+        expiresAtMs={holdExpiresAt}
+        onExpired={handleHoldExpired}
+        onRecheck={recheckHold}
+        rechecking={holdPending}
+      />
+      {holdError && (
+        <p aria-live="polite" className="rounded-xl border-2 border-brand bg-brand-tint p-4 text-lg font-bold text-brand">
+          {holdError}
+        </p>
+      )}
+
       {/* Package */}
       <fieldset>
         <legend className="font-display text-2xl uppercase mb-4">1. Choose your package</legend>
@@ -152,14 +351,14 @@ export function RegistrationForm({
                   aria-hidden="true"
                   className="absolute -top-3 -right-3 flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-brand text-lg font-bold leading-none text-white"
                 >
-                  ✓
+                  <Icon name="check" className="h-5 w-5" />
                 </span>
               )}
               <input
                 type="radio"
                 name="package"
                 checked={priceId === p.id}
-                onChange={() => setPriceId(p.id)}
+                onChange={() => choosePackage(p.id)}
                 className="h-6 w-6 accent-[#e22b2b]"
               />
               <span className="flex-1">
@@ -180,20 +379,67 @@ export function RegistrationForm({
         </div>
 
         {isDropin && (
-          <div className="mt-6">
-            <p className={labelCls}>Pick your night(s):</p>
-            <DateCalendar
-              dates={dates}
-              selectedIds={selectedDates}
-              onToggle={toggleDate}
-              timeLabel={court.timeLabel}
-            />
-          </div>
+          <>
+            <div className="mt-6">
+              <p className={labelCls}>Pick your night(s):</p>
+              <DateCalendar
+                dates={dates}
+                selectedIds={selectedDates}
+                onToggle={toggleDate}
+                timeLabel={court.timeLabel}
+              />
+            </div>
+
+            <div className="mt-6 max-w-md">
+              <label htmlFor="dropinCode" className={labelCls}>
+                Have a code? (optional)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="dropinCode"
+                  className={inputCls}
+                  value={codeInput}
+                  placeholder="BDAY-7K2Q"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  onChange={(e) => {
+                    setCodeInput(e.target.value);
+                    setAppliedCode(null);
+                    setCodeError(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={applyCode}
+                  disabled={codePending || !codeInput.trim()}
+                  // Two "Apply" buttons sit on this page now, so each says which
+                  // one it is to anyone navigating by button rather than by eye.
+                  aria-label="Apply drop-in code"
+                  className="min-h-12 shrink-0 border-2 border-ink px-5 text-lg font-bold hover:bg-court disabled:border-ink/30 disabled:text-ink/30"
+                >
+                  {codePending ? "Checking…" : "Apply"}
+                </button>
+              </div>
+              {appliedCode && (
+                <p aria-live="polite" className="mt-2 text-lg font-bold text-go">
+                  {appliedCode.code} applied - {appliedCode.freeNights} night
+                  {appliedCode.freeNights === 1 ? "" : "s"} free.
+                </p>
+              )}
+              {codeError && (
+                <p aria-live="polite" className="mt-2 text-lg font-bold text-brand">
+                  {codeError}
+                </p>
+              )}
+            </div>
+          </>
         )}
       </fieldset>
 
       {/* About you */}
-      <fieldset>
+      {/* Typing your name is the other way to commit to a night: a season
+          package has no date to click, so this is where its hold starts. */}
+      <fieldset onFocus={() => setCommitted(true)}>
         <legend className="font-display text-2xl uppercase mb-4">2. About you</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -216,23 +462,25 @@ export function RegistrationForm({
             <input id="phone" type="tel" className={inputCls} value={phone}
               onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
           </div>
-          <div>
-            <label htmlFor="ageBracket" className={labelCls}>Age group</label>
-            <select id="ageBracket" className={inputCls} value={ageBracket}
-              onChange={(e) => setAgeBracket(e.target.value as AgeBracket)}>
-              <option value="">Choose…</option>
-              {AGE_BRACKETS.map((b) => (
-                <option key={b.value} value={b.value}>{b.label}</option>
-              ))}
-            </select>
-          </div>
+          <DobField value={dob} onChange={setDob} labelCls={labelCls} inputCls={inputCls} />
           <div>
             <label htmlFor="skillLevel" className={labelCls}>Skill level</label>
-            <select id="skillLevel" className={inputCls} value={skillLevel}
-              onChange={(e) => setSkillLevel(e.target.value)}>
+            <SkillLevelSelect value={skillLevel} onChange={setSkillLevel} inputCls={inputCls} />
+          </div>
+          <CityField value={city} onChange={setCity} labelCls={labelCls} inputCls={inputCls} />
+          <div>
+            <label htmlFor="heardAbout" className={labelCls}>
+              How did you hear about us? <span className="font-normal text-ink/60">(optional)</span>
+            </label>
+            <select
+              id="heardAbout"
+              className={inputCls}
+              value={heardAbout}
+              onChange={(e) => setHeardAbout(e.target.value)}
+            >
               <option value="">Choose…</option>
-              {SKILL_LEVELS.map((s) => (
-                <option key={s} value={s}>{s}</option>
+              {HEARD_ABOUT_OPTIONS.map((o) => (
+                <option key={o} value={o}>{o}</option>
               ))}
             </select>
           </div>
@@ -261,10 +509,52 @@ export function RegistrationForm({
       {/* Payment */}
       <fieldset id="payment" tabIndex={-1}>
         <legend className="font-display text-2xl uppercase mb-4">4. Pay & finish</legend>
+        {/* Promo codes apply to any package, so this sits outside the drop-in
+            branch that holds the free-nights code box. */}
+        <div className="mb-6 max-w-md">
+          <label htmlFor="promoCode" className={labelCls}>
+            Promo code? (optional)
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="promoCode"
+              className={inputCls}
+              value={promoInput}
+              placeholder="SPRING25"
+              autoCapitalize="characters"
+              autoComplete="off"
+              onChange={(e) => {
+                setPromoInput(e.target.value);
+                setAppliedPromo(null);
+                setPromoError(null);
+              }}
+            />
+            <button
+              type="button"
+              onClick={applyPromo}
+              disabled={promoPending || !promoInput.trim() || !hasPriceableSelection}
+              aria-label="Apply promo code"
+              className="min-h-12 shrink-0 border-2 border-ink px-5 text-lg font-bold hover:bg-court disabled:border-ink/30 disabled:text-ink/30"
+            >
+              {promoPending ? "Checking…" : "Apply"}
+            </button>
+          </div>
+          {appliedPromo && (
+            <p aria-live="polite" className="mt-2 text-lg font-bold text-go">
+              {appliedPromo.label} - {formatMoney(promoDiscount)} off.
+            </p>
+          )}
+          {promoError && (
+            <p aria-live="polite" className="mt-2 text-lg font-bold text-brand">
+              {promoError}
+            </p>
+          )}
+        </div>
+
         <p className="text-2xl mb-6">
           {hasPriceableSelection ? (
             <>
-              Total: <strong>{formatMoney(total)}{total > 0 ? " +tax" : ""}</strong>
+              Total: <strong>{formatMoney(payable)}{payable > 0 ? " +tax" : ""}</strong>
             </>
           ) : (
             "Pick your night(s) above to see the total."
@@ -275,23 +565,26 @@ export function RegistrationForm({
             {error}
           </p>
         )}
-        {hasPriceableSelection && total === 0 ? (
+        {hasPriceableSelection && payable === 0 ? (
           <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
             {pending ? "One moment…" : "Register for free"}
           </Button>
         ) : (
           <>
-            {/* STRIPE DISABLED — the "Pay by card" button lived here, in a
-                `grid gap-4 sm:grid-cols-2` next to the e-transfer button:
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
+                {pending ? "One moment…" : "Pay by Interac e-Transfer"}
+              </Button>
               <Button size="lg" disabled={pending} onClick={() => submit("stripe")}>
                 {pending ? "One moment…" : "Pay by card"}
-              </Button> */}
-            <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
-              {pending ? "One moment…" : "Pay by Interac e-Transfer"}
-            </Button>
+              </Button>
+            </div>
             <p className="mt-4 text-lg text-ink/70">
               E-transfer instructions arrive by email right after you register.
             </p>
+            {/* Card networks require the surcharge to be disclosed before the
+                player commits, not on the Stripe page after. */}
+            <p className="mt-2 text-lg text-ink/70">{formatCardFeeNote(payable)}</p>
           </>
         )}
       </fieldset>
@@ -301,14 +594,14 @@ export function RegistrationForm({
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t-2 border-ink bg-white p-3 lg:hidden">
           <p className="text-lg font-bold">
             {hasPriceableSelection
-              ? `Total: ${formatMoney(total)}${total > 0 ? " +tax" : ""}`
+              ? `Total: ${formatMoney(payable)}${payable > 0 ? " +tax" : ""}`
               : "Pick your night(s) to see the total."}
           </p>
           <a
             href="#payment"
             className="inline-flex min-h-12 items-center border-2 border-ink bg-brand px-5 text-lg font-bold text-white"
           >
-            {total === 0 ? "Continue to registration" : "Continue to payment"}
+            {payable === 0 ? "Continue to registration" : "Continue to payment"}
           </a>
         </div>
       )}

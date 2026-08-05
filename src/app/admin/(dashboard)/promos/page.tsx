@@ -1,0 +1,165 @@
+import { q } from "@/lib/db/mysql";
+import { listPromoCodes } from "@/lib/queries/promo-codes";
+import { describePromo } from "@/lib/promo-code";
+import { todayToronto } from "@/lib/dates";
+import { createPromo, togglePromo } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function PromosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  const promos = await listPromoCodes();
+  const programs = await q<{ id: string; name: string }>(
+    `SELECT CAST(id AS CHAR) AS id, name FROM dtl_programs WHERE active = 1 ORDER BY name`
+  );
+  const today = todayToronto();
+
+  const inputCls = "w-full min-h-12 border-2 border-ink px-3 text-lg";
+  const labelCls = "block font-bold text-lg mb-1";
+
+  return (
+    <div className="max-w-4xl">
+      <h1 className="font-display text-3xl uppercase mb-2">Promo codes</h1>
+      <p className="text-lg mb-6">
+        A promo code takes money off a registration - a percentage or a flat amount. This is not
+        the same as a <a className="underline" href="/admin/codes">drop-in code</a>, which is worth
+        free nights. A booking can use one of each. Every booking that uses a promo burns one use,
+        and a cancelled booking hands its use back.
+      </p>
+
+      {error && (
+        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+          {error}
+        </p>
+      )}
+
+      <form action={createPromo} className="border-2 border-ink p-4 mb-10">
+        <h2 className="font-display text-2xl uppercase mb-4">New promo</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelCls} htmlFor="code">Code</label>
+            <input id="code" name="code" required placeholder="SPRING25" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="note">What it&rsquo;s for (optional)</label>
+            <input id="note" name="note" placeholder="Spring newsletter" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="kind">Discount type</label>
+            <select id="kind" name="kind" className={inputCls} defaultValue="percent">
+              <option value="percent">Percentage off</option>
+              <option value="amount">Dollars off</option>
+            </select>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="value">Amount</label>
+            <input id="value" name="value" type="number" min={1} step="0.01" defaultValue={10}
+              required className={inputCls} />
+            <p className="mt-1 text-base text-ink/70">
+              A percentage (1&ndash;100), or dollars if you chose dollars off.
+            </p>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="totalUses">Total uses</label>
+            <input id="totalUses" name="totalUses" type="number" min={1} defaultValue={50}
+              className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="expiresAt">Expires (optional)</label>
+            <input id="expiresAt" name="expiresAt" type="date" className={inputCls} />
+            <p className="mt-1 text-base text-ink/70">Works through the end of this day.</p>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="programId">Limit to a program (optional)</label>
+            <select id="programId" name="programId" className={inputCls} defaultValue="">
+              <option value="">Any program</option>
+              {programs.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="minSpend">Minimum spend (optional)</label>
+            <input id="minSpend" name="minSpend" type="number" min={0} step="0.01" defaultValue={0}
+              className={inputCls} />
+            <p className="mt-1 text-base text-ink/70">
+              Stops a big dollar-off code being spent on a $10 drop-in.
+            </p>
+          </div>
+        </div>
+        <button type="submit"
+          className="mt-4 min-h-12 rounded-xl border-2 border-ink bg-brand px-6 text-lg font-bold text-white">
+          Create promo
+        </button>
+      </form>
+
+      <h2 className="font-display text-2xl uppercase mb-4">All promos</h2>
+      {promos.length === 0 ? (
+        <p className="text-lg">No promo codes yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-lg">
+            <thead>
+              <tr className="border-b-2 border-ink text-left">
+                <th className="py-2">Code</th>
+                <th className="py-2">Worth</th>
+                <th className="py-2">Uses left</th>
+                <th className="py-2">Expires</th>
+                <th className="py-2">Applies to</th>
+                <th className="py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {promos.map((p) => {
+                const expired = Boolean(p.expires_at && p.expires_at < today);
+                const spent = p.uses_remaining < 1;
+                return (
+                  <tr key={p.id} className="border-b border-ink/15 align-top">
+                    <td className="py-2">
+                      <strong>{p.code}</strong>
+                      {p.note && <span className="block text-base text-ink/60">{p.note}</span>}
+                    </td>
+                    <td className="py-2">{describePromo(p)}</td>
+                    <td className="py-2">
+                      {p.uses_remaining} / {p.total_uses}
+                      <span className="block text-base text-ink/60">{p.redemptions} used</span>
+                    </td>
+                    <td className="py-2">
+                      {p.expires_at ?? " - "}
+                      {expired && <span className="block text-base text-brand">Expired</span>}
+                      {spent && !expired && (
+                        <span className="block text-base text-brand">Fully used</span>
+                      )}
+                    </td>
+                    <td className="py-2">
+                      {p.program_name ?? "Any program"}
+                      {p.min_spend_cents > 0 && (
+                        <span className="block text-base text-ink/60">
+                          Min ${(p.min_spend_cents / 100).toFixed(2)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2">
+                      <form action={togglePromo}>
+                        <input type="hidden" name="promoId" value={p.id} />
+                        <input type="hidden" name="active" value={p.active ? "0" : "1"} />
+                        <button type="submit"
+                          className="min-h-12 rounded-xl border-2 border-ink px-4 text-lg font-bold hover:bg-court">
+                          {p.active ? "Turn off" : "Turn on"}
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

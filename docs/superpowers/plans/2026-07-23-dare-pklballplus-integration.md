@@ -2,20 +2,20 @@
 
 Move Dare's **booking/registration model** and **vendors** into PKLball+'s shared
 Aiven MySQL database (`defaultdb`) so both apps read the same data without
-duplication. **Auth is NOT shared** — Dare keeps Supabase Auth for admin/vendor login.
+duplication. **Auth is NOT shared** - Dare keeps Supabase Auth for admin/vendor login.
 
 ---
 
 ## 1. Why new tables are needed (the teaching part)
 
-PKLball+'s DB already has ~70 tables — `users`, `courts` (631 rows), `games`,
+PKLball+'s DB already has ~70 tables - `users`, `courts` (631 rows), `games`,
 `tournaments`, `vendors`, etc. But **it has nothing that represents Dare's booking
 model**: there is no `programs`, `sessions`, `price_options`, `session_dates`, or
 `registrations` table. PKLball+ models *pickup games* (`games` + `game_participants`);
-Dare models *paid season/drop-in signups* — a different, richer shape (price options,
+Dare models *paid season/drop-in signups* - a different, richer shape (price options,
 Stripe/e-transfer, age bracket, skill level, per-date drop-in selection).
 
-So "share the registration data" can't mean "reuse their tables" — the shape doesn't
+So "share the registration data" can't mean "reuse their tables" - the shape doesn't
 exist there. It means: **create Dare-owned tables inside the shared DB.** Then:
 
 - Dare writes registrations into those tables (instead of Supabase).
@@ -26,8 +26,8 @@ exist there. It means: **create Dare-owned tables inside the shared DB.** Then:
 
 ### Naming: `dtl_` prefix
 All new tables are prefixed `dtl_` (Dare To Love). Reasons:
-1. **Ownership is obvious** in a shared DB — anyone sees `dtl_*` = Dare's tables.
-2. **Collision-proof** — names like `sessions`/`registrations` are generic; if PKLball+
+1. **Ownership is obvious** in a shared DB - anyone sees `dtl_*` = Dare's tables.
+2. **Collision-proof** - names like `sessions`/`registrations` are generic; if PKLball+
    later adds an auth `sessions` table, an unprefixed one would clash. `dtl_` avoids it.
 
 ### Postgres → MySQL translation (why the SQL looks different)
@@ -41,7 +41,7 @@ Dare's current schema is Postgres (Supabase). PKLball+ is MySQL. Key changes:
 | `boolean` | `tinyint(1)` | MySQL's boolean |
 | `text check (x in (...))` | `enum(...)` | Matches PKLball+ style; DB-enforced |
 | `double precision` | `double` | naming |
-| `text not null default ''` | `text` (nullable) | MySQL `TEXT` can't hold a literal `DEFAULT` — app supplies `''` |
+| `text not null default ''` | `text` (nullable) | MySQL `TEXT` can't hold a literal `DEFAULT` - app supplies `''` |
 
 ---
 
@@ -52,11 +52,11 @@ Dare runs **two databases** (this is fine and intentional):
 - **Supabase (unchanged):** admin/vendor **auth** (`profiles`, Supabase Auth sessions).
 - **Aiven MySQL (`defaultdb`, shared):** the booking model + Dare vendors.
 
-New client `src/lib/db/mysql.ts` — a lazy `mysql2` pool `getMysql()`, reading
+New client `src/lib/db/mysql.ts` - a lazy `mysql2` pool `getMysql()`, reading
 `DATABASE_URL` from env, mirroring how `getSupabaseAdmin()` works today.
 
 Driver: **raw `mysql2` + parameterized SQL** (no ORM). Smallest change, few deps,
-only ~11 tables. PKLball+ reads these tables with their own Drizzle models — Dare's
+only ~11 tables. PKLball+ reads these tables with their own Drizzle models - Dare's
 write mechanism doesn't constrain theirs.
 
 ---
@@ -64,7 +64,7 @@ write mechanism doesn't constrain theirs.
 ## 3. Tables to CREATE in the shared DB (the SQL you'll run)
 
 Full DDL lives in `supabase/migrations/0004_dare_booking_mysql.sql` (I'll write it).
-Preview of what it creates — **only `CREATE TABLE`, never touching PKLball+ tables:**
+Preview of what it creates - **only `CREATE TABLE`, never touching PKLball+ tables:**
 
 Booking model (9):
 `dtl_programs, dtl_locations, dtl_sessions, dtl_price_options, dtl_session_dates,
@@ -80,18 +80,18 @@ Vendors (2, see §7 for the design decision):
 You said you want to do the DB creation yourself. Steps:
 
 1. **Open a SQL console on the Aiven MySQL DB.** Options:
-   - **Aiven Console** → your MySQL service → *Query Editor* (browser, simplest), OR
-   - A GUI (TablePlus / DBeaver) using the connection string, OR
-   - CLI: `mysql --host=... --port=14566 --user=avnadmin --password=... --ssl-mode=REQUIRED defaultdb`
+ - **Aiven Console** → your MySQL service → *Query Editor* (browser, simplest), OR
+ - A GUI (TablePlus / DBeaver) using the connection string, OR
+ - CLI: `mysql --host=... --port=14566 --user=avnadmin --password=... --ssl-mode=REQUIRED defaultdb`
 2. **Paste the contents of `0004_dare_booking_mysql.sql` and run it.**
-3. Verify with `SHOW TABLES LIKE 'dtl_%';` — should list 11 tables.
+3. Verify with `SHOW TABLES LIKE 'dtl_%';` - should list 11 tables.
 
-### Safety rules (important — it's a shared production DB)
+### Safety rules (important - it's a shared production DB)
 - The script is **`CREATE TABLE` only**. It must never `ALTER`, `DROP`, or write to
-  any existing PKLball+ table. Read the script before running — confirm every
+  any existing PKLball+ table. Read the script before running - confirm every
   statement starts with `CREATE TABLE dtl_`.
 - Run it **once**. Re-running errors on "table exists" (harmless, but use
-  `CREATE TABLE IF NOT EXISTS` — the script does).
+  `CREATE TABLE IF NOT EXISTS` - the script does).
 - **Coordinate with Ali first:** tell him `dtl_*` tables are incoming, ask for a
   **non-superuser DB account** for the Dare app (don't run the live app as `avnadmin`),
   and **rotate the password** that was shared in plaintext over text.
@@ -103,12 +103,12 @@ You said you want to do the DB creation yourself. Steps:
 Replace `getSupabaseAdmin().from("...")` calls on booking tables with `mysql2` queries.
 
 **New / infra**
-- `src/lib/db/mysql.ts` — `getMysql()` pool.
-- `.env.example` — add `DATABASE_URL=mysql://...` placeholder (you put the real one in `.env`).
-- `supabase/migrations/0004_dare_booking_mysql.sql` — the DDL above.
+- `src/lib/db/mysql.ts` - `getMysql()` pool.
+- `.env.example` - add `DATABASE_URL=mysql://...` placeholder (you put the real one in `.env`).
+- `supabase/migrations/0004_dare_booking_mysql.sql` - the DDL above.
 
 **Query helpers (rewrite to SQL)**
-- `src/lib/queries/registrations.ts` (biggest — capacity logic, joins, inserts)
+- `src/lib/queries/registrations.ts` (biggest - capacity logic, joins, inserts)
 - `src/lib/queries/roster.ts`
 - `src/lib/queries/locations.ts`
 
@@ -141,29 +141,29 @@ Replace `getSupabaseAdmin().from("...")` calls on booking tables with `mysql2` q
   int before querying. Add validation (reject non-numeric).
 - Anywhere a booking id is compared/passed, it's now a number.
 
-Vendors and everything under Supabase (auth/profiles) stay `uuid` — no change there.
+Vendors and everything under Supabase (auth/profiles) stay `uuid` - no change there.
 
 ---
 
-## 7. Vendors — design decision needed (auth conflict)
+## 7. Vendors - design decision needed (auth conflict)
 
 PKLball+ `vendors.ownerId` is `int NOT NULL UNIQUE → users.id`. Dare vendors authenticate
 via **Supabase** (uuid), and we agreed **not** to touch auth. So a Dare vendor has no
 PKLball+ `users.id` to satisfy `ownerId`. Three options:
 
-- **V1 — Adopt their `vendors`/`vendor_offers` fully.** Cleanest single table, but
+- **V1 - Adopt their `vendors`/`vendor_offers` fully.** Cleanest single table, but
   **requires** Dare vendors to be PKLball+ `users` (auth work). ✗ conflicts with "not auth".
-- **V2 — Write into their `vendors`, add a nullable `source`/`dareVendorId` column.**
+- **V2 - Write into their `vendors`, add a nullable `source`/`dareVendorId` column.**
   Requires **ALTER on their table** → needs Ali's sign-off, and their `ownerId NOT NULL`
   must relax. Shared-schema change.
-- **V3 — `dtl_vendors` + `dtl_vendor_posts` (Dare-owned), recommended.** Dare keeps
+- **V3 - `dtl_vendors` + `dtl_vendor_posts` (Dare-owned), recommended.** Dare keeps
   Supabase vendor login; vendor profile stored in `dtl_vendors` keyed by
   `supabaseUserId` (varchar). PKLball+ dashboard reads `dtl_vendors` for Dare vendors.
   No auth change, no duplicated field data (each vendor lives in exactly one table),
   no change to their tables. Later, when auth unifies, merge into their `vendors`.
 
 **Recommendation: V3 now**, revisit when/if auth unifies. Also note: Dare's
-`vendor_posts` (content posts) ≠ PKLball+'s `vendor_offers` (discounts) — different
+`vendor_posts` (content posts) ≠ PKLball+'s `vendor_offers` (discounts) - different
 concepts, so `dtl_vendor_posts` stays separate regardless.
 
 ---
@@ -191,7 +191,7 @@ concepts, so `dtl_vendor_posts` stays separate regardless.
 ## 10. Open decisions (need your call before I build)
 
 1. **Vendors: V3 (recommended) vs V2 vs defer vendors?**
-2. **`coaches`/`coach_assignments`** — move with booking model (recommended, they FK
+2. **`coaches`/`coach_assignments`** - move with booking model (recommended, they FK
    `session_dates`), or drop coach features from this pass?
 3. Confirm **reseed fresh** (nothing to migrate from Supabase).
 4. I write all code + the `0004_*.sql`; **you** run the SQL on Aiven. Right?

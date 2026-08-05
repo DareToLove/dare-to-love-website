@@ -50,8 +50,7 @@ const PROGRAMS: {
 const STEPS = [
   { n: "01", title: "Choose where to play", body: "Search nearby courts by city, day, or distance." },
   { n: "02", title: "Pick a date", body: "See the schedule, price, and open spots before you commit." },
-  // STRIPE DISABLED — body was: "One short form. Pay securely by card or e-transfer."
-  { n: "03", title: "Register simply", body: "One short form. Pay securely by Interac e-Transfer." },
+  { n: "03", title: "Register simply", body: "One short form. Pay securely by card or e-transfer." },
 ];
 
 const tagAccent = { brand: "bg-brand text-white", ink: "bg-ink text-white", sun: "bg-sun text-ink" } as const;
@@ -96,8 +95,7 @@ export default function HomePage() {
           {[
             ["3 communities", "Mississauga · Brampton · Bolton"],
             ["All levels welcome", "New players belong here"],
-            // STRIPE DISABLED — was "Card or e-transfer".
-            ["Simple registration", "Interac e-Transfer"],
+            ["Simple registration", "Card or e-transfer"],
           ].map(([title, body]) => (
             <div key={title} className="py-5 sm:px-6 sm:first:pl-0 sm:last:pr-0">
               <p className="font-display text-xl uppercase">{title}</p>
@@ -181,7 +179,7 @@ export default function HomePage() {
       </section>
 
       {/* Sister site. PKLball+ shares this database, so the same courts and the
-          same open spots show up there — worth saying right after the how-to-
+          same open spots show up there - worth saying right after the how-to-
           register steps, while booking is on the reader's mind. */}
       <section className="border-b-2 border-ink bg-white px-5 py-14 sm:px-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 md:flex-row md:items-center md:justify-between">
@@ -191,7 +189,7 @@ export default function HomePage() {
               You can book on PKLball+ too
             </h2>
             <p className="mt-4 max-w-xl text-lg leading-relaxed">
-              Same courts, same schedule, same open spots — pick whichever site you like.
+              Same courts, same schedule, same open spots - pick whichever site you like.
               Book here or at pklballplus.com.
             </p>
           </div>
@@ -236,7 +234,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* PARTNERS PAGE OFF — partner CTA hidden while /partners and /partners/join are down.
+      {/* PARTNERS PAGE OFF - partner CTA hidden while /partners and /partners/join are down.
       <section className="border-t-2 border-ink bg-brand-tint px-5 py-20 sm:px-8">
         <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[1.15fr_0.85fr] md:items-center">
           <div>

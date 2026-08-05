@@ -1,6 +1,6 @@
 /**
  * Month-grid maths for the admin calendar. Dates are plain YYYY-MM-DD strings
- * the whole way through — they are calendar days, not instants, so nothing here
+ * the whole way through - they are calendar days, not instants, so nothing here
  * touches local time and no date can shift across a timezone boundary.
  */
 

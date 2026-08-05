@@ -63,6 +63,7 @@ export async function runImport(csvText: string): Promise<ImportSummary> {
         lastName: row.lastName,
         email: row.email,
         phone: row.phone,
+        dob: row.dob,
         ageBracket: row.ageBracket,
         skillLevel: row.skillLevel,
         waiverAccepted: true,

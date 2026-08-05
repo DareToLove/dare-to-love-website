@@ -1,0 +1,184 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import {
+  getDateAttendees,
+  setSessionDateStatus,
+  updateSessionDateTime,
+  type DateAttendees,
+} from "@/app/admin/(dashboard)/calendar/actions";
+
+export interface CalendarEvent {
+  sessionDateId: string;
+  locationName: string;
+  playDate: string;
+  /** "7 pm–9 pm", already formatted for reading. */
+  timeLabel: string;
+  /** HH:MM, for the time inputs. */
+  startTime: string;
+  endTime: string;
+  cancelled: boolean;
+  /** True when this night runs at its own time rather than the weekly one. */
+  moved: boolean;
+}
+
+/**
+ * One night in the admin month grid. The chip itself is the whole story at a
+ * glance; opening it gives staff the three things they actually do with a
+ * night - see who's coming, move it, or call it off.
+ */
+export function CalendarEventButton({ event }: { event: CalendarEvent }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [attendees, setAttendees] = useState<DateAttendees | null>(null);
+  const [loading, startLoading] = useTransition();
+
+  function open() {
+    dialogRef.current?.showModal();
+    startLoading(async () => {
+      setAttendees(await getDateAttendees(event.sessionDateId));
+    });
+  }
+
+  const close = () => dialogRef.current?.close();
+
+  const labelCls = "block font-bold text-lg mb-1";
+  const inputCls = "min-h-12 border-2 border-ink px-2 text-lg";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={open}
+        title={`${event.locationName} · ${event.timeLabel} - tap to view, edit or cancel`}
+        className={`w-full text-left px-1 py-0.5 text-sm border-2 ${
+          event.cancelled
+            ? "border-ink/40 text-ink/40 line-through bg-court"
+            : "border-go text-go bg-white hover:bg-court"
+        }`}
+      >
+        <span className="block font-bold truncate">{event.locationName}</span>
+        <span className="block">
+          {event.timeLabel}
+          {event.moved && !event.cancelled && <span title="Moved for this date only"> ·moved</span>}
+        </span>
+      </button>
+
+      <dialog
+        ref={dialogRef}
+        className="w-[min(36rem,92vw)] border-2 border-ink p-0 backdrop:bg-ink/50"
+        onClick={(e) => {
+          if (e.target === dialogRef.current) close();
+        }}
+      >
+        <div className="max-h-[80vh] overflow-y-auto p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl uppercase">{event.locationName}</h2>
+              <p className="text-lg">
+                {attendees?.dateLabel ?? event.playDate} · {event.timeLabel}
+                {event.cancelled && <strong className="text-brand"> · cancelled</strong>}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className="min-h-12 min-w-12 border-2 border-ink text-2xl font-bold hover:bg-court"
+            >
+              ×
+            </button>
+          </div>
+
+          {/* Who's coming */}
+          <h3 className="font-bold text-xl mt-5">
+            Who&rsquo;s coming
+            {attendees && ` (${attendees.players.length} / ${attendees.capacity})`}
+          </h3>
+          {attendees && attendees.coachNames.length > 0 && (
+            <p className="text-base text-ink/70">Coach: {attendees.coachNames.join(", ")}</p>
+          )}
+          {loading && !attendees && <p className="text-lg mt-2">Loading…</p>}
+          {attendees && attendees.players.length === 0 && (
+            <p className="text-lg mt-2">Nobody registered yet.</p>
+          )}
+          {attendees && attendees.players.length > 0 && (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full border-2 border-ink text-base">
+                <thead>
+                  <tr>
+                    <th className="border border-ink bg-ink text-white p-2 text-left">Player</th>
+                    <th className="border border-ink bg-ink text-white p-2 text-left">Skill</th>
+                    <th className="border border-ink bg-ink text-white p-2 text-left">Paid</th>
+                    <th className="border border-ink bg-ink text-white p-2 text-left">Phone</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {attendees.players.map((p) => (
+                    <tr key={p.registrationId}>
+                      <td className="border border-ink p-2">{p.name}</td>
+                      <td className="border border-ink p-2">{p.skill}</td>
+                      <td className="border border-ink p-2">
+                        {p.status === "paid" ? "Paid" : `Pending (${p.method})`}
+                      </td>
+                      <td className="border border-ink p-2">{p.phone}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Move the night */}
+          <h3 className="font-bold text-xl mt-6">Change the time</h3>
+          <form action={updateSessionDateTime} onSubmit={close} className="mt-2">
+            <input type="hidden" name="sessionDateId" value={event.sessionDateId} />
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className={labelCls} htmlFor={`start-${event.sessionDateId}`}>Start</label>
+                <input id={`start-${event.sessionDateId}`} name="startTime" type="time"
+                  defaultValue={event.startTime} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor={`end-${event.sessionDateId}`}>End</label>
+                <input id={`end-${event.sessionDateId}`} name="endTime" type="time"
+                  defaultValue={event.endTime} className={inputCls} />
+              </div>
+            </div>
+            <fieldset className="mt-3">
+              <legend className="font-bold text-lg">Apply to</legend>
+              <label className="flex items-center gap-3 text-lg min-h-12">
+                <input type="radio" name="scope" value="date" defaultChecked
+                  className="h-6 w-6 accent-[#e22b2b]" />
+                This date only
+              </label>
+              <label className="flex items-center gap-3 text-lg min-h-12">
+                <input type="radio" name="scope" value="series" className="h-6 w-6 accent-[#e22b2b]" />
+                Every date in this weekly session (clears one-off changes)
+              </label>
+            </fieldset>
+            <button className="mt-2 min-h-12 px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
+              Save time
+            </button>
+          </form>
+
+          {/* Cancel or restore */}
+          <h3 className="font-bold text-xl mt-6">{event.cancelled ? "Restore" : "Cancel"}</h3>
+          <form action={setSessionDateStatus} onSubmit={close} className="mt-2">
+            <input type="hidden" name="sessionDateId" value={event.sessionDateId} />
+            <input type="hidden" name="status" value={event.cancelled ? "available" : "cancelled"} />
+            {!event.cancelled && (
+              <label className="flex items-center gap-3 text-lg min-h-12">
+                <input type="checkbox" name="notifyPlayers" className="h-6 w-6 accent-[#e22b2b]" />
+                Email the {attendees ? attendees.players.length : ""} registered player
+                {attendees?.players.length === 1 ? "" : "s"}
+              </label>
+            )}
+            <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+              {event.cancelled ? "Put this night back on" : "Cancel this night"}
+            </button>
+          </form>
+        </div>
+      </dialog>
+    </>
+  );
+}

@@ -11,13 +11,19 @@ export function isPriceOptionOnSale(option: SaleWindow, today: string): boolean 
     (!option.sale_end || option.sale_end >= today);
 }
 
+/**
+ * `freeNights` comes from a redeemed drop-in code and only ever reduces the
+ * night count - a code worth more nights than were picked leaves a $0 booking,
+ * never a credit.
+ */
 export function computeAmountCents(
   option: { kind: PriceKind; amount_cents: number },
-  selectedDateCount: number
+  selectedDateCount: number,
+  freeNights = 0
 ): number {
   if (option.kind === "dropin") {
     if (selectedDateCount < 1) throw new Error("dropin requires at least one date");
-    return option.amount_cents * selectedDateCount;
+    return option.amount_cents * Math.max(0, selectedDateCount - Math.max(0, freeNights));
   }
   return option.amount_cents;
 }

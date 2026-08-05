@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRosterForDate } from "@/lib/queries/roster";
 import { purgeOldDrafts } from "@/lib/queries/application-drafts";
+import { purgeExpiredHolds } from "@/lib/queries/holds";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
 import { esc } from "@/lib/email/templates";
 import { todayToronto, formatDateLong } from "@/lib/dates";
@@ -22,12 +23,22 @@ export async function GET(req: NextRequest) {
     console.error("draft purge failed", String(error));
   }
 
+  // Expired seat holds already count for nothing - every capacity read filters
+  // them out - so sweeping them is tidiness, not correctness, and can fail
+  // quietly like the draft purge above.
+  let holdsSwept: number | null = null;
+  try {
+    holdsSwept = await purgeExpiredHolds();
+  } catch (error) {
+    console.error("seat hold sweep failed", String(error));
+  }
+
   const admin = adminNotifyEmail();
-  if (!admin) return NextResponse.json({ purged, skipped: "no ADMIN_NOTIFY_EMAIL" });
+  if (!admin) return NextResponse.json({ purged, holdsSwept, skipped: "no ADMIN_NOTIFY_EMAIL" });
 
   const day = todayToronto();
   const rosters = await getRosterForDate(day);
-  if (rosters.length === 0) return NextResponse.json({ purged, skipped: "no locations today" });
+  if (rosters.length === 0) return NextResponse.json({ purged, holdsSwept, skipped: "no locations today" });
 
   const sections = rosters
     .map((r) => {
@@ -35,7 +46,7 @@ export async function GET(req: NextRequest) {
         .map(
           (p) =>
             `<tr><td style="padding:4px 8px;">${esc(p.name)}</td><td style="padding:4px 8px;">${esc(p.skill)}</td>` +
-            `<td style="padding:4px 8px;">${p.status === "paid" ? "✓ paid" : `⚠ pending (${p.method})`}</td>` +
+            `<td style="padding:4px 8px;">${p.status === "paid" ? "Paid" : `Pending (${p.method})`}</td>` +
             `<td style="padding:4px 8px;">${esc(p.phone)}</td></tr>`
         )
         .join("");
@@ -60,5 +71,5 @@ export async function GET(req: NextRequest) {
   </div>`;
 
   await sendEmail(admin, `Rosters for ${formatDateLong(day)}`, html);
-  return NextResponse.json({ sent: true, locations: rosters.length, purged });
+  return NextResponse.json({ sent: true, locations: rosters.length, purged, holdsSwept });
 }

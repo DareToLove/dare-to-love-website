@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
   const oldestFirst = searchParams.get("sort") === "oldest";
 
   let sql = `SELECT r.firstName AS first_name, r.lastName AS last_name, r.email, r.phone,
+                    DATE_FORMAT(r.dob, '%Y-%m-%d') AS dob,
                     r.ageBracket AS age_bracket, r.skillLevel AS skill_level,
                     l.name AS location, po.label AS package, r.amountCents AS amount_cents,
                     r.paymentMethod AS payment_method, r.status, r.etransferRef AS etransfer_ref,
@@ -66,13 +67,13 @@ export async function GET(req: NextRequest) {
   }
 
   const header = [
-    "first_name", "last_name", "email", "phone", "age_bracket", "skill_level",
+    "first_name", "last_name", "email", "phone", "dob", "age_bracket", "skill_level",
     "location", "package", "amount", "method", "status", "ref", "created_at",
     "registered_toronto",
   ];
   const rows = regs.map((r) =>
     [
-      r.first_name, r.last_name, r.email, r.phone, r.age_bracket, r.skill_level,
+      r.first_name, r.last_name, r.email, r.phone, r.dob ?? "", r.age_bracket, r.skill_level,
       r.location ?? "", r.package ?? "",
       (Number(r.amount_cents) / 100).toFixed(2), r.payment_method, r.status,
       r.etransfer_ref ?? "", r.created_at,

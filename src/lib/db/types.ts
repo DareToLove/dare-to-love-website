@@ -1,7 +1,5 @@
 export type AgeBracket = "under18" | "18-49" | "50-64" | "65plus";
 export type RegistrationStatus = "pending_payment" | "paid" | "cancelled";
-// "stripe" is kept only so historical rows still parse — STRIPE DISABLED, no
-// new registration is written with it.
 export type PaymentMethod = "stripe" | "etransfer" | "manual";
 export type PriceKind = "season" | "session" | "dropin";
 
@@ -71,6 +69,9 @@ export interface SessionDate {
   session_id: string;
   play_date: string;
   status: "available" | "cancelled";
+  /** Per-occurrence override. Null means the session's weekly time applies. */
+  start_time: string | null;
+  end_time: string | null;
 }
 
 export interface Registration {
@@ -81,6 +82,8 @@ export interface Registration {
   last_name: string;
   email: string;
   phone: string;
+  /** YYYY-MM-DD. Null on rows added before the form asked, and on some manual entries. */
+  dob: string | null;
   age_bracket: AgeBracket;
   skill_level: string;
   amount_cents: number;
@@ -88,6 +91,57 @@ export interface Registration {
   status: RegistrationStatus;
   stripe_checkout_id: string | null;
   etransfer_ref: string | null;
+  /** Optional intake: one of `HEARD_ABOUT_OPTIONS`, or "" if not answered. */
+  heard_about: string;
+  /** Optional intake: the city they gave, or "" if not answered. */
+  city: string;
+  /**
+   * Optional intake, no longer collected: the postal code the form asked for
+   * before the city question replaced it. Kept for rows that already have one.
+   */
+  postal_code: string;
+  created_at: string;
+}
+
+/**
+ * A promo code worth `free_nights` drop-in nights. One redemption burns one
+ * use, so a code with 5 uses covers 5 separate bookings.
+ */
+export interface DropinCode {
+  id: string;
+  /** Stored uppercase. */
+  code: string;
+  /**
+   * 'dropin' is worth ordinary nights of open play; 'dink_and_dash' is a
+   * tournament entry and only redeems against a Dink & Dash night.
+   */
+  kind: "dropin" | "dink_and_dash";
+  free_nights: number;
+  uses_remaining: number;
+  total_uses: number;
+  expires_at: string | null;
+  /** Set on auto-generated birthday codes, null on club-wide promos. */
+  issued_to_email: string | null;
+  note: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+export type MemberNoteKind = "note" | "milestone" | "issue";
+
+export const MEMBER_NOTE_KINDS: { value: MemberNoteKind; label: string }[] = [
+  { value: "note", label: "Note" },
+  { value: "milestone", label: "Milestone" },
+  { value: "issue", label: "Issue" },
+];
+
+/** A staff note about a member, kept against their email. */
+export interface MemberNote {
+  id: string;
+  member_email: string;
+  kind: MemberNoteKind;
+  body: string;
+  author_email: string | null;
   created_at: string;
 }
 

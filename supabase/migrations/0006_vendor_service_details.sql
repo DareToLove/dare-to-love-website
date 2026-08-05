@@ -5,7 +5,7 @@
 -- Runs against the shared PKLball+ Aiven MySQL database (dtl_* tables), not
 -- Supabase Postgres. Apply it in the Aiven console / any MySQL client.
 --
--- SAFETY: only touches dtl_vendors. Not idempotent — running it twice fails on
+-- SAFETY: only touches dtl_vendors. Not idempotent - running it twice fails on
 -- a duplicate column, which is harmless.
 --
 -- Every column is NULL-able: vendors created before this change, and the

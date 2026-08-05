@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
+import { Icon } from "@/components/Icon";
 import { notFound } from "next/navigation";
-import { getRegistrationById, sessionSummaryFor } from "@/lib/queries/registrations";
+import {
+  getRegistrationByConfirmationToken,
+  sessionSummaryFor,
+} from "@/lib/queries/registrations";
 import { Button } from "@/components/Button";
-import { formatPriceWithHst, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
+import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
 
-export const metadata: Metadata = { title: "Registration confirmed | DARE to LOVE Sports Club" };
+export const metadata: Metadata = {
+  title: "Registration confirmed | DARE to LOVE Sports Club",
+  robots: { index: false, follow: false },
+};
 export const dynamic = "force-dynamic";
 
 export default async function ConfirmedPage({
@@ -13,20 +20,25 @@ export default async function ConfirmedPage({
 }: {
   params: Promise<{ registrationId: string }>;
 }) {
-  const { registrationId } = await params;
-  const reg = await getRegistrationById(registrationId);
+  const { registrationId: confirmationToken } = await params;
+  const reg = await getRegistrationByConfirmationToken(confirmationToken);
   if (!reg) notFound();
   const summary = await sessionSummaryFor(reg);
   if (!summary) notFound();
 
-  const money = formatPriceWithHst(reg.amount_cents);
+  // Card payments carried the processing fee and its tax on top of the package,
+  // so the receipt has to be told which way this one was paid.
+  const money = formatPriceForMethod(reg.amount_cents, reg.payment_method);
   const isPendingEtransfer = reg.status === "pending_payment" && reg.payment_method === "etransfer";
-  // STRIPE DISABLED
-  // const isProcessingCard = reg.status === "pending_payment" && reg.payment_method === "stripe";
+  // Stripe redirects here the moment checkout succeeds, which can beat the
+  // webhook that marks the row paid.
+  const isProcessingCard = reg.status === "pending_payment" && reg.payment_method === "stripe";
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16">
-      <p className="text-5xl" aria-hidden="true">✅</p>
+      <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-ink bg-brand text-white">
+        <Icon name="check" className="h-9 w-9" />
+      </span>
       <h1 className="font-display text-3xl md:text-4xl uppercase mt-4">
         {isPendingEtransfer ? `One step left, ${reg.first_name}` : `You're registered, ${reg.first_name}!`}
       </h1>
@@ -57,12 +69,11 @@ export default async function ConfirmedPage({
         </div>
       )}
 
-      {/* STRIPE DISABLED — card-processing notice:
       {isProcessingCard && (
         <p className="mt-8 text-lg border-2 border-ink p-6">
           Your card payment is processing. You&apos;ll get a confirmation email shortly.
         </p>
-      )} */}
+      )}
 
       <div className="mt-8 text-lg space-y-2">
         <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one (we have loaners).</p>

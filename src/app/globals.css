@@ -119,4 +119,29 @@ textarea {
   .no-print {
     display: none !important;
   }
+
+  /* Printed reports go to the club's board and to grant funders, so they have
+     to hold together on paper: no table split across a page break, no section
+     heading stranded at the bottom of one. */
+  table,
+  figure {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  /* Tinted panels read as grey mush on a mono printer. */
+  * {
+    background: transparent !important;
+    color: #000 !important;
+  }
+
+  a::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+  }
 }

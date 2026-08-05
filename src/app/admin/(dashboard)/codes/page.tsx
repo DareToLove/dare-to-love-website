@@ -1,0 +1,125 @@
+import { listDropinCodes } from "@/lib/queries/dropin-codes";
+import { todayToronto } from "@/lib/dates";
+import { addDropinCodeUses, createDropinCode, setDropinCodeActive } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function CodesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  const codes = await listDropinCodes();
+  const today = todayToronto();
+
+  const inputCls = "w-full min-h-12 border-2 border-ink px-3 text-lg";
+  const labelCls = "block font-bold text-lg mb-1";
+
+  return (
+    <div className="max-w-4xl">
+      <h1 className="font-display text-3xl uppercase mb-2">Drop-in codes</h1>
+      <p className="text-lg mb-6">
+        A code is worth free drop-in nights and works nowhere else. Every booking that uses one
+        burns a single use, so a code with 20 uses covers 20 bookings. Birthday codes
+        (<code>BDAY-…</code>) are created automatically, one per person, expire in 60 days, and only
+        work for the address they were sent to. Codes you create here work for anyone.
+      </p>
+
+      {error && (
+        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+          {error}
+        </p>
+      )}
+
+      <form action={createDropinCode} className="border-2 border-ink p-4 mb-10">
+        <h2 className="font-display text-2xl uppercase mb-4">New code</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelCls} htmlFor="code">Code</label>
+            <input id="code" name="code" required placeholder="SUMMER26" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="note">What it&rsquo;s for (optional)</label>
+            <input id="note" name="note" placeholder="Seniors fair handout" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="freeNights">Free nights per booking</label>
+            <input id="freeNights" name="freeNights" type="number" min={1} defaultValue={1}
+              className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="totalUses">Total uses</label>
+            <input id="totalUses" name="totalUses" type="number" min={1} defaultValue={1}
+              className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="expiresAt">Expires (optional)</label>
+            <input id="expiresAt" name="expiresAt" type="date" className={inputCls} />
+          </div>
+        </div>
+        <button className="mt-4 min-h-12 px-6 border-2 border-ink bg-brand text-white font-bold text-lg">
+          Create code
+        </button>
+      </form>
+
+      <h2 className="font-display text-2xl uppercase mb-4">All codes ({codes.length})</h2>
+      <ul className="space-y-4">
+        {codes.map((c) => {
+          const expired = Boolean(c.expires_at && c.expires_at < today);
+          const spent = c.uses_remaining < 1;
+          const dead = !c.active || expired || spent;
+          return (
+            <li key={c.id} className={`border-2 p-4 ${dead ? "border-ink/40 bg-court/40" : "border-ink"}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <strong className="text-xl">{c.code}</strong>
+                <span className={`font-bold ${dead ? "text-ink/60" : "text-go"}`}>
+                  {!c.active
+                    ? "Off"
+                    : expired
+                      ? `Expired ${c.expires_at}`
+                      : spent
+                        ? "Fully used"
+                        : "Live"}
+                </span>
+              </div>
+              <p className="text-lg mt-1">
+                {c.free_nights} free night{c.free_nights === 1 ? "" : "s"} per booking ·{" "}
+                <strong>{c.uses_remaining}</strong> of {c.total_uses} uses left · {c.redemptions}{" "}
+                redeemed
+                {c.expires_at && !expired && ` · expires ${c.expires_at}`}
+              </p>
+              {(c.note || c.issued_to_email) && (
+                <p className="text-base mt-1 text-ink/70">
+                  {[c.note, c.issued_to_email].filter(Boolean).join(" · ")}
+                </p>
+              )}
+
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <form action={setDropinCodeActive}>
+                  <input type="hidden" name="codeId" value={c.id} />
+                  <input type="hidden" name="active" value={c.active ? "0" : "1"} />
+                  <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">
+                    {c.active ? "Turn off" : "Turn back on"}
+                  </button>
+                </form>
+                <form action={addDropinCodeUses} className="flex items-end gap-2">
+                  <input type="hidden" name="codeId" value={c.id} />
+                  <div>
+                    <label className="block font-bold" htmlFor={`add-${c.id}`}>Add uses</label>
+                    <input id={`add-${c.id}`} name="addUses" type="number" min={1} defaultValue={1}
+                      className="min-h-12 w-24 border-2 border-ink px-2 text-lg" />
+                  </div>
+                  <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">
+                    Add
+                  </button>
+                </form>
+              </div>
+            </li>
+          );
+        })}
+        {codes.length === 0 && <li className="text-lg">No codes yet.</li>}
+      </ul>
+    </div>
+  );
+}

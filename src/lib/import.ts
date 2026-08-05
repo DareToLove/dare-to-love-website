@@ -1,10 +1,14 @@
 import type { AgeBracket } from "./db/types";
+import { isValidDob } from "./dob";
+import { todayToronto } from "./dates";
 
 export interface ImportRow {
   firstName: string;
   lastName: string;
   email: string;
   phone: string;
+  /** From an optional `dob` column; YYYY-MM-DD, null when absent or unusable. */
+  dob: string | null;
   ageBracket: AgeBracket;
   skillLevel: string;
   locationName: string;
@@ -37,7 +41,10 @@ function splitCsvLine(line: string): string[] {
   return out.map((s) => s.trim());
 }
 
-export function parseImportCsv(text: string): { rows: ImportRow[]; errors: string[] } {
+export function parseImportCsv(
+  text: string,
+  today = todayToronto()
+): { rows: ImportRow[]; errors: string[] } {
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   const rows: ImportRow[] = [];
   const errors: string[] = [];
@@ -50,6 +57,8 @@ export function parseImportCsv(text: string): { rows: ImportRow[]; errors: strin
     if (i === -1) return { rows: [], errors: [`Missing column: ${col}`] };
     idx[col] = i;
   }
+  // Optional: older exports predate the birth date question.
+  const dobIdx = header.indexOf("dob");
 
   for (let n = 1; n < lines.length; n++) {
     const cells = splitCsvLine(lines[n]);
@@ -76,11 +85,18 @@ export function parseImportCsv(text: string): { rows: ImportRow[]; errors: strin
       continue;
     }
 
+    const dobCell = dobIdx === -1 ? "" : (cells[dobIdx] ?? "").trim();
+    if (dobCell && !isValidDob(dobCell, today)) {
+      errors.push(`Line ${line}: invalid dob "${dobCell}" (use YYYY-MM-DD).`);
+      continue;
+    }
+
     rows.push({
       firstName: get("first_name"),
       lastName: get("last_name"),
       email,
       phone: get("phone"),
+      dob: dobCell || null,
       ageBracket: bracket as AgeBracket,
       skillLevel: get("skill_level"),
       locationName: get("location_name"),

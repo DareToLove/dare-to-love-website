@@ -1,0 +1,181 @@
+# Handoff: PKLball+ ↔ DARE to LOVE integration (current state)
+
+**For:** whoever works the `pklballplus.com` repo
+**From:** the `daretolovesports` repo
+**Date:** 2026-08-04
+
+The two sites already share a database. This document says what is in it now, who
+owns what, and what still has to be built to finish the connection. It is a
+current-state contract, not a plan - where something is undecided it says so.
+
+Companion documents:
+
+- `docs/handoff/pklballplus-referral-program.md` - the rewards webhook, **built
+  on the DTL side**, unbuilt on yours. Read that one for the referral program.
+- `docs/superpowers/plans/2026-07-23-dare-pklballplus-integration.md` - the
+  original plan for moving DTL's booking model into the shared DB, and *why* the
+  tables look the way they do (Postgres → MySQL translation, the `dtl_` prefix).
+  Still accurate as background; this document supersedes its table list.
+
+---
+
+## 1. The shared database
+
+Both apps read the same Aiven MySQL `defaultdb`. DTL's booking model lives there
+as `dtl_*` tables. **Auth is not shared** - DTL keeps Supabase Auth for its
+admin and vendor logins, and there is no shared user table.
+
+### Ownership rule
+
+> **DTL owns every `dtl_*` table. PKLball+ reads them; it does not write them.**
+
+The one exception is the rewards webhook, which is a call to a DTL HTTP endpoint,
+not a database write. If PKLball+ needs to change `dtl_*` data, that is a request
+for an endpoint, not a direct `UPDATE` - DTL's code enforces capacity, code
+burn-down and payment state in application logic, and a write that bypasses it
+will corrupt a roster or hand out a free night twice.
+
+Schema changes flow one way: DTL adds a numbered migration in
+`supabase/migrations/`, applies it, and tells you. Nothing in PKLball+ should
+migrate a `dtl_*` table.
+
+### Tables as of migration 0013
+
+| Table | What it holds |
+|---|---|
+| `dtl_programs` | Pickleball, basketball, badminton, summer camp |
+| `dtl_locations` | Venues: address, entrance, gym/court notes, capacity, lat/lng |
+| `dtl_sessions` | One per location + weekday. Times, season span, capacity, `skillLevel`, `courtNotes`, `status` (`open`/`full`/`training`) |
+| `dtl_session_dates` | Every published play date, with `status` (`available`/`cancelled`) and **`isDinkAndDash`** |
+| `dtl_price_options` | Season / winter-session / drop-in pricing per session |
+| `dtl_registrations` | The signups. Payment state, `dob`, skill level, `heardAbout`, `postalCode` |
+| `dtl_registration_dates` | Which nights a drop-in registration bought |
+| `dtl_dropin_codes` | Codes worth free nights. `kind` is `dropin` or `dink_and_dash` |
+| `dtl_dropin_code_redemptions` | Which registration burned which code |
+| `dtl_promo_codes` / `dtl_promo_redemptions` | Money-off codes: percent or flat, expiry, min spend |
+| `dtl_reward_grants` | Rewards granted from PKLball+, keyed on your event id |
+| `dtl_birthday_sends` | One birthday greeting per person per year |
+| `dtl_member_notes` | Staff notes, keyed on email |
+| `dtl_coaches` / `dtl_coach_assignments` | Who is running which night |
+| `dtl_vendors` / `dtl_vendor_posts` / `dtl_vendor_application_drafts` | The DTL vendor portal |
+| `dtl_volunteer_applications` | Volunteer intake |
+
+### Reading DTL data safely
+
+Two traps worth naming, because both have bitten this codebase:
+
+1. **A session date can override the session's time.** Always read times as
+   `COALESCE(d.startTime, s.startTime)`, never `s.startTime` alone.
+2. **Capacity is not a column you can trust on its own.** `dtl_sessions.capacity`
+   falls back to `dtl_locations.defaultCapacity` when null, and spots remaining
+   is computed per *date* from the registrations that occupy it. The logic is in
+   `src/lib/capacity.ts`. If you show availability on your side, port that
+   function rather than approximating it - an over-optimistic number sends
+   someone to a court that is full.
+
+---
+
+## 2. Identity: email is the only join key
+
+DTL has no member accounts. A "member" there is an email address seen across
+registrations. So everything that has to line up between the two systems lines up
+on a lowercased, trimmed email address.
+
+This is a real limitation, not a detail. Someone who signs up on PKLball+ as
+`Jane.Doe@gmail.com` and books DTL nights as `jdoe@work.ca` is two different
+people to this integration, and any reward or membership will not follow them
+across.
+
+The fix, if it becomes a problem, is PKLball+ owning identity and DTL accepting a
+signed token instead of an address. That is a large change and nobody should
+start it without deciding it is worth the cost.
+
+---
+
+## 3. Rewards - built here, not there
+
+`POST /api/rewards/grant` on the DTL side is live: HMAC-signed, replay-windowed,
+idempotent on your event id. It mints a `PKL-XXXXXX` code, binds it to the
+earner's email, emails it, and returns it.
+
+**PKLball+ still has to build the earning side** - tracking referrals and calling
+that endpoint. Full contract, payload shape and signature scheme are in
+`docs/handoff/pklballplus-referral-program.md`.
+
+Set the same `PKL_WEBHOOK_SECRET` on both sides and you can integrate today.
+
+---
+
+## 4. Dink & Dash
+
+Dink & Dash is PKLball+'s signature tournament format, but the nights are played
+at DTL venues. Ownership currently splits like this:
+
+- **DTL knows which nights are Dink & Dash.** `dtl_session_dates.isDinkAndDash`
+  is set for **43 nights** across the 2026/27 season, transcribed from the club's
+  master schedule. They surface on the booking calendar with a badge.
+- **DTL can issue a free-entry voucher.** A `dtl_dropin_codes` row with
+  `kind = 'dink_and_dash'` only redeems against a date where `isDinkAndDash = 1`.
+- **PKLball+ owns the event itself** - divisions, brackets, leaderboards, the
+  brand.
+
+**Undecided:** nothing connects a redeemed voucher to a bracket entry on your
+side. If a voucher holder should turn up in your tournament draw automatically,
+that needs an endpoint in the opposite direction (DTL → PKLball+) which does not
+exist. Say whether you want it.
+
+---
+
+## 5. Free PKLball+ membership for DTL members through 2026
+
+The club has advertised that **all DARE to LOVE members get a free PKLball+
+membership through 2026**. Nothing implements this in either repo, and it is
+blocked on a decision that is yours to make, because the membership lives on your
+side.
+
+Three ways it could work:
+
+1. **PKLball+ pulls.** You query `dtl_registrations` for distinct paid emails and
+   grant membership to each. Simplest - you already have read access, and no new
+   endpoint is needed. DTL does nothing.
+2. **DTL pushes.** DTL calls a PKLball+ endpoint when a registration is paid.
+   Needs an endpoint and a secret on your side, mirroring the rewards webhook in
+   reverse. More moving parts, but membership arrives in seconds rather than
+   whenever a job runs.
+3. **Manual list.** DTL exports paid emails, someone uploads them. Fine for a
+   one-off, bad as an ongoing arrangement.
+
+**Recommend option 1.** The grant direction is PKLball+ → PKLball+; DTL is only
+the source of truth for who qualifies, and you can already read that.
+
+Questions that need answers whichever way it goes:
+
+- Does "member" mean anyone with a **paid** registration, or does a
+  `pending_payment` row count? (Recommend paid only.)
+- Does a **cancelled** registration revoke the membership, or is it granted once
+  and kept?
+- Does it cover 2026 only, or the whole 2026/27 season that runs to June 2027?
+  The club has said both in different places.
+
+---
+
+## 6. Vendors and partners
+
+Both sites show vendors, and they are **separate lists** - `dtl_vendors` is DTL's
+own portal, unrelated to PKLball+'s vendor tables. The club has asked about
+highlighting vendors across both sites.
+
+Nothing is built. Before anything is, someone has to decide whether a vendor is
+one record shown in two places or two records that happen to share a name. That
+is a product decision, not a technical one, and it should not be guessed at.
+
+---
+
+## 7. What DTL needs from you
+
+1. A decision on the membership grant (section 5) and answers to its three
+   questions.
+2. Whether you want the Dink & Dash voucher → bracket-entry callback (section 4).
+3. The `PKL_WEBHOOK_SECRET` value, set on both sides, so rewards can go live.
+4. A heads-up before any schema change on PKLball+'s own tables that DTL reads.
+   Right now DTL reads none of them - if that changes, this list changes.

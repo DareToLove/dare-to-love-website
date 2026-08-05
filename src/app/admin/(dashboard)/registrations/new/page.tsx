@@ -58,6 +58,13 @@ export default async function NewRegistrationPage({
             <input id="phone" name="phone" className={inputCls} />
           </div>
           <div>
+            <label className={labelCls} htmlFor="dob">Date of birth (optional)</label>
+            <input id="dob" name="dob" type="date" className={inputCls} />
+            <p className="text-base mt-1 text-ink/70">
+              Sets the age group and the birthday greeting. Leave blank to pick a group by hand.
+            </p>
+          </div>
+          <div>
             <label className={labelCls} htmlFor="ageBracket">Age group</label>
             <select id="ageBracket" name="ageBracket" className={inputCls}>
               {AGE_BRACKETS.map((b) => (

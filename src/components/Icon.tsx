@@ -14,7 +14,13 @@ export type IconName =
   | "sun"
   | "arrow"
   | "check"
-  | "heart";
+  | "heart"
+  | "search"
+  | "chevron"
+  | "menu"
+  | "close"
+  | "printer"
+  | "alert";
 
 const paths: Record<IconName, React.ReactNode> = {
   pin: (
@@ -66,6 +72,42 @@ const paths: Record<IconName, React.ReactNode> = {
   heart: (
     <>
       <path d="M12 20s-7-4.6-7-9.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 7-1.6c1.4 1.4 1.4 3.9 0 5.6-1.5 2.4-7 9-7 9Z" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </>
+  ),
+  // Points down. Rotate with a class where it has to point the other way, so
+  // the open and closed states are visibly the same mark turning over.
+  chevron: (
+    <>
+      <path d="m6 9.5 6 6 6-6" />
+    </>
+  ),
+  menu: (
+    <>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </>
+  ),
+  close: (
+    <>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </>
+  ),
+  printer: (
+    <>
+      <path d="M7 9V3.5h10V9" />
+      <path d="M7 18H5.5A2.5 2.5 0 0 1 3 15.5v-4A2.5 2.5 0 0 1 5.5 9h13a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H17" />
+      <rect x="7" y="14.5" width="10" height="6" rx="1" />
+    </>
+  ),
+  alert: (
+    <>
+      <path d="M12 3.5 21 19H3l9-15.5Z" />
+      <path d="M12 10v4M12 16.5v.5" />
     </>
   ),
 };

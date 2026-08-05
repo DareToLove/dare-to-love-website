@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-// PARTNERS PAGE OFF — Link was only used by the partner-application line below.
+// PARTNERS PAGE OFF - Link was only used by the partner-application line below.
 // import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
@@ -69,7 +69,7 @@ export default function ContactPage() {
                 ))}
               </ul>
             </div>
-            {/* PARTNERS PAGE OFF — applications are closed for now:
+            {/* PARTNERS PAGE OFF - applications are closed for now:
             <p className="mt-7 text-lg">
               Reaching out about your business? Interested in becoming a partner?{" "}
               <Link href="/partners/join" className="font-bold underline decoration-2 underline-offset-4">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Icon } from "@/components/Icon";
 /* eslint-disable @next/next/no-img-element */
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -32,7 +33,7 @@ interface CurrentPartner {
 }
 
 export default async function PartnersPage() {
-  // PARTNERS PAGE OFF — pulled from the public site for now. The page and its
+  // PARTNERS PAGE OFF - pulled from the public site for now. The page and its
   // queries are left intact; delete this line to put it back, along with the
   // nav/footer links and the home-page partner CTA (all tagged PARTNERS PAGE OFF).
   notFound();
@@ -106,7 +107,7 @@ export default async function PartnersPage() {
                     {partner.business_name}
                   </h3>
                   {partner.service_area && (
-                    <p className="mt-2 text-base text-ink/70">📍 {partner.service_area}</p>
+                    <p className="mt-2 flex items-center gap-2 text-base text-ink/70"><Icon name="pin" className="h-4 w-4" />{partner.service_area}</p>
                   )}
                   {partner.description && (
                     <p className="mt-3 flex-1 text-lg">{partner.description}</p>

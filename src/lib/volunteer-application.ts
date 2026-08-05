@@ -28,7 +28,7 @@ export interface VolunteerApplicationInput {
 
 /**
  * Keeps only roles from the list, in the order the page shows them, with
- * duplicates dropped — the value is stored as one comma-separated string, so a
+ * duplicates dropped - the value is stored as one comma-separated string, so a
  * hand-crafted POST must not be able to put arbitrary text in that column.
  */
 export function cleanRoles(roles: string[]): string[] {

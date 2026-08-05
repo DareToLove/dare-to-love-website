@@ -12,7 +12,7 @@ page (`/admin/login`) that is also the redirect target for vendors.
 
 1. A business can apply to be a partner from the public site.
 2. Vendors and admins sign in on separate, role-locked pages.
-3. The admin sign-in is reachable only by typing the URL — no link anywhere on the site.
+3. The admin sign-in is reachable only by typing the URL - no link anywhere on the site.
 4. Admin approves or declines applications; only approved vendors can post.
 
 ## Data model
@@ -39,12 +39,12 @@ public application path inserts `pending` explicitly.
 - `requireVendor()` returns the signed-in vendor's `dtl_vendors` row (including `status`)
   so the portal can branch on pending/rejected without duplicating the query.
 - Two login pages, role-locked. Signing in with the wrong role signs the session back out
-  and shows the same generic error as a bad password — no confirmation that the account
+  and shows the same generic error as a bad password - no confirmation that the account
   exists on the other side.
 - Shared `signOut` moves to `src/lib/actions/auth.ts`; the vendor portal currently imports
   it from `@/app/admin/login/actions`, which couples the two areas.
 - `/admin/login` gets `robots: { index: false, follow: false }`. Obscurity is not the
-  control — the role check is. The metadata just keeps it out of search results.
+  control - the role check is. The metadata just keeps it out of search results.
 
 ## Routes
 
@@ -71,14 +71,14 @@ password, confirm password, plus a hidden honeypot input for bots.
 ## Flow
 
 **Apply:** validate → honeypot check → reject if the email already has an account →
-`auth.admin.createUser` (email confirmed, no `must_change_password` — the applicant chose
+`auth.admin.createUser` (email confirmed, no `must_change_password` - the applicant chose
 their own password) → insert `profiles` row with role `vendor` → insert `dtl_vendors` row
 with status `pending` → send applicant + admin emails → redirect `?submitted=1`.
 
 **Approve:** `UPDATE dtl_vendors SET status='approved'` → email the vendor with a link to
 `/vendor/login`.
 
-**Decline:** `UPDATE dtl_vendors SET status='rejected'`. No automated email — the club
+**Decline:** `UPDATE dtl_vendors SET status='rejected'`. No automated email - the club
 follows up personally.
 
 **Portal states:** `pending` shows an "awaiting review" card with no post form; `rejected`
@@ -86,9 +86,9 @@ shows a short note pointing at the club's contact details; `approved` is today's
 
 ## Emails (`src/lib/email/templates.ts`)
 
-- `vendorApplicationReceivedHtml` — to the applicant on submit.
-- `adminNewVendorApplicationHtml` — to `ADMIN_NOTIFY_EMAIL` on submit.
-- `vendorApprovedHtml` — to the vendor on approval, with the `/vendor/login` link.
+- `vendorApplicationReceivedHtml` - to the applicant on submit.
+- `adminNewVendorApplicationHtml` - to `ADMIN_NOTIFY_EMAIL` on submit.
+- `vendorApprovedHtml` - to the vendor on approval, with the `/vendor/login` link.
 
 All go through the existing no-throw `sendEmail`, so a mail failure never breaks signup.
 

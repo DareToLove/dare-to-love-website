@@ -1,4 +1,5 @@
 import { getRosterForDate } from "@/lib/queries/roster";
+import { Icon } from "@/components/Icon";
 import { todayToronto, formatDateLong } from "@/lib/dates";
 import { PrintButton } from "@/components/PrintButton";
 
@@ -88,7 +89,15 @@ export default async function AdminTodayPage({
                       <td className="px-4 py-2 font-bold">{p.name}</td>
                       <td className="px-4 py-2">{p.skill}</td>
                       <td className="px-4 py-2">{p.ageBracket}</td>
-                      <td className="px-4 py-2">{p.status === "paid" ? "✓" : `⚠ pending (${p.method})`}</td>
+                      <td className="px-4 py-2">
+                    <span className="flex items-center gap-2">
+                      <Icon
+                        name={p.status === "paid" ? "check" : "alert"}
+                        className={`h-5 w-5 ${p.status === "paid" ? "text-go" : "text-brand"}`}
+                      />
+                      {p.status === "paid" ? "Paid" : `Pending (${p.method})`}
+                    </span>
+                  </td>
                       <td className="px-4 py-2">{p.phone}</td>
                     </tr>
                   ))}

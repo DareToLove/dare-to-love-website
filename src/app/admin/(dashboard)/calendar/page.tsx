@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { q } from "@/lib/db/mysql";
-import { toggleSessionDate, updateSession, updatePriceOption } from "./actions";
+import { updateSession, updatePriceOption } from "./actions";
+import { CalendarEventButton } from "@/components/admin/CalendarEventButton";
 import { formatTime } from "@/lib/queries/locations";
 import {
   WEEKDAY_LABELS,
@@ -31,7 +32,11 @@ interface DateRow {
   play_date: string;
   status: string;
   location_name: string;
+  /** The time this night actually runs at: its own override, else the session's. */
   start_time: string;
+  end_time: string;
+  /** 1 when this night carries its own time. */
+  moved: number;
 }
 interface PriceRow {
   id: string;
@@ -45,9 +50,9 @@ interface PriceRow {
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ session?: string; month?: string }>;
+  searchParams: Promise<{ session?: string; month?: string; error?: string }>;
 }) {
-  const { session: sessionParam, month } = await searchParams;
+  const { session: sessionParam, month, error } = await searchParams;
 
   const sessions = await q<SessionRow>(
     `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
@@ -70,24 +75,20 @@ export default async function CalendarPage({
   const selected = sessions.find((s) => s.id === sessionParam) ?? null;
   const scope = selected ? selected.id : ALL;
 
+  const DATE_SELECT = `SELECT CAST(d.id AS CHAR) AS id, CAST(d.sessionId AS CHAR) AS session_id,
+            d.playDate AS play_date, d.status, l.name AS location_name,
+            COALESCE(d.startTime, s.startTime) AS start_time,
+            COALESCE(d.endTime, s.endTime) AS end_time,
+            (d.startTime IS NOT NULL) AS moved
+       FROM dtl_session_dates d
+       JOIN dtl_sessions s ON s.id = d.sessionId
+       JOIN dtl_locations l ON l.id = s.locationId`;
+
   const dates = selected
-    ? await q<DateRow>(
-        `SELECT CAST(d.id AS CHAR) AS id, CAST(d.sessionId AS CHAR) AS session_id,
-                d.playDate AS play_date, d.status, l.name AS location_name, s.startTime AS start_time
-           FROM dtl_session_dates d
-           JOIN dtl_sessions s ON s.id = d.sessionId
-           JOIN dtl_locations l ON l.id = s.locationId
-          WHERE d.sessionId = ? ORDER BY d.playDate, s.startTime`,
-        [selected.id]
-      )
-    : await q<DateRow>(
-        `SELECT CAST(d.id AS CHAR) AS id, CAST(d.sessionId AS CHAR) AS session_id,
-                d.playDate AS play_date, d.status, l.name AS location_name, s.startTime AS start_time
-           FROM dtl_session_dates d
-           JOIN dtl_sessions s ON s.id = d.sessionId
-           JOIN dtl_locations l ON l.id = s.locationId
-          WHERE s.active = 1 ORDER BY d.playDate, s.startTime`
-      );
+    ? await q<DateRow>(`${DATE_SELECT} WHERE d.sessionId = ? ORDER BY d.playDate, start_time`, [
+        selected.id,
+      ])
+    : await q<DateRow>(`${DATE_SELECT} WHERE s.active = 1 ORDER BY d.playDate, start_time`);
 
   const months = [...new Set(dates.map((d) => monthOf(d.play_date)))].sort();
   const monthKey = resolveMonth(month, months);
@@ -117,6 +118,15 @@ export default async function CalendarPage({
   return (
     <div>
       <h1 className="font-display text-3xl uppercase mb-6">Calendar & sessions</h1>
+
+      {error && (
+        <p
+          role="status"
+          className="mb-6 rounded-xl border-2 border-brand bg-brand-tint p-4 text-lg font-bold text-brand"
+        >
+          {error}
+        </p>
+      )}
 
       <form method="get" className="mb-6 flex flex-wrap items-center gap-3">
         <label htmlFor="session" className="font-bold text-lg">Court / location:</label>
@@ -151,7 +161,8 @@ export default async function CalendarPage({
 
       <p className="text-lg mb-4">
         {inMonth.length} {inMonth.length === 1 ? "session" : "sessions"} this month
-        {cancelledCount > 0 && `, ${cancelledCount} cancelled`}. Tap one to cancel or restore it.
+        {cancelledCount > 0 && `, ${cancelledCount} cancelled`}. Tap one to see who&rsquo;s coming,
+        change the time, or cancel it.
       </p>
 
       <div className="overflow-x-auto">
@@ -178,22 +189,18 @@ export default async function CalendarPage({
                           <ul className="space-y-1 mt-1">
                             {entries.map((entry) => (
                               <li key={entry.id}>
-                                <form action={toggleSessionDate}>
-                                  <input type="hidden" name="sessionDateId" value={entry.id} />
-                                  <button
-                                    title={`${entry.location_name} · ${formatTime(entry.start_time)} — ${
-                                      entry.status === "available" ? "tap to cancel" : "tap to restore"
-                                    }`}
-                                    className={`w-full text-left px-1 py-0.5 text-sm border-2 ${
-                                      entry.status === "available"
-                                        ? "border-go text-go bg-white hover:bg-court"
-                                        : "border-ink/40 text-ink/40 line-through bg-court"
-                                    }`}
-                                  >
-                                    <span className="block font-bold truncate">{entry.location_name}</span>
-                                    <span className="block">{formatTime(entry.start_time)}</span>
-                                  </button>
-                                </form>
+                                <CalendarEventButton
+                                  event={{
+                                    sessionDateId: entry.id,
+                                    locationName: entry.location_name,
+                                    playDate: entry.play_date,
+                                    timeLabel: formatTime(entry.start_time),
+                                    startTime: entry.start_time.slice(0, 5),
+                                    endTime: entry.end_time.slice(0, 5),
+                                    cancelled: entry.status !== "available",
+                                    moved: Boolean(entry.moved),
+                                  }}
+                                />
                               </li>
                             ))}
                           </ul>

@@ -32,7 +32,7 @@ export type Role = "admin" | "vendor";
 /**
  * Each role signs in on its own page. `/vendor/login` is linked publicly;
  * `/admin/login` is reachable only by typing the URL, so never send a vendor
- * there — they would land on a page they are not allowed to use.
+ * there - they would land on a page they are not allowed to use.
  */
 export function loginPathFor(role: Role): string {
   return role === "vendor" ? "/vendor/login" : "/admin/login";

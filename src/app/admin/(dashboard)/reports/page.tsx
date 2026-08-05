@@ -1,8 +1,19 @@
 import { q } from "@/lib/db/mysql";
 import { ageBracketBreakdown, revenueByLocation } from "@/lib/queries/reports-pure";
 import { AGE_BRACKETS } from "@/lib/db/types";
+import { PrintButton } from "@/components/admin/PrintButton";
+import { formatDateLong, todayToronto } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
+
+/** Tallies values into a count, biggest first. */
+function countBy(values: string[]): { label: string; n: number }[] {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()]
+    .map(([label, n]) => ({ label, n }))
+    .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+}
 
 export default async function ReportsPage() {
   const rows = await q<{
@@ -10,9 +21,11 @@ export default async function ReportsPage() {
     status: string;
     amount_cents: number;
     location: string;
+    heard_about: string;
+    city: string;
   }>(
     `SELECT r.ageBracket AS age_bracket, r.status, r.amountCents AS amount_cents,
-            l.name AS location
+            l.name AS location, r.heardAbout AS heard_about, r.city
        FROM dtl_registrations r
        JOIN dtl_sessions s ON s.id = r.sessionId
        JOIN dtl_locations l ON l.id = s.locationId`
@@ -20,13 +33,26 @@ export default async function ReportsPage() {
 
   const brackets = ageBracketBreakdown(rows);
   const revenue = revenueByLocation(rows);
+  const sources = countBy(rows.map((r) => r.heard_about).filter(Boolean));
+  // Registrations taken before the city question replaced the postal code have
+  // no city at all, and are simply absent from this count rather than showing up
+  // as a blank row.
+  const areas = countBy(rows.map((r) => r.city.trim()).filter(Boolean));
   const totalActive = Object.values(brackets).reduce((a, b) => a + b, 0);
   const seniors = brackets["50-64"] + brackets["65plus"];
   const seniorPct = totalActive ? Math.round((seniors / totalActive) * 100) : 0;
 
   return (
     <div className="max-w-3xl">
-      <h1 className="font-display text-3xl uppercase mb-8">Reports</h1>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl uppercase">Reports</h1>
+        <PrintButton />
+      </div>
+      {/* Paper copies get passed around without their context, so the printed
+          sheet says what it is and when it was run. */}
+      <p className="mb-8 hidden text-lg print:block">
+        DARE to LOVE Sports Club · Registration report · {formatDateLong(todayToronto())}
+      </p>
 
       <section className="mb-12">
         <h2 className="font-bold text-2xl mb-4">Who we serve</h2>
@@ -68,6 +94,40 @@ export default async function ReportsPage() {
           </tbody>
         </table>
         {revenue.length === 0 && <p className="text-lg">No paid registrations yet.</p>}
+      </section>
+
+      <section className="mt-12">
+        <h2 className="font-bold text-2xl mb-4">How people found us</h2>
+        {sources.length === 0 ? (
+          <p className="text-lg">Nobody has answered this yet - the field is optional.</p>
+        ) : (
+          <ul className="space-y-2">
+            {sources.map((s) => (
+              <li key={s.label} className="text-lg">
+                <span className="font-bold">{s.n}</span> · {s.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mt-12">
+        <h2 className="font-bold text-2xl mb-4">Where players travel from</h2>
+        <p className="mb-3 text-lg text-ink/70">
+          Grouped by the city people gave. Registrations taken before the form started
+          asking for a city are not counted here.
+        </p>
+        {areas.length === 0 ? (
+          <p className="text-lg">No cities given yet - the field is optional.</p>
+        ) : (
+          <ul className="space-y-2">
+            {areas.map((a) => (
+              <li key={a.label} className="text-lg">
+                <span className="font-bold">{a.n}</span> · {a.label}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

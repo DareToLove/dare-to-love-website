@@ -1,6 +1,7 @@
 import "server-only";
 import mysql, {
   type Pool,
+  type PoolConnection,
   type RowDataPacket,
   type ResultSetHeader,
 } from "mysql2/promise";
@@ -61,6 +62,29 @@ export async function one<T = RowDataPacket>(
 ): Promise<T | null> {
   const rows = await q<T>(sql, params);
   return rows[0] ?? null;
+}
+
+/**
+ * Runs `fn` on a single connection inside a transaction, rolling back if it
+ * throws. Needed wherever a row lock has to survive across several statements -
+ * the pool would otherwise hand each query a different connection, and
+ * `SELECT ... FOR UPDATE` would guard nothing.
+ */
+export async function withTransaction<T>(
+  fn: (conn: PoolConnection) => Promise<T>
+): Promise<T> {
+  const conn = await getMysql().getConnection();
+  try {
+    await conn.beginTransaction();
+    const out = await fn(conn);
+    await conn.commit();
+    return out;
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    throw e;
+  } finally {
+    conn.release();
+  }
 }
 
 /** INSERT/UPDATE/DELETE returning the result header (insertId, affectedRows). */

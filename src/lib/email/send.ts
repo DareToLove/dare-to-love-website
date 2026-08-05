@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 
-// FROM has to stay on the Resend-verified daretolovesports.ca domain — sending
+// FROM has to stay on the Resend-verified daretolovesports.ca domain - sending
 // as daretolovesportsclub@yahoo.com is rejected 403 "The yahoo.com domain is
 // not verified". Replies are routed to the club's yahoo inbox instead.
 const FROM = "DARE to LOVE Sports <notify@daretolovesports.ca>";

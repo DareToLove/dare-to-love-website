@@ -4,7 +4,7 @@ import Script from "next/script";
  * Microsoft Clarity: click and scroll heatmaps, session replay, and rage-click
  * detection for the public site.
  *
- * Deliberately scoped to the public layout, never the admin or partner portal —
+ * Deliberately scoped to the public layout, never the admin or partner portal -
  * those pages show members' names, phone numbers, and payment status, and none
  * of that belongs in a replay.
  *

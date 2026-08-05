@@ -9,6 +9,10 @@ export interface CourtInfo {
   address: string;
   entryNotes: string | null;
   spotsLeft: number;
+  /** Skill band the night is pitched at, e.g. "2.0-3.5+", "All". */
+  skillLevel: string;
+  /** Gyms and court count the venue opens, e.g. "Gyms ABC; 6-9 courts". */
+  courtNotes: string;
 }
 
 export interface SummarySelection {
@@ -17,6 +21,10 @@ export interface SummarySelection {
   packageCents: number;
   dates: { date: string }[];
   totalCents: number;
+  /** A redeemed drop-in code, so the discount is visible before paying. */
+  appliedCode: { code: string; freeNights: number } | null;
+  /** Money off from a promo code, already capped at the package total. */
+  appliedPromo: { label: string; discountCents: number } | null;
 }
 
 export function BookingSummary({
@@ -35,6 +43,12 @@ export function BookingSummary({
       </p>
       <p className="text-lg text-ink/70">{court.address}</p>
       {court.entryNotes && <p className="text-lg text-ink/70">{court.entryNotes}</p>}
+      {court.courtNotes && <p className="text-lg text-ink/70">{court.courtNotes}</p>}
+      {court.skillLevel && (
+        <p className="mt-2 text-lg">
+          <span className="font-bold">Level:</span> {court.skillLevel}
+        </p>
+      )}
       <div className="mt-2">
         <AvailabilityBadge spots={court.spotsLeft} />
       </div>
@@ -63,6 +77,22 @@ export function BookingSummary({
             ) : (
               <p className="mt-2 text-lg text-ink/70">Pick your night(s) to see the total.</p>
             ))}
+          {selection.appliedCode && selection.dates.length > 0 && (
+            <p className="mt-2 flex justify-between gap-3 text-lg font-bold text-brand">
+              <span>{selection.appliedCode.code}</span>
+              <span>
+                &minus;
+                {Math.min(selection.appliedCode.freeNights, selection.dates.length)} night
+                {Math.min(selection.appliedCode.freeNights, selection.dates.length) === 1 ? "" : "s"}
+              </span>
+            </p>
+          )}
+          {selection.appliedPromo && selection.appliedPromo.discountCents > 0 && (
+            <p className="mt-2 flex justify-between gap-3 text-lg font-bold text-brand">
+              <span>{selection.appliedPromo.label}</span>
+              <span>&minus;{formatMoney(selection.appliedPromo.discountCents)}</span>
+            </p>
+          )}
           {(!selection.packagePerNight || selection.dates.length > 0) && (
             <p className="mt-4 text-2xl">
               Total: <strong>{formatMoney(selection.totalCents)}{selection.totalCents > 0 ? " +tax" : ""}</strong>

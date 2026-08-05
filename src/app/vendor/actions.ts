@@ -8,7 +8,7 @@ import { exec } from "@/lib/db/mysql";
 export async function upsertPost(formData: FormData) {
   const vendor = await requireVendor();
   // Pending and rejected partners get no post form, but the action is still a
-  // public endpoint — the status check has to live here too.
+  // public endpoint - the status check has to live here too.
   if (!vendor.vendorId || vendor.status !== "approved") redirect("/vendor");
   const vendorId = vendor.vendorId;
 

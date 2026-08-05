@@ -91,7 +91,8 @@ export function DateCalendar({
           }
           const selected = selectedIds.includes(tile.id);
           const label =
-            `${formatDateLong(tile.date)}, ${timeLabel}` +
+            `${formatDateLong(tile.date)}, ${tile.timeLabel ?? timeLabel}` +
+            (tile.dinkAndDash ? ", Dink & Dash tournament night" : "") +
             (!tile.available
               ? `, ${tile.unavailableReason === "cancelled" ? "cancelled" : "full"}`
               : tile.spotsLeft <= 5
@@ -115,6 +116,16 @@ export function DateCalendar({
               }`}
             >
               {day}
+              {/* Never the only signal: the day's aria-label and the recap
+                  below both name the tournament in words. */}
+              {tile.dinkAndDash && (
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 inline-block h-1.5 w-1.5 rounded-full ${
+                    selected ? "bg-white" : "bg-sun"
+                  }`}
+                />
+              )}
               {tile.available && tile.spotsLeft <= 5 && (
                 <span className="text-[11px] font-normal">{tile.spotsLeft} left</span>
               )}
@@ -133,6 +144,11 @@ export function DateCalendar({
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className="inline-block h-5 w-5 rounded-md border-2 border-ink/30" /> Full or cancelled
         </span>
+        {dates.some((d) => d.dinkAndDash) && (
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-sun" /> Dink &amp; Dash night
+          </span>
+        )}
       </div>
 
       {selectedTiles.length > 0 && (
@@ -148,7 +164,12 @@ export function DateCalendar({
                   className="flex w-full items-center justify-between gap-3 rounded-md border-2 border-ink bg-brand-tint px-4 py-2 text-left text-lg hover:bg-court"
                 >
                   <span>
-                    <strong>{formatDateLong(t.date)}</strong> · {timeLabel}
+                    <strong>{formatDateLong(t.date)}</strong> · {t.timeLabel ?? timeLabel}
+                    {t.dinkAndDash && (
+                      <span className="ml-2 whitespace-nowrap border-2 border-ink bg-sun px-2 py-0.5 text-base font-bold">
+                        Dink &amp; Dash
+                      </span>
+                    )}
                   </span>
                   <span aria-hidden="true" className="text-xl font-bold">×</span>
                   <span className="sr-only">Remove {formatDateLong(t.date)}</span>

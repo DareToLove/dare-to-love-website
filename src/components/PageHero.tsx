@@ -2,7 +2,7 @@ import Image from "next/image";
 
 /**
  * `compact` is for pages whose real content is a control the visitor came to
- * use — the court finder's search and filter bar. The full-height hero pushes
+ * use - the court finder's search and filter bar. The full-height hero pushes
  * that bar below the fold, so those pages get a shorter banner and the filters
  * stay on screen when someone lands.
  */

@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { formatTimestampToronto, torontoDayBoundaryUtc } from "./dates";
+import { addDays, formatTimestampToronto, torontoDayBoundaryUtc } from "./dates";
+
+describe("addDays", () => {
+  it("crosses months and years", () => {
+    expect(addDays("2026-08-01", 60)).toBe("2026-09-30");
+    expect(addDays("2026-12-20", 30)).toBe("2027-01-19");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
 
 describe("formatTimestampToronto", () => {
   it("shifts a stored UTC timestamp into Toronto time", () => {

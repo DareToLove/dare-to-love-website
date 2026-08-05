@@ -69,7 +69,7 @@ export async function submitVendorApplication(formData: FormData) {
   }
 
   // Login lives in Supabase Auth; the partner record lives in the shared MySQL
-  // DB (dtl_vendors), keyed by the Supabase user id — same split as the
+  // DB (dtl_vendors), keyed by the Supabase user id - same split as the
   // admin-created path in /admin/vendors.
   const db = getSupabaseAdmin();
   const { data: created, error: userErr } = await db.auth.admin.createUser({

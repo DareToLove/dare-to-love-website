@@ -12,6 +12,16 @@ describe("computeAmountCents", () => {
   it("dropin with zero dates throws", () => {
     expect(() => computeAmountCents({ kind: "dropin", amount_cents: 1000 }, 0)).toThrow();
   });
+  it("free nights come off the night count", () => {
+    expect(computeAmountCents({ kind: "dropin", amount_cents: 1200 }, 3, 1)).toBe(2400);
+    expect(computeAmountCents({ kind: "dropin", amount_cents: 1200 }, 1, 1)).toBe(0);
+  });
+  it("never credits more free nights than were picked", () => {
+    expect(computeAmountCents({ kind: "dropin", amount_cents: 1200 }, 2, 5)).toBe(0);
+  });
+  it("free nights do not discount season or session packages", () => {
+    expect(computeAmountCents({ kind: "season", amount_cents: 17500 }, 0, 3)).toBe(17500);
+  });
 });
 
 describe("isPriceOptionOnSale", () => {

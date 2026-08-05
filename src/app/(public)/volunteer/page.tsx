@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-// PARTNERS PAGE OFF — Link was only used by the partner-application line below.
+// PARTNERS PAGE OFF - Link was only used by the partner-application line below.
 // import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
@@ -62,7 +62,7 @@ export default async function VolunteerPage({
               {ROLES.map((role) => <li key={role} className="rounded-full border-2 border-ink bg-white px-4 py-2 font-bold">{role}</li>)}
             </ul>
           </div>
-          {/* PARTNERS PAGE OFF — applications are closed for now:
+          {/* PARTNERS PAGE OFF - applications are closed for now:
           <p className="mt-10 text-lg">
             Giving time isn&rsquo;t the only way to help. Interested in becoming a partner?{" "}
             <Link href="/partners/join" className="font-bold underline decoration-2 underline-offset-4">
@@ -79,7 +79,7 @@ export default async function VolunteerPage({
 
             {submitted ? (
               <div className="mt-6 max-w-3xl rounded-2xl border-2 border-black bg-sun p-7 md:p-8">
-                <h3 className="font-display text-2xl uppercase">Thanks — we&rsquo;ve got it</h3>
+                <h3 className="font-display text-2xl uppercase">Thanks - we&rsquo;ve got it</h3>
                 <p className="mt-4 text-xl">
                   Our Volunteer Committee reads every offer and will be in touch to arrange
                   a short call. We&rsquo;ve emailed you a copy of what you sent.

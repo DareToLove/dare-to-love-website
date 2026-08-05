@@ -6,7 +6,7 @@ import { saveDraft } from "@/lib/queries/application-drafts";
  * Autosave for the partner application form: keeps what a visitor has typed so
  * staff can see applications that were started and abandoned.
  *
- * Public by necessity — the person filling it in has no account yet. What keeps
+ * Public by necessity - the person filling it in has no account yet. What keeps
  * that bounded: the body is capped before it is parsed, only the ten known
  * fields are read (never the password), each is truncated, an empty payload
  * writes nothing, and saveDraft() trims the table to DRAFT_ROW_CAP rows so a

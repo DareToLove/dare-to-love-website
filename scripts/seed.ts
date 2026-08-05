@@ -1,15 +1,16 @@
 /**
- * Seed script: programs plus REAL venues/days/times/addresses transcribed from
- * daretolovesports.ca: 19 pickleball sessions, 11 FAITH over Fear basketball
- * sessions, 3 summer-camp locations, with price options, generated
- * session_dates, and mock registrations that give each session a different
- * availability level.
+ * Seed script.
  *
- * Real: venue names, weekdays, addresses, entrances; pickleball times; camp
- * dates/hours; basketball & camp pricing. Still placeholder/mock: all lat/lng
- * (approximate, not geocoded), the `fill`/registrations (fictional demand),
- * basketball TIMES (not published on the site), and St. Francis Xavier's
- * basketball day (its page failed to load).
+ * Pickleball, basketball and badminton come from `data/schedule-2026-27.ts`,
+ * transcribed from the club's master schedule: 28 sessions with their real
+ * venues, times, prices, capacities, skill bands, and the full published list of
+ * play dates including cancellations and Dink & Dash nights. Summer camp is
+ * still placeholder (no master schedule for it yet), as are all lat/lng, which
+ * are neighbourhood approximations rather than geocoded addresses.
+ *
+ * No registrations are written unless --with-mock-registrations is passed. The
+ * 2026/27 season opened with an empty book, and seeding invented players into a
+ * live database would put strangers on rosters and in capacity counts.
  *
  * Run: npm run seed   (requires DATABASE_URL, the Aiven MySQL connection string, in .env.local or .env)
  */
@@ -20,7 +21,11 @@ import {
   mapImportedDropinDateIds,
   type ImportableSessionDate,
 } from "../src/lib/imported-dropin-dates";
+import { SCHEDULE_2026_27, DROPIN_CENTS } from "./data/schedule-2026-27";
+import { newConfirmationToken } from "../src/lib/confirmation-token";
 import { sq, sexec, scriptMysql } from "./mysql";
+
+const WITH_MOCK_REGISTRATIONS = process.argv.includes("--with-mock-registrations");
 
 // Minimal .env loader (avoid dotenv dep), same precedence as Next.js: .env.local wins over .env
 for (const file of [".env.local", ".env"]) {
@@ -37,8 +42,34 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const SEASON_START = "2026-09-01";
-const SEASON_END = "2027-06-30";
+/**
+ * The exported forms never asked for a birth date. Seeded rows are REAL people
+ * with REAL addresses, and the birthday cron emails whoever it finds, so making
+ * one up would send strangers a greeting on a day that isn't their birthday.
+ * Off unless SEED_FAKE_DOBS=1 - use it only against a throwaway database.
+ *
+ * When on: a stable date matching the age bracket, every seventh member born
+ * today so the cron has someone to greet.
+ */
+const FAKE_DOBS = process.env.SEED_FAKE_DOBS === "1";
+let dobCounter = 0;
+function seedDob(bracket: string): string | null {
+  if (!FAKE_DOBS) return null;
+  const yearsAgo =
+    bracket === "under18" ? 14 : bracket === "18-49" ? 34 : bracket === "50-64" ? 57 : 70;
+  const today = new Date();
+  const year = today.getFullYear() - yearsAgo;
+  const n = dobCounter++;
+  const born = new Date(Date.UTC(year, today.getMonth(), today.getDate()));
+  // Spread the rest across the year; multiples of 7 keep today's month/day.
+  if (n % 7 !== 0) born.setUTCDate(born.getUTCDate() + ((n * 53) % 365));
+  return born.toISOString().slice(0, 10);
+}
+
+// Season dates are per-session now, read off each session's own published list
+// in data/schedule-2026-27.ts - venues run to May or to June, and two do not
+// start until January.
+//
 // Real camp runs early July to mid-August (site: "July 2 – Aug. 14"). Seeded for
 // the next summer so the dates stay bookable in dev.
 const CAMP_START = "2027-07-05";
@@ -58,61 +89,6 @@ interface SeedLoc {
   /** Mock demand, 0..1 of capacity, so the finder shows a range of badges. */
   fill?: number;
 }
-
-/**
- * Pickleball venues, days, times, addresses and entrances are the REAL values
- * from daretolovesports.ca (each /pickleball-2/<venue> page), scraped and
- * transcribed. Coordinates are still APPROXIMATE MOCK VALUES placed near each
- * school's neighbourhood (not geocoded from the street address), so
- * "Sort by nearest" has something plausible to order by in development.
- * The `fill` values are mock demand so the finder shows a range of badges.
- */
-const PICKLEBALL_LOCATIONS: SeedLoc[] = [
-  { name: "St. Roch (Mondays)", city: "Brampton", address: "200 Valleyway Dr., Brampton", weekday: 1, start: "18:15", end: "20:00", entry: "Enter left side", lat: 43.7182, lng: -79.7501, fill: 0.5 },
-  { name: "St. Francis Xavier", city: "Mississauga", address: "50 Bristol Rd. W., Mississauga", weekday: 1, start: "18:15", end: "20:00", entry: "Enter front door", lat: 43.5921, lng: -79.6817, fill: 1 },
-  { name: "Chinguacousy SS", city: "Brampton", address: "1370 Williams Pkwy. E, Brampton", weekday: 1, start: "18:00", end: "20:00", lat: 43.7043, lng: -79.7628, fill: 0.9 },
-  { name: "Lorne Park SS", city: "Mississauga", address: "1324 Lorne Park Ave., Mississauga", weekday: 2, start: "18:00", end: "20:00", entry: "Enter doors #23", lat: 43.5307, lng: -79.5983, fill: 0.87 },
-  { name: "Ruth Thompson MS", city: "Mississauga", address: "5605 Freshwater Dr., Mississauga", weekday: 2, start: "18:00", end: "20:00", entry: "Enter front doors", lat: 43.5836, lng: -79.7194, fill: 0.3 },
-  { name: "Lisgar MS", city: "Mississauga", address: "6755 Lisgar Dr., Mississauga", weekday: 2, start: "18:00", end: "20:00", entry: "Main entrance", lat: 43.5758, lng: -79.7541, fill: 0 },
-  { name: "St. Alphonsa CES", city: "Brampton", address: "60 Olivia Marie Rd., Brampton", weekday: 2, start: "18:15", end: "20:00", entry: "Enter front door", lat: 43.6884, lng: -79.8146, fill: 0.6 },
-  { name: "St. Julia CES", city: "Mississauga", address: "6770 Historic Trail, Mississauga", weekday: 3, start: "18:15", end: "20:00", entry: "Enter front doors", lat: 43.5612, lng: -79.7488, fill: 0.97 },
-  { name: "Our Lady of Mount Carmel", city: "Mississauga", address: "3700 Trelawny Circle, Mississauga", weekday: 3, start: "18:15", end: "20:00", lat: 43.5689, lng: -79.7365, fill: 0.4 },
-  { name: "Rick Hansen SS", city: "Mississauga", address: "1150 Dream Crest Rd., Mississauga", weekday: 3, start: "18:00", end: "20:00", entry: "Enter at back of school", lat: 43.5876, lng: -79.7302, fill: 0.2 },
-  { name: "St. Michael CSS", city: "Bolton", address: "9130 Columbia Way, Bolton", weekday: 3, start: "20:15", end: "22:00", entry: "Enter front doors", lat: 43.8792, lng: -79.7305, fill: 0.83 },
-  { name: "Father Daniel Zion", city: "Mississauga", address: "450 Hillcrest Ave., Mississauga", weekday: 4, start: "18:15", end: "20:00", entry: "Enter front doors", lat: 43.5901, lng: -79.6442, fill: 0.7 },
-  { name: "St. Roch (Thursdays)", city: "Brampton", address: "200 Valleyway Blvd., Brampton", weekday: 4, start: "20:15", end: "22:00", entry: "Enter left side", lat: 43.7182, lng: -79.7501, fill: 1 },
-  { name: "Cawthra Park SS", city: "Mississauga", address: "1305 Cawthra Rd., Mississauga", weekday: 5, start: "18:00", end: "20:00", entry: "Enter back doors", lat: 43.5762, lng: -79.5814, fill: 0.93 },
-  { name: "Roberta Bondar PS", city: "Brampton", address: "30 Pantomine Blvd., Brampton", weekday: 5, start: "18:00", end: "20:00", entry: "Enter front doors", lat: 43.6968, lng: -79.8271, fill: 0.35 },
-  { name: "St. Marguerite d'Youville", city: "Brampton", address: "10815 Dixie Rd., Brampton", weekday: 5, start: "18:00", end: "20:00", lat: 43.7418, lng: -79.7112, fill: 0.55 },
-  { name: "Erin Centre MS", city: "Mississauga", address: "3240 Erin Centre Blvd., Mississauga", weekday: 5, start: "20:00", end: "22:00", entry: "Enter side doors", lat: 43.5721, lng: -79.7419, fill: 0.1 },
-  { name: "St. Augustine SS", city: "Brampton", address: "27 Drinkwater Rd., Brampton", weekday: 5, start: "20:15", end: "22:00", entry: "Behind school", lat: 43.6839, lng: -79.8018, fill: 0.45 },
-  { name: "Mississauga SS", city: "Mississauga", address: "550 Courtney Park Dr. W, Mississauga", weekday: 5, start: "20:00", end: "22:00", entry: "Entrance TBA", lat: 43.6290, lng: -79.7051, fill: 0.25 },
-];
-
-/**
- * FAITH over Fear (youth) basketball venues and days are the REAL values from
- * daretolovesports.ca (each /faith-over-fear-basketball/<venue>-fof page).
- * Addresses are real (reused from the pickleball venues where the same school
- * appears, otherwise looked up from the Peel/Dufferin-Peel board). Coordinates
- * are approximate mock values as above.
- *
- * TIMES ARE NOT PUBLISHED on the site (only in schedule graphics), so the
- * evening slot below is a PLACEHOLDER to confirm. St. Francis Xavier's day did
- * not load (its page erred) and is also a placeholder.
- */
-const BASKETBALL_LOCATIONS: SeedLoc[] = [
-  { name: "Britannia PS", city: "Mississauga", address: "1145 Swinbourne Dr., Mississauga", weekday: 1, start: "18:00", end: "20:00", lat: 43.6062, lng: -79.6598, fill: 0.6 },
-  { name: "Chinguacousy SS", city: "Brampton", address: "1370 Williams Pkwy. E, Brampton", weekday: 1, start: "18:00", end: "20:00", lat: 43.7043, lng: -79.7628, fill: 0.9 },
-  { name: "Lisgar MS", city: "Mississauga", address: "6755 Lisgar Dr., Mississauga", weekday: 1, start: "18:00", end: "20:00", lat: 43.5758, lng: -79.7541, fill: 0.4 },
-  { name: "Father Daniel Zion", city: "Mississauga", address: "450 Hillcrest Ave., Mississauga", weekday: 2, start: "18:00", end: "20:00", lat: 43.5901, lng: -79.6442, fill: 0.5 },
-  { name: "Fletcher's Creek Sr PS", city: "Brampton", address: "92 Malta Ave., Brampton", weekday: 2, start: "18:00", end: "20:00", lat: 43.6862, lng: -79.7601, fill: 0.2 },
-  { name: "Roberta Bondar PS", city: "Brampton", address: "30 Pantomine Blvd., Brampton", weekday: 2, start: "18:00", end: "20:00", lat: 43.6968, lng: -79.8271, fill: 0.7 },
-  { name: "St. Alphonsa CES", city: "Brampton", address: "60 Olivia Marie Rd., Brampton", weekday: 2, start: "18:00", end: "20:00", lat: 43.6884, lng: -79.8146, fill: 1 },
-  { name: "Our Lady of Mount Carmel", city: "Mississauga", address: "3700 Trelawny Circle, Mississauga", weekday: 3, start: "18:00", end: "20:00", lat: 43.5689, lng: -79.7365, fill: 0.3 },
-  { name: "St. Veronica CES", city: "Mississauga", address: "680 Novo Star Dr., Mississauga", weekday: 4, start: "18:00", end: "20:00", lat: 43.5847, lng: -79.6998, fill: 0.55 },
-  { name: "St. Edmund (Gym C)", city: "Brampton", address: "275 Brisdale Dr., Brampton", weekday: 5, start: "18:00", end: "20:00", lat: 43.7003, lng: -79.8151, fill: 0.15 },
-  { name: "St. Francis Xavier", city: "Mississauga", address: "50 Bristol Rd. W., Mississauga", weekday: 3, start: "18:00", end: "20:00", lat: 43.5921, lng: -79.6817, fill: 0.35 },
-];
 
 /**
  * Summer camp locations, addresses, dates (July–mid-Aug) and 9–3 hours are the
@@ -144,44 +120,6 @@ interface PriceRow {
   amount_cents: number;
   label: string;
 }
-
-// Real pickleball packages from the registration forms: a winter session ($145,
-// Jan–May) and a $10/night drop-in.
-const PICKLEBALL_PRICES: PriceSeed[] = [
-  { kind: "season", label: "Full season (Sep–Jun)", amount_cents: 17500 },
-  { kind: "session", label: "Winter session (Jan–May)", amount_cents: 14500, window_start: "2027-01-05", window_end: "2027-05-29" },
-  { kind: "dropin", label: "Drop-in", amount_cents: 1000 },
-];
-
-// Real FAITH over Fear pricing from the site: FUNdamentals (Fall) is free with an
-// optional contribution; YDBL (Winter) is $299+tax early-bird / $495+tax regular
-// (jersey extra $30–$60). Amounts here are pre-tax.
-const BASKETBALL_PRICES: PriceSeed[] = [
-  {
-    kind: "session",
-    label: "YDBL winter season (regular)",
-    amount_cents: 49500,
-    window_start: "2027-01-01",
-    window_end: "2027-06-30",
-    sale_start: "2026-12-01",
-  },
-  {
-    kind: "session",
-    label: "YDBL early bird (by Nov 30)",
-    amount_cents: 29900,
-    window_start: "2027-01-01",
-    window_end: "2027-06-30",
-    sale_end: "2026-11-30",
-  },
-  {
-    kind: "session",
-    label: "FUNdamentals (Fall): free / optional donation",
-    amount_cents: 0,
-    window_start: "2026-09-01",
-    window_end: "2026-12-31",
-    sale_end: "2026-12-31",
-  },
-];
 
 const CAMP_PRICES: PriceSeed[] = [
   { kind: "season", label: "Full week", amount_cents: 27500 },
@@ -443,6 +381,85 @@ function realRegistrations(
   return out;
 }
 
+/**
+ * The 2026/27 pickleball, basketball and badminton schedule, exactly as the club
+ * published it. Unlike the camp seeding below, play dates are not generated from
+ * a weekday rule - they are the club's own list, so a night the school took back
+ * stays cancelled instead of reappearing as bookable.
+ */
+async function seedSchedule(programIdBySlug: (slug: string) => number) {
+  for (const s of SCHEDULE_2026_27) {
+    const locRes = await sexec(
+      `INSERT INTO dtl_locations (name, address, city, lat, lng, entryNotes, gymNotes, defaultCapacity)
+       VALUES (?,?,?,?,?,?,?,?)`,
+      [s.name, s.address, s.city, s.lat, s.lng, s.entryNotes, s.courtNotes, s.capacity]
+    );
+    const locId = locRes.insertId;
+
+    // The season runs from the first published night to the last, which is not
+    // the same span for every venue: some run to May, some to June, and the two
+    // Jan-start sessions have no autumn at all.
+    const seasonStart = s.dates[0].date;
+    const seasonEnd = s.dates[s.dates.length - 1].date;
+
+    const sessRes = await sexec(
+      `INSERT INTO dtl_sessions
+         (programId, locationId, weekday, startTime, endTime, seasonStart, seasonEnd,
+          capacity, skillLevel, courtNotes, status)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        programIdBySlug(s.program),
+        locId,
+        s.weekday,
+        s.startTime,
+        s.endTime,
+        seasonStart,
+        seasonEnd,
+        s.capacity,
+        s.skillLevel,
+        s.courtNotes,
+        s.status,
+      ]
+    );
+    const sessId = sessRes.insertId;
+
+    const seasonLabel =
+      s.priceKind === "session"
+        ? `Winter session (${monthLabel(seasonStart)}–${monthLabel(seasonEnd)})`
+        : `Full season (${monthLabel(seasonStart)}–${monthLabel(seasonEnd)})`;
+
+    await sexec(
+      `INSERT INTO dtl_price_options
+         (sessionId, kind, label, amountCents, windowStart, windowEnd)
+       VALUES (?,?,?,?,?,?)`,
+      [sessId, s.priceKind, seasonLabel, s.amountCents, seasonStart, seasonEnd]
+    );
+    // Training Ground is a coached block, not open play - it is sold as a whole
+    // and has no drop-in rate.
+    if (s.status !== "training") {
+      await sexec(
+        `INSERT INTO dtl_price_options (sessionId, kind, label, amountCents)
+         VALUES (?,?,?,?)`,
+        [sessId, "dropin", "Drop-in", DROPIN_CENTS]
+      );
+    }
+
+    await sexec(
+      `INSERT INTO dtl_session_dates (sessionId, playDate, status, isDinkAndDash) VALUES ?`,
+      [s.dates.map((d) => [sessId, d.date, d.cancelled ? "cancelled" : "available", d.dinkAndDash ? 1 : 0])]
+    );
+
+    const open = s.dates.filter((d) => !d.cancelled).length;
+    const dd = s.dates.filter((d) => d.dinkAndDash).length;
+    console.log(
+      `seeded ${s.program}/${s.name} (${s.code}): ${open}/${s.dates.length} nights playable, ${dd} Dink & Dash`
+    );
+  }
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthLabel = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
+
 async function seedLocations(
   programId: number,
   program: Program,
@@ -494,23 +511,26 @@ async function seedLocations(
       play_date: d.play_date,
     }));
 
-    const regs = realRegistrations(
-      program,
-      String(sessId),
-      priceRows,
-      loc.name,
-      importableDates,
-      seasonStart,
-      seasonEnd
-    );
+    const regs = WITH_MOCK_REGISTRATIONS
+      ? realRegistrations(
+          program,
+          String(sessId),
+          priceRows,
+          loc.name,
+          importableDates,
+          seasonStart,
+          seasonEnd
+        )
+      : [];
     for (const seed of regs) {
       const r = await sexec(
         `INSERT INTO dtl_registrations
-           (sessionId, priceOptionId, firstName, lastName, email, phone, ageBracket,
+           (confirmationToken, sessionId, priceOptionId, firstName, lastName, email, phone, dob, ageBracket,
             skillLevel, amountCents, paymentMethod, status)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        [sessId, Number(seed.registration.price_option_id), seed.registration.first_name,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [newConfirmationToken(), sessId, Number(seed.registration.price_option_id), seed.registration.first_name,
          seed.registration.last_name, seed.registration.email, seed.registration.phone,
+         seedDob(seed.registration.age_bracket),
          seed.registration.age_bracket, seed.registration.skill_level, seed.registration.amount_cents,
          seed.registration.payment_method, seed.registration.status]
       );
@@ -531,6 +551,10 @@ async function main() {
   for (const table of [
     "dtl_registration_dates",
     "dtl_coach_assignments",
+    "dtl_dropin_code_redemptions",
+    "dtl_dropin_codes",
+    "dtl_birthday_sends",
+    "dtl_member_notes",
     "dtl_registrations",
     "dtl_session_dates",
     "dtl_price_options",
@@ -545,6 +569,7 @@ async function main() {
   const programs = [
     { slug: "pickleball", name: "Pickleball", description: "Leagues, games, demo days, clinics & more. For first timers, competitors, and everything in between." },
     { slug: "basketball", name: "FAITH over Fear Basketball", description: "A combination of league play, skills and basketball IQ development." },
+    { slug: "badminton", name: "Badminton", description: "Weekly evening badminton at three gyms across Mississauga and Brampton." },
     { slug: "summer-camp", name: "Summer Camp", description: "Discover. Learn. Play. Grow." },
   ];
   for (const p of programs) {
@@ -557,9 +582,14 @@ async function main() {
   const progRows = await sq<{ id: number; slug: string }>(`SELECT id, slug FROM dtl_programs`);
   const bySlug = (s: string) => progRows.find((p) => p.slug === s)!;
 
-  await seedLocations(bySlug("pickleball").id, "pickleball", PICKLEBALL_LOCATIONS, PICKLEBALL_PRICES, SEASON_START, SEASON_END);
-  await seedLocations(bySlug("basketball").id, "basketball", BASKETBALL_LOCATIONS, BASKETBALL_PRICES, SEASON_START, SEASON_END);
+  await seedSchedule((slug) => bySlug(slug).id);
   await seedLocations(bySlug("summer-camp").id, "camp", CAMP_LOCATIONS, CAMP_PRICES, CAMP_START, CAMP_END);
+
+  // A demo promo code, so the drop-in code box has something to try in dev.
+  await sexec(
+    `INSERT INTO dtl_dropin_codes (code, freeNights, usesRemaining, totalUses, note)
+     VALUES ('TESTNIGHT', 1, 5, 5, 'Seeded demo code')`
+  );
 
   const countRow = await sq<{ c: number }>(`SELECT COUNT(*) AS c FROM dtl_sessions`);
   console.log(`done: ${countRow[0]?.c ?? 0} sessions total`);

@@ -24,6 +24,16 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // Receipt URLs contain a bearer token. Keep it out of referrers, shared
+        // caches, search indexes and browser back/forward caches.
+        source: "/register/confirmed/:token",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+        ],
+      },
     ];
   },
 };

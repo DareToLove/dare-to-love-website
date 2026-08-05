@@ -11,6 +11,11 @@ describe("spotsLeft", () => {
   it("full at exactly capacity", () => {
     expect(spotsLeft({ capacity: 10, seasonLikeCount: 10, dropinCountForDate: 0 })).toBe(0);
   });
+  it("counts a seat someone is mid-booking as taken", () => {
+    expect(
+      spotsLeft({ capacity: 10, seasonLikeCount: 8, dropinCountForDate: 1, heldCountForDate: 1 })
+    ).toBe(0);
+  });
 });
 
 describe("computeSpotsByDate", () => {
@@ -37,6 +42,13 @@ describe("computeSpotsByDate", () => {
     const m = computeSpotsByDate(5, regs, dates);
     expect(m.get("d1")).toBe(3);
     expect(m.get("d2")).toBe(4);
+  });
+
+  it("holds take a spot on the night they are held for, and only that night", () => {
+    const regs = [{ kind: "dropin", window_start: null, window_end: null, dateIds: ["d1"] }];
+    const m = computeSpotsByDate(5, regs, dates, new Map([["d1", 2]]));
+    expect(m.get("d1")).toBe(2);
+    expect(m.get("d2")).toBe(5);
   });
 
   it("never goes below zero and handles empty inputs", () => {
