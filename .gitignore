@@ -42,5 +42,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Real member/registration PII — never commit
-scripts/data/
+# Real member/registration PII — never commit.
+# The season schedule sits in the same folder but is club business data with no
+# personal information in it, and scripts/seed.ts imports it, so the build fails
+# without it. Anything else added here stays ignored by default.
+scripts/data/*
+!scripts/data/schedule-2026-27.ts
