@@ -8,6 +8,7 @@ import {
 import { sendEmail } from "@/lib/email/send";
 import { birthdayHtml } from "@/lib/email/templates";
 import { addDays, formatDateLong, todayToronto } from "@/lib/dates";
+import { runPaymentReminderSweep } from "@/lib/reminders-sweep";
 
 /** How long a birthday code stays good for. */
 const CODE_VALID_DAYS = 60;
@@ -56,5 +57,16 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ date: today, found: people.length, sent, skipped });
+  // The unpaid-registration nudge rides along here because the Hobby plan
+  // allows two cron jobs and this one runs inside the club's send window. It
+  // must never take the birthday greetings down with it.
+  let reminders: unknown = null;
+  try {
+    reminders = await runPaymentReminderSweep();
+  } catch (error) {
+    console.error("payment reminder sweep failed", String(error));
+    reminders = { error: String(error) };
+  }
+
+  return NextResponse.json({ date: today, found: people.length, sent, skipped, reminders });
 }

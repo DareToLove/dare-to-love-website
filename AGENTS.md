@@ -31,7 +31,7 @@ Secrets in `.env` (gitignored; template in `.env.example`). All keys required at
 
 ## Architecture
 
-- `src/app/(public)/` public pages · `src/app/admin/` staff dashboard · `src/app/vendor/` vendor portal · `src/app/api/` (Stripe webhook, `cron/daily-roster` and `cron/birthday-greetings` guarded by `CRON_SECRET`, schedules in `vercel.json`)
+- `src/app/(public)/` public pages · `src/app/admin/` staff dashboard · `src/app/vendor/` vendor portal · `src/app/api/` (Stripe webhook, `cron/daily-roster` and `cron/birthday-greetings` guarded by `CRON_SECRET`, schedules in `vercel.json`). The Vercel plan is Hobby: **two cron jobs, daily schedules only** - a third entry or a sub-daily schedule makes Vercel reject the deployment outright, with no failed build to look at. `cron/payment-reminders` is therefore unscheduled; `birthday-greetings` runs the same sweep via `runPaymentReminderSweep()`. Cron times are UTC while `inSendWindow` is Toronto-local, so a job that emails members must sit inside 9-20 Toronto in both EST and EDT.
 - **All server DB access** goes through `getSupabaseAdmin()` in `src/lib/db/server.ts` (service role - bypasses RLS, so authorize in code). Row types: `src/lib/db/types.ts`. Query helpers: `src/lib/queries/`.
 - Domain model: `programs` → `sessions` (one per location+weekday) → `price_options` (season/session/dropin) + `session_dates`; `registrations` reference session + price_option. Capacity math in `src/lib/capacity.ts`.
 - Registrations store `dob`; `age_bracket` is derived from it (`src/lib/dob.ts`). A `session_date` may carry its own `startTime`/`endTime` - always read times as `COALESCE(d.startTime, s.startTime)`.
