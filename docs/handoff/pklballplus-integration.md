@@ -2,7 +2,7 @@
 
 **For:** whoever works the `pklballplus.com` repo
 **From:** the `daretolovesports` repo
-**Date:** 2026-08-04
+**Date:** 2026-08-05
 
 The two sites already share a database. This document says what is in it now, who
 owns what, and what still has to be built to finish the connection. It is a
@@ -39,7 +39,7 @@ Schema changes flow one way: DTL adds a numbered migration in
 `supabase/migrations/`, applies it, and tells you. Nothing in PKLball+ should
 migrate a `dtl_*` table.
 
-### Tables as of migration 0013
+### Tables as of migration 0016
 
 | Table | What it holds |
 |---|---|
@@ -48,8 +48,9 @@ migrate a `dtl_*` table.
 | `dtl_sessions` | One per location + weekday. Times, season span, capacity, `skillLevel`, `courtNotes`, `status` (`open`/`full`/`training`) |
 | `dtl_session_dates` | Every published play date, with `status` (`available`/`cancelled`) and **`isDinkAndDash`** |
 | `dtl_price_options` | Season / winter-session / drop-in pricing per session |
-| `dtl_registrations` | The signups. Payment state, `dob`, skill level, `heardAbout`, `postalCode` |
+| `dtl_registrations` | The signups. Payment state, `dob`, skill level, `heardAbout`, `city`, `confirmationToken`. (`postalCode` still exists and still holds data for rows taken before 2026-08-04, but nothing writes to it - the form asks for a city now) |
 | `dtl_registration_dates` | Which nights a drop-in registration bought |
+| `dtl_seat_holds` | Short-lived first-come claims on a spot, taken while someone fills in the form. One row per (booking attempt, night), with a UTC `expiresAt` ten minutes out. See the capacity note below - **these occupy spots** |
 | `dtl_dropin_codes` | Codes worth free nights. `kind` is `dropin` or `dink_and_dash` |
 | `dtl_dropin_code_redemptions` | Which registration burned which code |
 | `dtl_promo_codes` / `dtl_promo_redemptions` | Money-off codes: percent or flat, expiry, min spend |
@@ -72,6 +73,20 @@ Two traps worth naming, because both have bitten this codebase:
    `src/lib/capacity.ts`. If you show availability on your side, port that
    function rather than approximating it - an over-optimistic number sends
    someone to a court that is full.
+3. **Unexpired seat holds occupy spots too.** Since 2026-08-04 a player claims
+   their nights the moment they commit to one, and keeps them for ten minutes
+   while they fill in the form; `computeSpotsByDate` subtracts those holds
+   alongside the registrations. Counting registrations alone will show a night as
+   open that DTL is already showing as full. Count live holds per date with
+
+   ```sql
+   SELECT sessionDateId, COUNT(*) FROM dtl_seat_holds
+    WHERE expiresAt > UTC_TIMESTAMP() GROUP BY sessionDateId
+   ```
+
+   and subtract them. The expiry filter is not optional - expired rows sit in the
+   table until a daily sweep removes them, and counting those would hide seats
+   that are genuinely free.
 
 ---
 
