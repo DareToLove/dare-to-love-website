@@ -4,6 +4,7 @@ import { Button } from "@/components/Button";
 import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
 import { getSessionsByProgram } from "@/lib/queries/locations";
+import { isLockInOpen } from "@/lib/camp-2027";
 
 export const metadata: Metadata = { title: "Summer Camp | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ const ACTIVITIES = [
 
 export default async function SummerCampPage() {
   const sessions = await getSessionsByProgram("summer-camp");
+  // The 2027 lock-in banner disappears on its own once the window closes.
+  const lockInOpen = isLockInOpen(new Date());
   return (
     <>
       <PageHero
@@ -28,6 +31,22 @@ export default async function SummerCampPage() {
         image="/images/summer-camp-hero.jpg"
         imageAlt="DARE to LOVE summer campers together during a day of activities"
       />
+      {lockInOpen ? (
+        <section className="border-b-2 border-ink bg-sun px-4 py-6 sm:px-8">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="eyebrow">48 hours only · returning campers</p>
+              <p className="mt-1 font-display text-2xl uppercase leading-tight sm:text-3xl">
+                Lock in your 2027 camp rate
+              </p>
+              <p className="mt-1 text-lg">Ends Saturday, August 15, 2026 at 11:00 am.</p>
+            </div>
+            <Button href="/lock-it-in" variant="dark" size="lg">
+              See the special rates
+            </Button>
+          </div>
+        </section>
+      ) : null}
       <section className="court-grid px-4 py-16 sm:px-8">
         <div className="mx-auto max-w-6xl">
           <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
