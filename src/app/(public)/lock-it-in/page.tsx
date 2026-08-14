@@ -13,12 +13,16 @@ import {
   isLockInOpen,
   type CampPackage,
 } from "@/lib/camp-2027";
+import { isValidAccessCode, lockInCode } from "@/lib/camp-access";
 import { totalWithHstCents } from "@/lib/tax";
 
 export const metadata: Metadata = {
   title: "Lock It In! 2027 Camp Rates | DARE to LOVE Sports Club",
   description:
     "Returning DARE to LOVE campers: lock in 2027 summer camp rates before 11:00 am on Saturday, August 15, 2026.",
+  // Unlisted: the offer is for returning St. Raymond families and reaches them
+  // through a shared link, not through search or the site's navigation.
+  robots: { index: false, follow: false },
 };
 
 // The page reads the clock to decide whether the window is still open, so it
@@ -157,7 +161,76 @@ function PackageCard({ pkg }: { pkg: CampPackage }) {
   );
 }
 
-export default function LockItInPage() {
+/** What someone without a working code sees. Plain GET form, no JavaScript. */
+function AccessGate({ wrongCode }: { wrongCode: boolean }) {
+  return (
+    <section className="court-grid px-4 py-16 sm:px-8">
+      <div className="mx-auto max-w-xl rounded-xl border-2 border-ink bg-white p-7">
+        <p className="eyebrow text-brand">Returning campers</p>
+        <h1 className="mt-3 font-display text-3xl uppercase leading-none">
+          Enter your access code
+        </h1>
+        <p className="mt-4 text-lg">
+          The 2027 Lock It In! rates are for families returning from a previous DARE to LOVE St.
+          Raymond camp. Your code is in the message the club sent you.
+        </p>
+        <form method="get" className="mt-6">
+          <label htmlFor="code" className="block text-lg font-bold">
+            Access code
+          </label>
+          <input
+            id="code"
+            name="code"
+            type="text"
+            required
+            autoComplete="off"
+            autoCapitalize="characters"
+            aria-describedby={wrongCode ? "code-error" : undefined}
+            className="mt-2 min-h-12 w-full rounded-lg border-2 border-ink px-4 text-lg uppercase"
+          />
+          {wrongCode ? (
+            <p id="code-error" className="mt-2 text-lg font-bold text-brand">
+              That code doesn&apos;t match. Check the message from the club, or call a coach below.
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" className="mt-5 w-full">
+            See the rates
+          </Button>
+        </form>
+        <div className="mt-7 border-t-2 border-ink pt-5 text-lg">
+          <p className="font-bold">Don&apos;t have a code?</p>
+          <ul className="mt-2 space-y-1">
+            {COACHES.map((coach) => (
+              <li key={coach.name}>
+                {coach.name}:{" "}
+                <a className="font-bold underline" href={`tel:${coach.tel}`}>
+                  {coach.phone}
+                </a>
+              </li>
+            ))}
+            <li>
+              <a className="break-all font-bold underline" href={`mailto:${CLUB_EMAIL}`}>
+                {CLUB_EMAIL}
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default async function LockItInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string }>;
+}) {
+  const { code } = await searchParams;
+  if (!isValidAccessCode(code, lockInCode())) {
+    // Only complain about a wrong code when one was actually submitted; a bare
+    // visit just gets the empty form.
+    return <AccessGate wrongCode={code !== undefined && code !== ""} />;
+  }
   const open = isLockInOpen(new Date());
   return (
     <>

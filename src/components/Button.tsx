@@ -44,6 +44,18 @@ export function Button({
     disabled ? "opacity-50 pointer-events-none" : ""
   } ${className}`;
   if (href) {
+    // In-page jumps, mail, phone and off-site links are not route changes, and
+    // routing them through Link drops the current query string from a bare
+    // "#section" href - which on a page reached by an access code in the URL
+    // would lock the visitor back out.
+    const plain = /^(#|mailto:|tel:|https?:)/.test(href);
+    if (plain) {
+      return (
+        <a href={href} className={cls} aria-disabled={disabled}>
+          {children}
+        </a>
+      );
+    }
     return (
       <Link href={href} className={cls} aria-disabled={disabled}>
         {children}
