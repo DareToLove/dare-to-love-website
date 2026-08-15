@@ -7,7 +7,7 @@ import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { HOLD_COOKIE } from "@/lib/holds";
 import { heldByDate } from "@/lib/queries/holds";
 import { todayToronto } from "@/lib/dates";
-import { isPriceOptionOnSale } from "@/lib/pricing";
+import { bookingUnitLabel, isPriceOptionOnSale } from "@/lib/pricing";
 import { formatTime } from "@/lib/queries/locations";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
 import type { CourtInfo } from "@/components/BookingSummary";
@@ -41,12 +41,15 @@ export default async function RegisterPage({
     loc_address: string;
     loc_entry_notes: string | null;
     loc_default_capacity: number;
+    program_slug: string;
   }>(
     `SELECT s.weekday, s.startTime AS start_time, s.endTime AS end_time, s.capacity,
             s.skillLevel AS skill_level, s.courtNotes AS court_notes, s.status,
             l.name AS loc_name, l.address AS loc_address, l.entryNotes AS loc_entry_notes,
-            l.defaultCapacity AS loc_default_capacity
-       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
+            l.defaultCapacity AS loc_default_capacity, p.slug AS program_slug
+       FROM dtl_sessions s
+       JOIN dtl_locations l ON l.id = s.locationId
+       JOIN dtl_programs p ON p.id = s.programId
       WHERE s.id = ?`,
     [sessionId]
   );
@@ -159,7 +162,13 @@ export default async function RegisterPage({
             night</a> - several venues still have room.
           </p>
         ) : prices.length > 0 ? (
-          <RegistrationForm sessionId={sessionId} prices={prices} dates={dateTiles} court={court} />
+          <RegistrationForm
+            sessionId={sessionId}
+            prices={prices}
+            dates={dateTiles}
+            court={court}
+            unit={bookingUnitLabel(session.program_slug)}
+          />
         ) : (
           <p className="rounded-xl border-2 border-ink bg-court p-6 text-xl">
             Registration packages are not on sale right now. Please check back soon.

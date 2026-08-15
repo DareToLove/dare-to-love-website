@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeAmountCents, isPriceOptionOnSale } from "./pricing";
+import { bookingUnitLabel, computeAmountCents, isPriceOptionOnSale } from "./pricing";
 
 describe("computeAmountCents", () => {
   it("season/session ignore date count", () => {
@@ -21,6 +21,17 @@ describe("computeAmountCents", () => {
   });
   it("free nights do not discount season or session packages", () => {
     expect(computeAmountCents({ kind: "season", amount_cents: 17500 }, 0, 3)).toBe(17500);
+  });
+});
+
+describe("bookingUnitLabel", () => {
+  it("camp books days", () => {
+    expect(bookingUnitLabel("summer-camp")).toBe("day");
+  });
+  it("court programs book nights", () => {
+    expect(bookingUnitLabel("pickleball")).toBe("night");
+    expect(bookingUnitLabel("basketball")).toBe("night");
+    expect(bookingUnitLabel("badminton")).toBe("night");
   });
 });
 

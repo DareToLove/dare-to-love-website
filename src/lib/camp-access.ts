@@ -12,13 +12,17 @@
  * go dead mid-promotion because an environment variable was missed. */
 export const DEFAULT_LOCK_IN_CODE = "DTL2027";
 
+type AccessCodeInput = string | readonly string[] | undefined | null;
+
 /** Case and whitespace are not what the code is testing for. */
-export function normalizeAccessCode(input: string | undefined | null): string {
-  return (input ?? "").trim().toUpperCase();
+export function normalizeAccessCode(input: AccessCodeInput): string {
+  // Repeated query parameters arrive from Next.js as an array. Treat them as
+  // invalid instead of selecting one value or attempting to call trim on it.
+  return typeof input === "string" ? input.trim().toUpperCase() : "";
 }
 
 export function isValidAccessCode(
-  input: string | undefined | null,
+  input: AccessCodeInput,
   expected: string
 ): boolean {
   const want = normalizeAccessCode(expected);

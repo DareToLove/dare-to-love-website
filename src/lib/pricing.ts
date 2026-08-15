@@ -12,6 +12,16 @@ export function isPriceOptionOnSale(option: SaleWindow, today: string): boolean 
 }
 
 /**
+ * What one bookable unit is called on the booking screens. Pickleball and
+ * basketball sell evenings, so a drop-in is a "night"; camp runs 9-to-3, so the
+ * same row has to read "/day" instead. Everything else about the two flows is
+ * identical, so only the word changes.
+ */
+export function bookingUnitLabel(programSlug: string): "night" | "day" {
+  return programSlug === "summer-camp" ? "day" : "night";
+}
+
+/**
  * `freeNights` comes from a redeemed drop-in code and only ever reduces the
  * night count - a code worth more nights than were picked leaves a $0 booking,
  * never a credit.

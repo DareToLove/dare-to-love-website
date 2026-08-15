@@ -15,6 +15,10 @@ describe("normalizeAccessCode", () => {
     expect(normalizeAccessCode(undefined)).toBe("");
     expect(normalizeAccessCode(null)).toBe("");
   });
+
+  it("treats repeated query values as invalid", () => {
+    expect(normalizeAccessCode(["DTL2027", "anything"])).toBe("");
+  });
 });
 
 describe("isValidAccessCode", () => {
@@ -27,6 +31,7 @@ describe("isValidAccessCode", () => {
     expect(isValidAccessCode("DTL2026", "DTL2027")).toBe(false);
     expect(isValidAccessCode("", "DTL2027")).toBe(false);
     expect(isValidAccessCode(undefined, "DTL2027")).toBe(false);
+    expect(isValidAccessCode(["DTL2027", "anything"], "DTL2027")).toBe(false);
   });
 
   // Otherwise a deployment with the code blanked out would let everyone in.

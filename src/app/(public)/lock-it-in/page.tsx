@@ -223,7 +223,7 @@ function AccessGate({ wrongCode }: { wrongCode: boolean }) {
 export default async function LockItInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ code?: string }>;
+  searchParams: Promise<{ code?: string | string[] }>;
 }) {
   const { code } = await searchParams;
   if (!isValidAccessCode(code, lockInCode())) {

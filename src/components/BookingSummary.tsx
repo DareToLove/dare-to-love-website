@@ -30,9 +30,12 @@ export interface SummarySelection {
 export function BookingSummary({
   court,
   selection,
+  unit = "night",
 }: {
   court: CourtInfo;
   selection: SummarySelection;
+  /** What one bookable date is called here - camp sells days, courts sell nights. */
+  unit?: "night" | "day";
 }) {
   return (
     <div data-testid="booking-summary" className="border-2 border-ink bg-court/50 p-6">
@@ -61,7 +64,7 @@ export function BookingSummary({
             <span>{selection.packageLabel}</span>
             <strong>
               {formatMoney(selection.packageCents)}
-              {selection.packagePerNight ? "/night" : ""}
+              {selection.packagePerNight ? `/${unit}` : ""}
             </strong>
           </div>
           {selection.packagePerNight &&
@@ -75,14 +78,14 @@ export function BookingSummary({
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-lg text-ink/70">Pick your night(s) to see the total.</p>
+              <p className="mt-2 text-lg text-ink/70">Pick your {unit}(s) to see the total.</p>
             ))}
           {selection.appliedCode && selection.dates.length > 0 && (
             <p className="mt-2 flex justify-between gap-3 text-lg font-bold text-brand">
               <span>{selection.appliedCode.code}</span>
               <span>
                 &minus;
-                {Math.min(selection.appliedCode.freeNights, selection.dates.length)} night
+                {Math.min(selection.appliedCode.freeNights, selection.dates.length)} {unit}
                 {Math.min(selection.appliedCode.freeNights, selection.dates.length) === 1 ? "" : "s"}
               </span>
             </p>

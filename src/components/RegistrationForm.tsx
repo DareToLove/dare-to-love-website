@@ -55,11 +55,14 @@ export function RegistrationForm({
   prices,
   dates,
   court,
+  unit = "night",
 }: {
   sessionId: string;
   prices: PriceChoice[];
   dates: DateTile[];
   court: CourtInfo;
+  /** What one bookable date is called here - camp sells days, courts sell nights. */
+  unit?: "night" | "day";
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -311,7 +314,7 @@ export function RegistrationForm({
   return (
     <div className="lg:grid lg:grid-cols-5 lg:items-start lg:gap-10">
       <aside className="mb-8 lg:order-2 lg:col-span-2 lg:sticky lg:top-[var(--header-h)] lg:mb-0">
-        <BookingSummary court={court} selection={selection} />
+        <BookingSummary court={court} selection={selection} unit={unit} />
       </aside>
 
       {/* data-clarity-mask: session replay must never capture a player's name,
@@ -371,7 +374,7 @@ export function RegistrationForm({
               </span>
               <strong className="text-xl text-right shrink-0">
                 {formatMoney(p.amount_cents)}
-                {p.kind === "dropin" ? "/night" : ""}
+                {p.kind === "dropin" ? `/${unit}` : ""}
                 {p.amount_cents > 0 && <span className="block text-sm font-normal">+tax</span>}
               </strong>
             </label>
@@ -381,7 +384,7 @@ export function RegistrationForm({
         {isDropin && (
           <>
             <div className="mt-6">
-              <p className={labelCls}>Pick your night(s):</p>
+              <p className={labelCls}>Pick your {unit}(s):</p>
               <DateCalendar
                 dates={dates}
                 selectedIds={selectedDates}
@@ -557,7 +560,7 @@ export function RegistrationForm({
               Total: <strong>{formatMoney(payable)}{payable > 0 ? " +tax" : ""}</strong>
             </>
           ) : (
-            "Pick your night(s) above to see the total."
+            `Pick your ${unit}(s) above to see the total.`
           )}
         </p>
         {error && (
@@ -595,7 +598,7 @@ export function RegistrationForm({
           <p className="text-lg font-bold">
             {hasPriceableSelection
               ? `Total: ${formatMoney(payable)}${payable > 0 ? " +tax" : ""}`
-              : "Pick your night(s) to see the total."}
+              : `Pick your ${unit}(s) to see the total.`}
           </p>
           <a
             href="#payment"

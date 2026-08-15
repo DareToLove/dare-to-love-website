@@ -122,7 +122,7 @@ interface PriceRow {
 }
 
 const CAMP_PRICES: PriceSeed[] = [
-  { kind: "season", label: "Full week", amount_cents: 27500 },
+  { kind: "season", label: "Full week", amount_cents: 30000 },
   { kind: "dropin", label: "Single day", amount_cents: 6500 },
 ];
 
