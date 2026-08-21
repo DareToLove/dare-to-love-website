@@ -104,6 +104,24 @@ export interface Registration {
 }
 
 /**
+ * The emergency contact given at registration. Its own table rather than columns
+ * on `Registration` so the partner site's read of `dtl_*` does not include a
+ * player's next of kin - see 0018_participant_details.sql.
+ *
+ * Absent for every registration taken before 2026-08-19, and for anything the
+ * admin dashboard or the CSV importer wrote, so consumers must handle null.
+ */
+export interface ParticipantDetails {
+  id: string;
+  registration_id: string;
+  emergency_name: string;
+  emergency_phone: string;
+  /** How they are related to the player, as typed: "Husband", "Neighbour". */
+  emergency_relationship: string;
+  created_at: string;
+}
+
+/**
  * A promo code worth `free_nights` drop-in nights. One redemption burns one
  * use, so a code with 5 uses covers 5 separate bookings.
  */
@@ -135,10 +153,15 @@ export const MEMBER_NOTE_KINDS: { value: MemberNoteKind; label: string }[] = [
   { value: "issue", label: "Issue" },
 ];
 
-/** A staff note about a member, kept against their email. */
+/**
+ * A staff note about a member, kept against their email and the name it is
+ * about. An empty member_name means the note predates per-person notes and
+ * applies to everyone booking on that address.
+ */
 export interface MemberNote {
   id: string;
   member_email: string;
+  member_name: string;
   kind: MemberNoteKind;
   body: string;
   author_email: string | null;

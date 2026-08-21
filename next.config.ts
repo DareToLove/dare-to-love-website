@@ -14,7 +14,14 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          // includeSubDomains, because the club's own subdomains are all served
+          // by Vercel over HTTPS. Deliberately not "preload": that ships the
+          // domain in a list baked into browsers and is slow and awkward to
+          // undo, which is the wrong trade for a site this size.
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -23,6 +30,17 @@ const nextConfig: NextConfig = {
             value: "camera=(), microphone=(), geolocation=(self), browsing-topics=()",
           },
         ],
+      },
+      {
+        // Staff and partner areas. The auth check in requireRole() is the actual
+        // control - this only keeps the pages out of search results, which
+        // matters because /admin/login is unlisted rather than secret.
+        //
+        // A header rather than a robots.txt Disallow line: robots.txt is public,
+        // so listing the paths there would advertise the very URLs it is asking
+        // crawlers to skip.
+        source: "/:prefix(admin|vendor)/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       {
         // Receipt URLs contain a bearer token. Keep it out of referrers, shared

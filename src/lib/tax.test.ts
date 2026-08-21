@@ -12,6 +12,7 @@ import {
   cardTotalCents,
   formatCardFeeNote,
   formatPriceForMethod,
+  priceBreakdownForMethod,
 } from "./tax";
 
 describe("hstCents", () => {
@@ -157,5 +158,31 @@ describe("formatPriceForMethod", () => {
   it("says Free either way when nothing is owed", () => {
     expect(formatPriceForMethod(0, "stripe")).toBe("Free");
     expect(formatPriceForMethod(0, "etransfer")).toBe("Free");
+  });
+});
+
+describe("priceBreakdownForMethod", () => {
+  it("shows the e-transfer total with the pre-tax price beside it", () => {
+    expect(priceBreakdownForMethod(25000, "etransfer")).toEqual({
+      total: "$282.50",
+      detail: "$250.00 + HST",
+    });
+  });
+
+  it("treats a manual entry like an e-transfer - no card fee was charged", () => {
+    expect(priceBreakdownForMethod(25000, "manual")).toEqual(
+      priceBreakdownForMethod(25000, "etransfer")
+    );
+  });
+
+  it("adds the card fee on a Stripe row", () => {
+    expect(priceBreakdownForMethod(25000, "stripe")).toEqual({
+      total: "$289.28",
+      detail: "$250.00 + $6.00 card fee + HST",
+    });
+  });
+
+  it("says Free rather than $0.00 + HST", () => {
+    expect(priceBreakdownForMethod(0, "stripe")).toEqual({ total: "Free", detail: "" });
   });
 });

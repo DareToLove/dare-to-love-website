@@ -1,3 +1,11 @@
+// ─── SIDELINED 2026-08-19 ───────────────────────────────────────────────────
+// Part of the "Lock It In!" 2027 camp promotion, which ended Saturday,
+// August 15 2026 at 11:00 am. Its only consumer, /lock-it-in, now returns
+// notFound(); see the notice at the top of app/(public)/lock-it-in/page.tsx for
+// how to bring the whole thing back. Kept as-is, with its tests still running,
+// so the 2027 rates, packages and promo window survives intact until then.
+// ────────────────────────────────────────────────────────────────────────────
+
 /**
  * The 48-hour "Lock It In!" special on 2027 summer camp, transcribed from the
  * club's returning-camper information package (August 2026).

@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { spotsLeft, computeSpotsByDate, regRowToCapacityInput } from "./capacity";
+import {
+  spotsLeft,
+  computeSpotsByDate,
+  countRegistrationsByDate,
+  regRowToCapacityInput,
+} from "./capacity";
 
 describe("spotsLeft", () => {
   it("subtracts season and dropin counts from capacity", () => {
@@ -78,5 +83,39 @@ describe("regRowToCapacityInput", () => {
         registration_dates: [{ session_date_id: "d9" }],
       })
     ).toEqual({ kind: "season", window_start: "2026-09-01", window_end: "2026-12-01", dateIds: [] });
+  });
+});
+
+describe("countRegistrationsByDate", () => {
+  const dates = [
+    { id: "d1", play_date: "2026-09-07" },
+    { id: "d2", play_date: "2026-09-14" },
+  ];
+
+  it("counts a season holder on every date inside their window", () => {
+    const counts = countRegistrationsByDate(
+      [{ kind: "season", window_start: null, window_end: null, dateIds: [] }],
+      dates
+    );
+    expect(counts.get("d1")).toBe(1);
+    expect(counts.get("d2")).toBe(1);
+  });
+
+  it("counts a drop-in only on the night they picked", () => {
+    const counts = countRegistrationsByDate(
+      [{ kind: "dropin", window_start: null, window_end: null, dateIds: ["d2"] }],
+      dates
+    );
+    expect(counts.get("d1")).toBe(0);
+    expect(counts.get("d2")).toBe(1);
+  });
+
+  it("leaves a session package out of dates its window does not reach", () => {
+    const counts = countRegistrationsByDate(
+      [{ kind: "session", window_start: "2026-09-10", window_end: null, dateIds: [] }],
+      dates
+    );
+    expect(counts.get("d1")).toBe(0);
+    expect(counts.get("d2")).toBe(1);
   });
 });

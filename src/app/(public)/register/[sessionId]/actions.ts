@@ -1,7 +1,7 @@
 "use server";
 
 import { after } from "next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { one, exec } from "@/lib/db/mysql";
 import { HOLD_COOKIE, HOLD_MINUTES } from "@/lib/holds";
 import { acquireHold, newHoldToken, releaseHold } from "@/lib/queries/holds";
@@ -15,6 +15,34 @@ import { describePromo, discountCents, type PromoCode } from "@/lib/promo-code";
 import { todayToronto } from "@/lib/dates";
 import { isPriceOptionOnSale } from "@/lib/pricing";
 import type { PriceOption } from "@/lib/db/types";
+import {
+  RATE_LIMITS,
+  clientIp,
+  retryMessage,
+  type RateLimitPolicy,
+} from "@/lib/rate-limit";
+import { hitRateLimit } from "@/lib/queries/rate-limit";
+import { recordSecurityEvent, type SecurityEventName } from "@/lib/queries/security-events";
+
+/**
+ * The throttle message for whoever is calling, or null if they may proceed.
+ *
+ * Everything below is a public endpoint that costs the club something real, and
+ * none of it had a ceiling before: a code check answers a yes/no question about
+ * something worth money, a hold takes a night off the market, a submit writes a
+ * row. The limits live in src/lib/rate-limit.ts and are set wide enough that a
+ * family signing several children up from one venue wi-fi never meets them.
+ */
+async function throttled(
+  policy: RateLimitPolicy,
+  event: SecurityEventName
+): Promise<string | null> {
+  const ip = clientIp(await headers());
+  const decision = await hitRateLimit(policy, ip);
+  if (decision.allowed) return null;
+  await recordSecurityEvent(event, { ip, detail: policy.name });
+  return retryMessage(decision.retryAfterSeconds);
+}
 
 export type CodeCheckResult =
   | { ok: true; code: string; freeNights: number }
@@ -30,6 +58,9 @@ export type CodeCheckResult =
  * enforced again at submit, when the address is required.
  */
 export async function checkDropinCode(raw: string, email: string): Promise<CodeCheckResult> {
+  const wait = await throttled(RATE_LIMITS.codeCheck, "code.throttled");
+  if (wait) return { ok: false, error: wait };
+
   const resolved = await resolveDropinCode(raw, todayToronto(), email.trim() || null);
   if (!resolved.ok) return resolved;
   return { ok: true, code: resolved.code.code, freeNights: resolved.code.free_nights };
@@ -63,6 +94,9 @@ export async function checkPromoCode(
   sessionId: string,
   subtotalCents: number
 ): Promise<PromoCheckResult> {
+  const wait = await throttled(RATE_LIMITS.codeCheck, "code.throttled");
+  if (wait) return { ok: false, error: wait };
+
   const programRow = await one<{ program_id: string }>(
     `SELECT CAST(programId AS CHAR) AS program_id FROM dtl_sessions WHERE id = ?`,
     [sessionId]
@@ -104,6 +138,11 @@ export async function holdSeats(
   sessionId: string,
   dateIds: string[]
 ): Promise<SeatHoldResult> {
+  // fullDateIds stays empty: nothing here was found to be full, the caller was
+  // simply asking too often, and blanking dates they picked would be a lie.
+  const wait = await throttled(RATE_LIMITS.seatHold, "registration.throttled");
+  if (wait) return { ok: false, error: wait, fullDateIds: [] };
+
   const jar = await cookies();
   const token = jar.get(HOLD_COOKIE)?.value || newHoldToken();
 
@@ -151,6 +190,9 @@ export type SubmitResult =
   | { ok: false; error: string };
 
 export async function submitRegistration(input: RegistrationInput): Promise<SubmitResult> {
+  const wait = await throttled(RATE_LIMITS.registration, "registration.throttled");
+  if (wait) return { ok: false, error: wait };
+
   const priceOption = await one<PriceOption>(
     `SELECT CAST(id AS CHAR) AS id, CAST(sessionId AS CHAR) AS session_id, kind, label,
             amountCents AS amount_cents, windowStart AS window_start, windowEnd AS window_end,

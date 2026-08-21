@@ -76,6 +76,9 @@ export function RegistrationForm({
   const [dob, setDob] = useState("");
   const [skillLevel, setSkillLevel] = useState("");
   const [city, setCity] = useState("");
+  const [emergencyName, setEmergencyName] = useState("");
+  const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [emergencyRelationship, setEmergencyRelationship] = useState("");
   const [heardAbout, setHeardAbout] = useState("");
   const [waiver, setWaiver] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -290,6 +293,9 @@ export function RegistrationForm({
         skillLevel,
         city: city.trim() || null,
         heardAbout: heardAbout || null,
+        emergencyName,
+        emergencyPhone,
+        emergencyRelationship,
         dropinCode: isDropin && appliedCode ? appliedCode.code : null,
         promoCode: appliedPromo ? appliedPromo.code : null,
         waiverAccepted: waiver,
@@ -490,9 +496,57 @@ export function RegistrationForm({
         </div>
       </fieldset>
 
+      {/* Emergency contact */}
+      {/* Everyone gives one, not only youth players: the club plays in school
+          gyms with no staff on site after hours, and the roster the coach
+          carries is the only place this number will ever be looked up. */}
+      <fieldset onFocus={() => setCommitted(true)}>
+        <legend className="font-display text-2xl uppercase mb-4">3. Emergency contact</legend>
+        <p className="text-lg mb-4 text-ink/70">
+          Someone we can reach if you get hurt while you&apos;re playing. Please don&apos;t use your
+          own number.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="emergencyName" className={labelCls}>Contact name</label>
+            <input
+              id="emergencyName"
+              className={inputCls}
+              value={emergencyName}
+              onChange={(e) => setEmergencyName(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          <div>
+            <label htmlFor="emergencyPhone" className={labelCls}>Contact phone</label>
+            <input
+              id="emergencyPhone"
+              type="tel"
+              className={inputCls}
+              value={emergencyPhone}
+              onChange={(e) => setEmergencyPhone(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          <div className="sm:col-span-2 sm:max-w-xs">
+            <label htmlFor="emergencyRelationship" className={labelCls}>
+              How are they related to you?
+            </label>
+            <input
+              id="emergencyRelationship"
+              className={inputCls}
+              value={emergencyRelationship}
+              placeholder="Spouse, son, neighbour…"
+              onChange={(e) => setEmergencyRelationship(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+        </div>
+      </fieldset>
+
       {/* Waiver */}
       <fieldset>
-        <legend className="font-display text-2xl uppercase mb-4">3. Waiver</legend>
+        <legend className="font-display text-2xl uppercase mb-4">4. Waiver</legend>
         <p className="text-lg mb-3">{WAIVER_SUMMARY}</p>
         <details className="mb-4 border-2 border-ink p-4">
           <summary className="cursor-pointer font-bold text-lg">Read the full waiver</summary>
@@ -511,7 +565,7 @@ export function RegistrationForm({
 
       {/* Payment */}
       <fieldset id="payment" tabIndex={-1}>
-        <legend className="font-display text-2xl uppercase mb-4">4. Pay & finish</legend>
+        <legend className="font-display text-2xl uppercase mb-4">5. Pay & finish</legend>
         {/* Promo codes apply to any package, so this sits outside the drop-in
             branch that holds the free-nights code box. */}
         <div className="mb-6 max-w-md">

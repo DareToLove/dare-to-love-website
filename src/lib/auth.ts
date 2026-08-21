@@ -1,10 +1,13 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { redirect } from "next/navigation";
 import { getSupabaseAdmin } from "./db/server";
 import { one } from "./db/mysql";
 import type { VendorStatus } from "./db/types";
+import { RATE_LIMITS, clientIp } from "./rate-limit";
+import { hitRateLimit } from "./queries/rate-limit";
+import { recordSecurityEvent } from "./queries/security-events";
 
 export async function getSupabaseServer() {
   const cookieStore = await cookies();
@@ -12,6 +15,21 @@ export async function getSupabaseServer() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      /**
+       * Pinned rather than left to the library's defaults, because these are the
+       * flags on the staff session cookie and they are the whole of its
+       * protection. Nothing in this app reads Supabase from the browser - there
+       * is no createBrowserClient anywhere - so httpOnly costs nothing and takes
+       * the session out of reach of any script that ever lands on the page.
+       * sameSite lax keeps it off cross-site requests while still surviving the
+       * return trip from Stripe.
+       */
+      cookieOptions: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+      },
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll: (list) => {
@@ -42,6 +60,7 @@ export async function currentUser(): Promise<{
   userId: string;
   role: Role;
   mustChangePassword: boolean;
+  email: string | null;
 } | null> {
   try {
     const supa = await getSupabaseServer();
@@ -59,6 +78,7 @@ export async function currentUser(): Promise<{
       userId: user.id,
       role: data.role as Role,
       mustChangePassword: user.app_metadata?.must_change_password === true,
+      email: user.email ?? null,
     };
   } catch {
     return null;
@@ -82,23 +102,66 @@ export function homePathFor(role: Role): string {
   return role === "vendor" ? "/vendor" : "/admin";
 }
 
+/** Address and user agent of whoever is making the current request. */
+export async function requestActor(): Promise<{ ip: string; userAgent: string | null }> {
+  const h = await headers();
+  return { ip: clientIp(h), userAgent: h.get("user-agent") };
+}
+
 /**
  * Password sign-in locked to one role: an admin cannot sign in on the vendor
  * page and vice versa. A wrong-role account is signed straight back out and
  * gets the same generic error as a wrong password, so neither page confirms
  * that an account exists on the other side. Always redirects.
+ *
+ * Throttled two ways before Supabase is asked anything. Per-IP stops one machine
+ * working through a list of addresses; per-email stops a slow spread across many
+ * machines from grinding one known staff account. Both count attempts rather
+ * than hits, so neither leaks whether the address exists - the generic error
+ * above would be pointless if the rate limit gave the answer instead.
+ *
+ * Every outcome is written to the audit log. A staff password is the key to
+ * every member's file, including children's, so "who tried, from where, and did
+ * it work" has to survive the request that asked.
  */
 export async function signInAs(role: Role, email: string, password: string): Promise<never> {
   const loginPath = loginPathFor(role);
+  const address = email.trim().toLowerCase();
+  const { ip, userAgent } = await requestActor();
+  const actor = { actorEmail: address, ip, userAgent };
+
+  const byIp = await hitRateLimit(RATE_LIMITS.loginPerIp, ip);
+  if (!byIp.allowed) {
+    await recordSecurityEvent("login.throttled", { ...actor, detail: `${role}: per-address limit` });
+    redirect(`${loginPath}?error=throttled&wait=${byIp.retryAfterSeconds}`);
+  }
+  const byEmail = await hitRateLimit(RATE_LIMITS.loginPerEmail, address);
+  if (!byEmail.allowed) {
+    await recordSecurityEvent("login.throttled", { ...actor, detail: `${role}: per-account limit` });
+    redirect(`${loginPath}?error=throttled&wait=${byEmail.retryAfterSeconds}`);
+  }
+
   const supa = await getSupabaseServer();
   const { error } = await supa.auth.signInWithPassword({ email, password });
-  if (error) redirect(`${loginPath}?error=1`);
+  if (error) {
+    await recordSecurityEvent("login.failure", { ...actor, detail: `${role} sign-in` });
+    redirect(`${loginPath}?error=1`);
+  }
 
   const u = await currentUser();
   if (!u || u.role !== role) {
+    // Logged apart from a plain failure: correct credentials arriving on the
+    // wrong door is a different event to investigate, even though the person
+    // sees the identical message.
+    await recordSecurityEvent("login.wrong_role", {
+      ...actor,
+      actorUserId: u?.userId ?? null,
+      detail: `wanted ${role}, account is ${u?.role ?? "unknown"}`,
+    });
     await supa.auth.signOut();
     redirect(`${loginPath}?error=1`);
   }
+  await recordSecurityEvent("login.success", { ...actor, actorUserId: u.userId, detail: role });
   if (u.mustChangePassword) redirect("/admin/change-password");
   redirect(homePathFor(role));
 }

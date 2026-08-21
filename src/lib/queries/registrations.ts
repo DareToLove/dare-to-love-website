@@ -293,6 +293,22 @@ export async function insertRegistration(
         [input.selectedDateIds.map((id) => [Number(reg.id), Number(id)])]
       );
     }
+    // Written in the same try as the registration, so the hand-rolled rollback
+    // below takes it with them if a later step throws. Skipped entirely when the
+    // caller had nothing to give - admin phone entry and the CSV importer both
+    // land here - rather than writing a row of empty strings that would read on
+    // the roster as a contact who exists and cannot be reached.
+    const emergencyName = (input.emergencyName ?? "").trim();
+    const emergencyPhone = (input.emergencyPhone ?? "").trim();
+    if (emergencyName && emergencyPhone) {
+      await exec(
+        `INSERT INTO dtl_participant_details
+           (registrationId, emergencyName, emergencyPhone, emergencyRelationship)
+         VALUES (?,?,?,?)`,
+        [reg.id, emergencyName, emergencyPhone, (input.emergencyRelationship ?? "").trim()]
+      );
+    }
+
     if (code) await recordRedemption(code.id, reg.id, code.free_nights);
     if (promo) await recordPromoRedemption(promo.id, reg.id, promoDiscount);
 
@@ -319,7 +335,7 @@ export async function insertRegistration(
   } catch (e) {
     console.error("registration insert failed", e);
     if (insertedId) {
-      // Dates and redemptions cascade with the row.
+      // Dates, redemptions and participant details cascade with the row.
       try {
         await exec(`DELETE FROM dtl_registrations WHERE id = ?`, [insertedId]);
       } catch (cleanup) {
@@ -406,4 +422,37 @@ export async function sendRegistrationEmails(registration: Registration): Promis
       adminNewRegistrationHtml(registration, summary, countRow?.c ?? 0, capacity)
     );
   }
+}
+
+/**
+ * Move a pending registration to paid and send its confirmation.
+ *
+ * The `status = 'pending_payment'` guard is what makes this safe to call more
+ * than once for the same money: Stripe retries a webhook for three days, the
+ * confirmation page reconciles the same checkout on every load, and staff may
+ * press "Mark paid" beside either. Only the call that actually changed a row
+ * sends the email, so nobody gets three of them.
+ *
+ * Returns true when this call is the one that marked it paid.
+ */
+export async function markRegistrationPaid(registrationId: string): Promise<boolean> {
+  // Not `status <> 'paid'`: a cancelled booking must stay cancelled, or a late
+  // webhook redelivery would quietly put a refunded player back on the roster.
+  const res = await exec(
+    `UPDATE dtl_registrations SET status = 'paid'
+      WHERE id = ? AND status = 'pending_payment'`,
+    [registrationId]
+  );
+  if (res.affectedRows === 0) return false;
+
+  const reg = await getRegistrationById(registrationId);
+  if (!reg) return true;
+  try {
+    await sendRegistrationEmails(reg);
+  } catch (e) {
+    // The money is in and the row says paid. Throwing here would have Stripe
+    // retry a payment that already succeeded, so the email is logged and lost.
+    console.error("paid-confirmation email failed", registrationId, e);
+  }
+  return true;
 }

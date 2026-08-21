@@ -4,11 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { exec } from "@/lib/db/mysql";
-import {
-  insertRegistration,
-  getRegistrationById,
-  sendRegistrationEmails,
-} from "@/lib/queries/registrations";
+import { insertRegistration, markRegistrationPaid } from "@/lib/queries/registrations";
+import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
 import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
 import { releasePromoForRegistration } from "@/lib/queries/promo-codes";
 import { isValidDob } from "@/lib/dob";
@@ -18,20 +15,21 @@ import type { AgeBracket } from "@/lib/db/types";
 export async function markPaid(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("registrationId"));
-  const res = await exec(
-    `UPDATE dtl_registrations SET status = 'paid' WHERE id = ? AND status = 'pending_payment'`,
-    [id]
-  );
-  if (res.affectedRows > 0) {
-    const reg = await getRegistrationById(id);
-    if (reg) {
-      try {
-        await sendRegistrationEmails(reg);
-      } catch (e) {
-        console.error("mark-paid email failed", e);
-      }
-    }
-  }
+  await markRegistrationPaid(id);
+  revalidatePath("/admin/registrations");
+}
+
+/**
+ * Re-read a pending card booking from Stripe.
+ *
+ * Staff should never have to decide by hand whether a card was charged - if the
+ * webhook has not landed, this asks Stripe directly and marks the row paid only
+ * if Stripe says it was paid.
+ */
+export async function checkCardPayment(formData: FormData) {
+  await requireRole("admin");
+  const id = String(formData.get("registrationId"));
+  await reconcileStripePayment(id);
   revalidatePath("/admin/registrations");
 }
 

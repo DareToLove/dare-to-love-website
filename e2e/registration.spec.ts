@@ -18,6 +18,16 @@ async function pickSkillLevel(page: Page, level: string) {
 }
 
 /**
+ * Step 3. Required of everyone since 2026-08-19, so every path that submits has
+ * to fill it. The player's own number is rejected, hence a different one here.
+ */
+async function fillEmergency(page: Page) {
+  await page.getByLabel("Contact name").fill("Alex Tester");
+  await page.getByLabel("Contact phone").fill("416-555-0188");
+  await page.getByLabel("How are they related to you?").fill("Spouse");
+}
+
+/**
  * Requires a seeded database (npm run seed) and env keys in .env.local.
  */
 test("numeric confirmation IDs are not public receipts", async ({ page }) => {
@@ -38,9 +48,12 @@ test("register for pickleball via etransfer", async ({ page }) => {
   await page.getByLabel("First name").fill("Playwright");
   await page.getByLabel("Last name").fill("Tester");
   await page.getByLabel("Email").fill(`e2e+${Date.now()}@example.com`);
-  await page.getByLabel("Phone").fill("416-555-0100");
+  // exact: the emergency block adds a "Contact phone" label, and getByLabel
+  // substring-matches by default - "Phone" would match both and fail strict mode.
+  await page.getByLabel("Phone", { exact: true }).fill("416-555-0100");
   await fillDob(page, "1955", "04", "19");
   await pickSkillLevel(page, "Novice (3.0 - 3.25)");
+  await fillEmergency(page);
   await page.getByRole("checkbox", { name: /I have read the waiver/i }).check();
 
   await page.getByRole("button", { name: /pay by interac e-transfer/i }).click();
@@ -56,7 +69,7 @@ test("missing email keeps entered data and shows error", async ({ page }) => {
 
   await page.getByLabel("First name").fill("NoEmail");
   await page.getByLabel("Last name").fill("Person");
-  await page.getByLabel("Phone").fill("416-555-0111");
+  await page.getByLabel("Phone", { exact: true }).fill("416-555-0111");
   await fillDob(page, "1968", "07", "03");
   await pickSkillLevel(page, "Beginner (1.0 - 2.0)");
   await page.getByRole("checkbox", { name: /I have read the waiver/i }).check();
@@ -65,6 +78,45 @@ test("missing email keeps entered data and shows error", async ({ page }) => {
   // Scoped to the form: Next's route announcer is also role="alert".
   await expect(page.locator("form").getByRole("alert")).toContainText(/email/i);
   await expect(page.getByLabel("First name")).toHaveValue("NoEmail");
+});
+
+test("an emergency contact is required to register", async ({ page }) => {
+  await page.goto("/pickleball");
+  await page.getByTestId("court-card").first().getByRole("link", { name: "Register" }).click();
+  await page.getByRole("heading", { name: /register:/i }).waitFor();
+
+  await page.getByLabel("First name").fill("NoContact");
+  await page.getByLabel("Last name").fill("Person");
+  await page.getByLabel("Email").fill(`e2e+${Date.now()}@example.com`);
+  await page.getByLabel("Phone", { exact: true }).fill("416-555-0122");
+  await fillDob(page, "1962", "11", "08");
+  await pickSkillLevel(page, "Beginner (1.0 - 2.0)");
+  await page.getByRole("checkbox", { name: /I have read the waiver/i }).check();
+  await page.getByRole("button", { name: /pay by interac e-transfer/i }).click();
+
+  // Scoped to the form: Next's route announcer is also role="alert".
+  await expect(page.locator("form").getByRole("alert")).toContainText(/emergency contact/i);
+});
+
+test("an emergency contact cannot be the player's own number", async ({ page }) => {
+  await page.goto("/pickleball");
+  await page.getByTestId("court-card").first().getByRole("link", { name: "Register" }).click();
+  await page.getByRole("heading", { name: /register:/i }).waitFor();
+
+  await page.getByLabel("First name").fill("SameNumber");
+  await page.getByLabel("Last name").fill("Person");
+  await page.getByLabel("Email").fill(`e2e+${Date.now()}@example.com`);
+  await page.getByLabel("Phone", { exact: true }).fill("416-555-0133");
+  await fillDob(page, "1971", "02", "14");
+  await pickSkillLevel(page, "Beginner (1.0 - 2.0)");
+  await page.getByLabel("Contact name").fill("Themselves");
+  // Same number, punctuated differently - the check compares digits only.
+  await page.getByLabel("Contact phone").fill("(416) 555 0133");
+  await page.getByLabel("How are they related to you?").fill("Self");
+  await page.getByRole("checkbox", { name: /I have read the waiver/i }).check();
+  await page.getByRole("button", { name: /pay by interac e-transfer/i }).click();
+
+  await expect(page.locator("form").getByRole("alert")).toContainText(/different phone number/i);
 });
 
 test("a drop-in code takes a night off the total", async ({ page }) => {

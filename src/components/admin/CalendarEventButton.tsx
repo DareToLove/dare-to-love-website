@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import type { ProgramChip } from "@/lib/programs";
 import {
   getDateAttendees,
   setSessionDateStatus,
@@ -20,6 +21,11 @@ export interface CalendarEvent {
   cancelled: boolean;
   /** True when this night runs at its own time rather than the weekly one. */
   moved: boolean;
+  /** Which sport this is - the club runs two out of the same schools. */
+  program: ProgramChip;
+  /** People expected, and the seats there are. */
+  registered: number;
+  capacity: number;
 }
 
 /**
@@ -49,18 +55,25 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
       <button
         type="button"
         onClick={open}
-        title={`${event.locationName} · ${event.timeLabel} - tap to view, edit or cancel`}
-        className={`w-full text-left px-1 py-0.5 text-sm border-2 ${
+        title={`${event.program.label} · ${event.locationName} · ${event.timeLabel} · ${event.registered} registered - tap to view, edit or cancel`}
+        className={`w-full text-left px-1 py-0.5 text-sm border-2 bg-white ${
           event.cancelled
             ? "border-ink/40 text-ink/40 line-through bg-court"
-            : "border-go text-go bg-white hover:bg-court"
+            : `${event.program.classes} hover:bg-court`
         }`}
       >
-        <span className="block font-bold truncate">{event.locationName}</span>
+        <span className="block font-bold truncate">
+          {event.program.short} {event.locationName}
+        </span>
         <span className="block">
           {event.timeLabel}
           {event.moved && !event.cancelled && <span title="Moved for this date only"> ·moved</span>}
         </span>
+        {!event.cancelled && (
+          <span className="block font-bold" title="Registered / capacity">
+            {event.registered}/{event.capacity}
+          </span>
+        )}
       </button>
 
       <dialog
@@ -74,6 +87,9 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-2xl uppercase">{event.locationName}</h2>
+              <p className={`inline-block border-2 px-2 font-bold ${event.program.classes}`}>
+                {event.program.label}
+              </p>
               <p className="text-lg">
                 {attendees?.dateLabel ?? event.playDate} · {event.timeLabel}
                 {event.cancelled && <strong className="text-brand"> · cancelled</strong>}

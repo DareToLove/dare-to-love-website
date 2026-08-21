@@ -1,13 +1,23 @@
 import "server-only";
 import { q, one, exec } from "@/lib/db/mysql";
 import type { MemberNote, MemberNoteKind } from "@/lib/db/types";
+import { normalizeEmail, normalizeName } from "@/lib/member-key";
 
 /**
- * A member is a person who has registered, identified by email - the club has
- * no accounts, and the same address comes back season after season.
+ * A member is a person who has registered - the club has no accounts, so there
+ * is no id to key on. A household books on one address: a parent enters their
+ * own email for each of their kids, so the address alone is not the person. A
+ * member is the address plus the name on the booking, and each of them keeps
+ * their own history, totals and notes.
+ *
+ * Both halves are normalized (see src/lib/member-key.ts) so the same person
+ * typing "Mike  Chen" one night and "mike chen" the next stays one member.
  */
 export interface MemberSummary {
   email: string;
+  /** Normalized name, the half of the identity the address does not give. */
+  name_key: string;
+  /** How they last spelled it, for showing. */
   name: string;
   phone: string;
   dob: string | null;
@@ -30,7 +40,30 @@ const SEP = "~|~";
 const latest = (col: string) =>
   `SUBSTRING_INDEX(GROUP_CONCAT(${col} ORDER BY r.createdAt DESC SEPARATOR '${SEP}'), '${SEP}', 1)`;
 
+/**
+ * The name half of the member key, computed the same way normalizeName() does
+ * it in TypeScript: trimmed, lowercased, runs of whitespace collapsed. Both
+ * sides must agree or a key that round-trips through a URL stops matching the
+ * row it came from.
+ *
+ * The whitespace class is spelled POSIX rather than `\s`: a backslash in a
+ * MySQL string literal is an escape, so `\s` reaches the regex engine as a
+ * bare "s" and the pattern quietly deletes every s in the name.
+ */
+const NAME_KEY = `LOWER(TRIM(REGEXP_REPLACE(CONCAT(r.firstName, ' ', r.lastName), '[[:space:]]+', ' ')))`;
+
+/**
+ * Notes filed before notes knew about names carry memberName '', meaning "about
+ * everyone at this address" - they stay visible on all of them rather than
+ * being guessed onto one person and hidden from the rest.
+ */
+const noteCount = (extra: string) =>
+  `MAX((SELECT COUNT(*) FROM dtl_member_notes n
+         WHERE n.memberEmail = r.email
+           AND (n.memberName = '' OR n.memberName = ${NAME_KEY})${extra}))`;
+
 const SUMMARY_SELECT = `SELECT r.email,
+        ${NAME_KEY} AS name_key,
         ${latest("CONCAT(r.firstName, ' ', r.lastName)")} AS name,
         ${latest("r.phone")} AS phone,
         ${latest("DATE_FORMAT(r.dob, '%Y-%m-%d')")} AS dob,
@@ -47,12 +80,13 @@ const SUMMARY_SELECT = `SELECT r.email,
         MIN(r.createdAt) AS first_registered,
         MAX(r.createdAt) AS last_registered,
         GROUP_CONCAT(DISTINCT l.name ORDER BY l.name SEPARATOR ', ') AS locations,
-        (SELECT COUNT(*) FROM dtl_member_notes n WHERE n.memberEmail = r.email) AS notes,
-        (SELECT COUNT(*) FROM dtl_member_notes n
-          WHERE n.memberEmail = r.email AND n.kind = 'issue') AS issues
+        ${noteCount("")} AS notes,
+        ${noteCount(" AND n.kind = 'issue'")} AS issues
    FROM dtl_registrations r
    JOIN dtl_sessions s ON s.id = r.sessionId
    JOIN dtl_locations l ON l.id = s.locationId`;
+
+const GROUP_BY = `GROUP BY r.email, name_key`;
 
 export async function listMembers(search?: string | null): Promise<MemberSummary[]> {
   const params: unknown[] = [];
@@ -65,16 +99,19 @@ export async function listMembers(search?: string | null): Promise<MemberSummary
     params.push(like, like, like, like);
   }
   return q<MemberSummary>(
-    `${SUMMARY_SELECT} ${where} GROUP BY r.email ORDER BY last_registered DESC`,
+    `${SUMMARY_SELECT} ${where} ${GROUP_BY} ORDER BY last_registered DESC`,
     params
   );
 }
 
-export async function getMember(email: string): Promise<MemberSummary | null> {
-  const rows = await q<MemberSummary>(
-    `${SUMMARY_SELECT} WHERE r.email = ? GROUP BY r.email`,
-    [email]
-  );
+/** Matches one person: the address, and the name on their bookings. */
+const PERSON_WHERE = `WHERE r.email = ? AND ${NAME_KEY} = ?`;
+
+export async function getMember(email: string, name: string): Promise<MemberSummary | null> {
+  const rows = await q<MemberSummary>(`${SUMMARY_SELECT} ${PERSON_WHERE} ${GROUP_BY}`, [
+    normalizeEmail(email),
+    normalizeName(name),
+  ]);
   return rows[0] ?? null;
 }
 
@@ -92,8 +129,11 @@ export interface MemberRegistration {
   dates: string | null;
 }
 
-/** Everything this member has ever booked, cancellations included. */
-export async function getMemberRegistrations(email: string): Promise<MemberRegistration[]> {
+/** Everything this person has ever booked, cancellations included. */
+export async function getMemberRegistrations(
+  email: string,
+  name: string
+): Promise<MemberRegistration[]> {
   return q<MemberRegistration>(
     `SELECT CAST(r.id AS CHAR) AS id, l.name AS location, po.label AS package_label, po.kind,
             r.amountCents AS amount_cents, r.status, r.paymentMethod AS payment_method,
@@ -105,31 +145,39 @@ export async function getMemberRegistrations(email: string): Promise<MemberRegis
        JOIN dtl_price_options po ON po.id = r.priceOptionId
        LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
        LEFT JOIN dtl_session_dates d ON d.id = rd.sessionDateId
-      WHERE r.email = ?
+      ${PERSON_WHERE}
       GROUP BY r.id, l.name, po.label, po.kind
       ORDER BY r.createdAt DESC`,
-    [email]
+    [normalizeEmail(email), normalizeName(name)]
   );
 }
 
-export async function getMemberNotes(email: string): Promise<MemberNote[]> {
+/**
+ * This person's notes, plus the address-wide ones written before notes knew
+ * about names.
+ */
+export async function getMemberNotes(email: string, name: string): Promise<MemberNote[]> {
   return q<MemberNote>(
-    `SELECT CAST(id AS CHAR) AS id, memberEmail AS member_email, kind, body,
-            authorEmail AS author_email, createdAt AS created_at
-       FROM dtl_member_notes WHERE memberEmail = ? ORDER BY createdAt DESC`,
-    [email]
+    `SELECT CAST(id AS CHAR) AS id, memberEmail AS member_email, memberName AS member_name,
+            kind, body, authorEmail AS author_email, createdAt AS created_at
+       FROM dtl_member_notes
+      WHERE memberEmail = ? AND (memberName = '' OR memberName = ?)
+      ORDER BY createdAt DESC`,
+    [normalizeEmail(email), normalizeName(name)]
   );
 }
 
 export async function addMemberNote(
   email: string,
+  name: string,
   kind: MemberNoteKind,
   body: string,
   authorEmail: string | null
 ): Promise<void> {
   await exec(
-    `INSERT INTO dtl_member_notes (memberEmail, kind, body, authorEmail) VALUES (?,?,?,?)`,
-    [email, kind, body, authorEmail]
+    `INSERT INTO dtl_member_notes (memberEmail, memberName, kind, body, authorEmail)
+     VALUES (?,?,?,?,?)`,
+    [normalizeEmail(email), normalizeName(name), kind, body, authorEmail]
   );
 }
 
@@ -137,11 +185,11 @@ export async function deleteMemberNote(id: string): Promise<void> {
   await exec(`DELETE FROM dtl_member_notes WHERE id = ?`, [id]);
 }
 
-/** Whether an email belongs to anyone who has registered. */
-export async function memberExists(email: string): Promise<boolean> {
+/** Whether this person - address and name - has ever registered. */
+export async function memberExists(email: string, name: string): Promise<boolean> {
   const row = await one<{ c: number }>(
-    `SELECT COUNT(*) AS c FROM dtl_registrations WHERE email = ?`,
-    [email]
+    `SELECT COUNT(*) AS c FROM dtl_registrations r ${PERSON_WHERE}`,
+    [normalizeEmail(email), normalizeName(name)]
   );
   return (row?.c ?? 0) > 0;
 }

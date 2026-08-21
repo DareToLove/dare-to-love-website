@@ -10,6 +10,8 @@ import {
 import { sendEmail } from "@/lib/email/send";
 import { rewardGrantedHtml } from "@/lib/email/templates";
 import { addDays, formatDateLong, todayToronto } from "@/lib/dates";
+import { recordSecurityEvent } from "@/lib/queries/security-events";
+import { clientIp } from "@/lib/rate-limit";
 
 /**
  * PKLball+ tells us someone earned a reward; we mint the code and mail it.
@@ -29,7 +31,12 @@ export async function POST(req: NextRequest) {
   const raw = await req.text();
   const signature = req.headers.get("x-pkl-signature") ?? "";
   if (!verifySignature(raw, signature, secret)) {
-    console.warn("rewards.grant: bad signature from", req.headers.get("x-forwarded-for") ?? "unknown");
+    // This endpoint mints things worth money, so a rejected signature is worth
+    // a durable record and not only a console line on an instance that will be
+    // gone in minutes.
+    const ip = clientIp(req.headers);
+    console.warn("rewards.grant: bad signature from", ip);
+    await recordSecurityEvent("webhook.bad_signature", { ip, detail: "pklball+ reward grant" });
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

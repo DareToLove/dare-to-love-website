@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { exec } from "@/lib/db/mysql";
-import { getRegistrationById, sendRegistrationEmails } from "@/lib/queries/registrations";
+import { getRegistrationById, markRegistrationPaid } from "@/lib/queries/registrations";
 import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
 import { releasePromoForRegistration } from "@/lib/queries/promo-codes";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
+import { recordSecurityEvent } from "@/lib/queries/security-events";
+import { clientIp } from "@/lib/rate-limit";
 
 /**
  * Stripe webhook.
@@ -32,6 +34,15 @@ export async function POST(req: NextRequest) {
   } catch {
     // Unsigned or tampered-with. Never retry-worthy, so answer 400 rather than
     // letting Stripe redeliver it for three days.
+    //
+    // Recorded rather than merely rejected: a run of these is either Stripe's
+    // signing secret having been rotated without the deployment following, or
+    // somebody trying to mark their own registration paid. Both need noticing,
+    // and neither leaves any other trace.
+    await recordSecurityEvent("webhook.bad_signature", {
+      ip: clientIp(req.headers),
+      detail: "stripe",
+    });
     return NextResponse.json({ error: "bad signature" }, { status: 400 });
   }
 
@@ -105,29 +116,10 @@ async function registrationForPaymentIntent(
 
 async function markPaid(registrationId: string | undefined) {
   if (!registrationId) return;
-  // Only a still-pending row moves. `status <> 'paid'` would also catch a
-  // cancelled one, and Stripe retries for three days - long enough for a
-  // redelivery to land after staff cancelled the booking by hand, or after
-  // checkout.session.expired already cancelled it and handed its code use back.
-  const res = await exec(
-    `UPDATE dtl_registrations SET status = 'paid'
-      WHERE id = ? AND status = 'pending_payment'`,
-    [registrationId]
-  );
-  // Already paid, or no longer pending - a redelivery, or a booking that was
-  // cancelled in the meantime. Either way nothing further to send.
-  if (res.affectedRows === 0) return;
-
-  const reg = await getRegistrationById(registrationId);
-  if (!reg) return;
-  try {
-    await sendRegistrationEmails(reg);
-  } catch (e) {
-    // The money is in and the row says paid. Failing the whole webhook here
-    // would have Stripe retry a payment that already succeeded, so the email
-    // is logged and dropped instead.
-    console.error("webhook email failed", registrationId, e);
-  }
+  // Shared with the confirmation page and the admin button, and guarded on the
+  // row still being pending - a redelivery, or a booking cancelled in the
+  // meantime, changes nothing and sends no second confirmation.
+  await markRegistrationPaid(registrationId);
 }
 
 async function cancelPending(registrationId: string | undefined) {

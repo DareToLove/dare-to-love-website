@@ -41,6 +41,7 @@ Secrets in `.env` (gitignored; template in `.env.example`). All keys required at
 - HST and the card processing fee are computed in `src/lib/tax.ts`, never by Stripe Tax, so the card and e-transfer paths can't quote different totals. The card fee is capped at **2.4%** by Visa/Mastercard surcharge rules - do not raise it. It is charged pre-HST because the fee is itself taxable.
 - The season schedule is transcribed from the club's master .docx into `scripts/data/schedule-2026-27.ts` - venues, times, prices, capacities, skill bands, every play date, cancellation and Dink & Dash night. Re-transcribe when a new master lands; don't hand-edit rows.
 - Email via Resend (`src/lib/email/`).
+- Security: public entry points (sign-in, code checks, seat holds, registration, partner autosave) go through `hitRateLimit()` in `src/lib/queries/rate-limit.ts`, which **fails open** - a DB blip must never close registration or lock staff out. Sign-ins, password changes, roster downloads and rejected webhook signatures are logged to `dtl_security_events` by `recordSecurityEvent()` and read at `/admin/security`; add the name to the `SecurityEventName` union first or nothing will query it. Setting `DATABASE_CA_CERT` to the Aiven project CA turns the MySQL connection from encrypted-but-unverified into verified.
 
 ## Conventions
 

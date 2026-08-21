@@ -81,6 +81,7 @@ export default async function AdminTodayPage({
                     <th className="px-4 py-2">Age</th>
                     <th className="px-4 py-2">Paid</th>
                     <th className="px-4 py-2">Phone</th>
+                    <th className="px-4 py-2">In an emergency</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -99,6 +100,11 @@ export default async function AdminTodayPage({
                     </span>
                   </td>
                       <td className="px-4 py-2">{p.phone}</td>
+                      <td className="px-4 py-2">
+                        {p.emergencyContact ?? (
+                          <span className="text-ink/50">Not on file</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -19,6 +19,15 @@ export interface RegistrationInput {
    */
   ageBracket?: AgeBracket;
   skillLevel: string;
+  /**
+   * Emergency contact. Required by the public form, optional on this type: admin
+   * phone entry and the CSV importer write registrations straight through
+   * `insertRegistration` without passing here, and the rows they carry - some of
+   * them years old - have never had one. Same escape hatch `dob` uses.
+   */
+  emergencyName?: string | null;
+  emergencyPhone?: string | null;
+  emergencyRelationship?: string | null;
   /** Drop-in code the player typed, worth free nights. */
   dropinCode?: string | null;
   /** Promo code the player typed, worth money off. */
@@ -30,6 +39,9 @@ export interface RegistrationInput {
   waiverAccepted: boolean;
   paymentMethod: "stripe" | "etransfer";
 }
+
+/** Digits only, so "(416) 555-0100" and "4165550100" compare equal. */
+const digits = (s: string) => s.replace(/\D/g, "");
 
 /** Returns null when valid, otherwise a user-facing error message. */
 export function validateRegistrationInput(
@@ -48,6 +60,19 @@ export function validateRegistrationInput(
   if (!i.skillLevel.trim()) return "Please choose your skill level.";
   if (priceKind === "dropin" && i.selectedDateIds.length < 1)
     return "Please pick at least one date for drop-in.";
+  const emergencyName = (i.emergencyName ?? "").trim();
+  const emergencyPhone = (i.emergencyPhone ?? "").trim();
+  const emergencyRelationship = (i.emergencyRelationship ?? "").trim();
+  if (!emergencyName) return "Please enter your emergency contact's name.";
+  if (digits(emergencyPhone).length < 10)
+    return "Please enter your emergency contact's phone number, with area code.";
+  if (!emergencyRelationship)
+    return "Please tell us how your emergency contact is related to you.";
+  // A contact who is reachable only on the phone in the player's own pocket is
+  // no contact at all. Usually a tabbing slip rather than a refusal, so the
+  // message says what to do rather than scolding.
+  if (digits(emergencyPhone) === digits(i.phone))
+    return "Your emergency contact needs a different phone number from your own.";
   if (!i.waiverAccepted) return "Please read and accept the waiver to register.";
   if (i.paymentMethod !== "stripe" && i.paymentMethod !== "etransfer")
     return "Please choose how you'd like to pay.";

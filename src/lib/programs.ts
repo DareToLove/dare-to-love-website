@@ -1,0 +1,64 @@
+/**
+ * How a program is shown in staff views.
+ *
+ * The admin calendar lists a night by its venue, and the club runs pickleball
+ * and basketball out of the same schools - so two identical "St. Francis
+ * Xavier" chips on one square were being read as a duplicate-row bug rather
+ * than as two different sports. The colour and the short label are what tell
+ * them apart at a glance.
+ *
+ * Classes are written out in full rather than composed at runtime: Tailwind v4
+ * scans source text, and a class built from a variable never reaches the
+ * stylesheet.
+ */
+export interface ProgramChip {
+  /** Full program name, for titles and tooltips. */
+  label: string;
+  /** Fits inside a calendar square beside the venue name. */
+  short: string;
+  /** Border + text colour for the chip. */
+  classes: string;
+}
+
+/**
+ * Each program owns a colour of its own rather than borrowing one from the
+ * brand palette: brand red already means "cancelled" on this grid, and a chip
+ * that shares a colour with a status reads as that status.
+ */
+const CHIPS: Record<string, ProgramChip> = {
+  pickleball: {
+    label: "Pickleball",
+    short: "PB",
+    classes: "border-program-pickleball text-program-pickleball",
+  },
+  basketball: {
+    label: "Basketball",
+    short: "BB",
+    classes: "border-program-basketball text-program-basketball",
+  },
+  badminton: {
+    label: "Badminton",
+    short: "BAD",
+    classes: "border-program-badminton text-program-badminton",
+  },
+  "summer-camp": {
+    label: "Summer Camp",
+    short: "CAMP",
+    classes: "border-program-camp text-program-camp",
+  },
+};
+
+/** Falls back to the slug itself so a new program still renders something true. */
+export function programChip(slug: string, name?: string): ProgramChip {
+  const known = CHIPS[slug];
+  if (known) return known;
+  const label = name?.trim() || slug;
+  return {
+    label,
+    short: label.slice(0, 4).toUpperCase(),
+    classes: "border-ink text-ink",
+  };
+}
+
+/** Every known program, for a calendar legend. */
+export const PROGRAM_CHIPS = Object.entries(CHIPS).map(([slug, chip]) => ({ slug, ...chip }));

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { q } from "@/lib/db/mysql";
 import { RowActions } from "@/components/RowActions";
 import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
+import { priceBreakdownForMethod } from "@/lib/tax";
 
 export const dynamic = "force-dynamic";
 
@@ -147,7 +148,7 @@ export default async function RegistrationsPage({
               <th className="px-2 py-2">Registered</th>
               <th className="px-2 py-2">Location</th>
               <th className="px-2 py-2">Package</th>
-              <th className="px-2 py-2">Amount</th>
+              <th className="px-2 py-2">Amount paid</th>
               <th className="px-2 py-2">Status</th>
               <th className="px-2 py-2">Ref</th>
               <th className="px-2 py-2">Actions</th>
@@ -165,7 +166,14 @@ export default async function RegistrationsPage({
                 </td>
                 <td className="px-2 py-3">{r.location_name}</td>
                 <td className="px-2 py-3">{r.package_label}</td>
-                <td className="px-2 py-3">${(r.amount_cents / 100).toFixed(2)}</td>
+                <td className="px-2 py-3 whitespace-nowrap">
+                  {/* The package alone is never what anyone was charged, so the
+                      row shows the with-tax total and how it was reached. */}
+                  <strong>{priceBreakdownForMethod(r.amount_cents, r.payment_method).total}</strong>
+                  <span className="block text-base text-ink/70">
+                    {priceBreakdownForMethod(r.amount_cents, r.payment_method).detail}
+                  </span>
+                </td>
                 <td className="px-2 py-3">
                   {r.status === "paid" && <span className="text-go font-bold">Paid</span>}
                   {r.status === "pending_payment" && (
@@ -176,6 +184,7 @@ export default async function RegistrationsPage({
                 <td className="px-2 py-3">{r.etransfer_ref ?? "-"}</td>
                 <td className="px-2 py-3">
                   <RowActions registrationId={r.id} status={r.status}
+                    paymentMethod={r.payment_method}
                     name={`${r.first_name} ${r.last_name}`} />
                 </td>
               </tr>

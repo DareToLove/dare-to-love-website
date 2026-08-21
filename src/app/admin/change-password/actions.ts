@@ -1,8 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getSupabaseServer, currentUser } from "@/lib/auth";
+import { getSupabaseServer, currentUser, requestActor } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/db/server";
+import { recordSecurityEvent } from "@/lib/queries/security-events";
 
 export async function setPassword(formData: FormData) {
   const password = String(formData.get("password") ?? "");
@@ -30,6 +31,32 @@ export async function setPassword(formData: FormData) {
     }
   );
   if (metadataError) redirect("/admin/change-password?error=save");
+
+  /**
+   * Every other session for this account ends here.
+   *
+   * Changing a password is what someone does when they think it is known - a
+   * shared laptop, a phone left at a venue, a suspicion. Leaving the old
+   * refresh tokens alive would make the change cosmetic: whoever held the
+   * stolen session would keep it, and the person who acted would believe they
+   * had fixed it. `others` and not `global`, so the tab doing the changing
+   * stays signed in and lands on the dashboard rather than back at the door.
+   */
+  const { error: signOutError } = await supa.auth.signOut({ scope: "others" });
+  if (signOutError) {
+    // Not worth failing the change over - the new password is already in force.
+    // Worth recording, because it means an old session may have survived.
+    console.error("could not end other sessions", String(signOutError));
+  }
+
+  const actor = await requestActor();
+  await recordSecurityEvent("password.changed", {
+    actorEmail: userData.user.email ?? null,
+    actorUserId: userData.user.id,
+    ip: actor.ip,
+    userAgent: actor.userAgent,
+    detail: signOutError ? "other sessions may have survived" : "other sessions ended",
+  });
 
   const u = await currentUser();
   redirect(u?.role === "vendor" ? "/vendor" : "/admin");

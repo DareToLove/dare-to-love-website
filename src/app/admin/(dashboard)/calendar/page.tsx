@@ -3,6 +3,9 @@ import { q } from "@/lib/db/mysql";
 import { updateSession, updatePriceOption } from "./actions";
 import { CalendarEventButton } from "@/components/admin/CalendarEventButton";
 import { formatTime } from "@/lib/queries/locations";
+import { loadCapacityRegs } from "@/lib/queries/capacity-db";
+import { countRegistrationsByDate } from "@/lib/capacity";
+import { programChip, PROGRAM_CHIPS } from "@/lib/programs";
 import {
   WEEKDAY_LABELS,
   monthGrid,
@@ -25,6 +28,8 @@ interface SessionRow {
   capacity: number | null;
   location_name: string;
   default_capacity: number;
+  program_slug: string;
+  program_name: string;
 }
 interface DateRow {
   id: string;
@@ -37,6 +42,8 @@ interface DateRow {
   end_time: string;
   /** 1 when this night carries its own time. */
   moved: number;
+  program_slug: string;
+  program_name: string;
 }
 interface PriceRow {
   id: string;
@@ -56,8 +63,11 @@ export default async function CalendarPage({
 
   const sessions = await q<SessionRow>(
     `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
-            s.capacity, l.name AS location_name, l.defaultCapacity AS default_capacity
-       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
+            s.capacity, l.name AS location_name, l.defaultCapacity AS default_capacity,
+            p.slug AS program_slug, p.name AS program_name
+       FROM dtl_sessions s
+       JOIN dtl_locations l ON l.id = s.locationId
+       JOIN dtl_programs p ON p.id = s.programId
       WHERE s.active = 1 ORDER BY l.name, s.weekday`
   );
 
@@ -79,10 +89,12 @@ export default async function CalendarPage({
             d.playDate AS play_date, d.status, l.name AS location_name,
             COALESCE(d.startTime, s.startTime) AS start_time,
             COALESCE(d.endTime, s.endTime) AS end_time,
-            (d.startTime IS NOT NULL) AS moved
+            (d.startTime IS NOT NULL) AS moved,
+            p.slug AS program_slug, p.name AS program_name
        FROM dtl_session_dates d
        JOIN dtl_sessions s ON s.id = d.sessionId
-       JOIN dtl_locations l ON l.id = s.locationId`;
+       JOIN dtl_locations l ON l.id = s.locationId
+       JOIN dtl_programs p ON p.id = s.programId`;
 
   const dates = selected
     ? await q<DateRow>(`${DATE_SELECT} WHERE d.sessionId = ? ORDER BY d.playDate, start_time`, [
@@ -105,6 +117,24 @@ export default async function CalendarPage({
   const next = monthKey ? shiftMonth(monthKey, 1) : "";
   const inMonth = dates.filter((d) => monthOf(d.play_date) === monthKey);
   const cancelledCount = inMonth.filter((d) => d.status !== "available").length;
+
+  // Head count per night, so staff can see how full a court is without opening
+  // every square. Counted from the same registrations the booking page counts
+  // against capacity, minus seat holds - a stranger mid-form is not somebody
+  // the club can expect at the gym.
+  const capacityRegs = await loadCapacityRegs(sessions.map((s) => s.id));
+  const countByDate = new Map<string, number>();
+  const capacityBySession = new Map<string, number>();
+  for (const session of sessions) {
+    capacityBySession.set(session.id, session.capacity ?? session.default_capacity);
+    const own = dates.filter((d) => d.session_id === session.id);
+    if (own.length === 0) continue;
+    const counts = countRegistrationsByDate(
+      capacityRegs.filter((r) => r.session_id === session.id),
+      own
+    );
+    for (const [dateId, count] of counts) countByDate.set(dateId, count);
+  }
 
   const prices = selected
     ? await q<PriceRow>(
@@ -161,9 +191,19 @@ export default async function CalendarPage({
 
       <p className="text-lg mb-4">
         {inMonth.length} {inMonth.length === 1 ? "session" : "sessions"} this month
-        {cancelledCount > 0 && `, ${cancelledCount} cancelled`}. Tap one to see who&rsquo;s coming,
-        change the time, or cancel it.
+        {cancelledCount > 0 && `, ${cancelledCount} cancelled`}. Each chip shows the head count
+        against capacity. Tap one to see who&rsquo;s coming, change the time, or cancel it.
       </p>
+
+      {/* Two sports run out of the same schools, so a venue name on its own
+          reads as a duplicate row. The colour is what tells them apart. */}
+      <ul className="mb-4 flex flex-wrap items-center gap-3 text-base">
+        {PROGRAM_CHIPS.map((chip) => (
+          <li key={chip.slug} className={`border-2 px-2 py-1 font-bold ${chip.classes}`}>
+            {chip.short} · {chip.label}
+          </li>
+        ))}
+      </ul>
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-3xl border-2 border-ink table-fixed">
@@ -199,6 +239,9 @@ export default async function CalendarPage({
                                     endTime: entry.end_time.slice(0, 5),
                                     cancelled: entry.status !== "available",
                                     moved: Boolean(entry.moved),
+                                    program: programChip(entry.program_slug, entry.program_name),
+                                    registered: countByDate.get(entry.id) ?? 0,
+                                    capacity: capacityBySession.get(entry.session_id) ?? 0,
                                   }}
                                 />
                               </li>
@@ -255,7 +298,9 @@ export default async function CalendarPage({
                     className="w-full min-h-12 border-2 border-ink px-2 text-lg" />
                 </div>
                 <div>
-                  <label className="block font-bold" htmlFor={`amt-${p.id}`}>Price ($)</label>
+                  <label className="block font-bold" htmlFor={`amt-${p.id}`}>
+                    Price ($, before HST)
+                  </label>
                   <input id={`amt-${p.id}`} name="amountDollars" type="number" step="0.01" min={0}
                     defaultValue={(p.amount_cents / 100).toFixed(2)}
                     className="min-h-12 border-2 border-ink px-2 text-lg w-28" />

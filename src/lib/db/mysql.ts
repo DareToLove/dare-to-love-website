@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeCaCert } from "@/lib/db-ssl";
 import mysql, {
   type Pool,
   type PoolConnection,
@@ -7,6 +8,28 @@ import mysql, {
 } from "mysql2/promise";
 
 let pool: Pool | null = null;
+
+/**
+ * Aiven requires TLS either way; the question is whether we check who answered.
+ *
+ * With DATABASE_CA_CERT set we verify the server against Aiven's project CA,
+ * so a machine that intercepted the connection cannot pass itself off as the
+ * database. Without it we still encrypt, but accept whatever certificate is
+ * offered - which is why the fallback says so out loud on every cold start.
+ *
+ * It falls back rather than refusing to start: a missing or fat-fingered
+ * variable should cost us a security property, not take the club's booking site
+ * offline mid-season.
+ */
+function tlsConfig(): { ca?: string; rejectUnauthorized: boolean } {
+  const ca = normalizeCaCert(process.env.DATABASE_CA_CERT);
+  if (ca) return { ca, rejectUnauthorized: true };
+  console.warn(
+    "DATABASE_CA_CERT is not set: the MySQL connection is encrypted but the " +
+      "server certificate is not verified. Paste the Aiven CA to fix this."
+  );
+  return { rejectUnauthorized: false };
+}
 
 /**
  * Lazy connection pool for the shared PKLball+ Aiven MySQL database, where
@@ -33,9 +56,7 @@ export function getMysql(): Pool {
       user: decodeURIComponent(u.username),
       password: decodeURIComponent(u.password),
       database: u.pathname.replace(/^\//, ""),
-      // Aiven requires TLS. rejectUnauthorized:false accepts their cert without
-      // pinning the CA. Fine to launch; pin the Aiven CA later for stricter auth.
-      ssl: { rejectUnauthorized: false },
+      ssl: tlsConfig(),
       connectionLimit: 5,
       // DATE/TIME/TIMESTAMP come back as strings ('2026-09-01', '18:15:00'),
       // matching the ISO strings the app got from Supabase.

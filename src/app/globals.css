@@ -18,6 +18,14 @@
   --sun: #e6b84f; /* the one accent, muted gold, softer than pure amber */
   --go-green: #1e8e5a; /* success / availability */
 
+  /* One colour per program, for the admin calendar only - staff read that grid
+     with three sports in a day cell. Each is dark enough to pass AA as text on
+     white, because the chips are outline-and-text, not filled. */
+  --program-pickleball: #1e8e5a; /* the go green: pickleball is the main program */
+  --program-basketball: #c2410c; /* orange */
+  --program-badminton: #1d6fa5; /* blue */
+  --program-camp: #7a3ba8; /* purple */
+
   /* Header height at the 18px root: min-h-12 tallest child (Register button /
      menu button = 3rem = 54px) + py-2 (18px) + 2px bottom border = 74px. Sticky
      elements below the header offset by this so they can't drift apart. */
@@ -40,6 +48,10 @@
   --color-court: var(--court);
   --color-sun: var(--sun);
   --color-go: var(--go-green);
+  --color-program-pickleball: var(--program-pickleball);
+  --color-program-basketball: var(--program-basketball);
+  --color-program-badminton: var(--program-badminton);
+  --color-program-camp: var(--program-camp);
   --font-sans: var(--font-montserrat);
   --font-display: var(--font-archivo-black);
   --font-nav: var(--font-jost);

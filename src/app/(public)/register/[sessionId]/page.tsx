@@ -9,6 +9,7 @@ import { heldByDate } from "@/lib/queries/holds";
 import { todayToronto } from "@/lib/dates";
 import { bookingUnitLabel, isPriceOptionOnSale } from "@/lib/pricing";
 import { formatTime } from "@/lib/queries/locations";
+import { publicSkillBand } from "@/lib/skill-band";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
 import type { CourtInfo } from "@/components/BookingSummary";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
@@ -130,7 +131,9 @@ export default async function RegisterPage({
     address: session.loc_address,
     entryNotes: session.loc_entry_notes ?? null,
     spotsLeft: nextAvailable?.spotsLeft ?? 0,
-    skillLevel: session.skill_level,
+    // The stored band is the club's internal rating shorthand; the page says
+    // what it means to a player who has never been rated.
+    skillLevel: publicSkillBand(session.skill_level),
     courtNotes: session.court_notes,
   };
 

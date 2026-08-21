@@ -2,6 +2,7 @@ import "server-only";
 import { q, one } from "@/lib/db/mysql";
 import { formatTime } from "@/lib/queries/locations";
 import type { PaymentMethod, RegistrationStatus } from "@/lib/db/types";
+import { formatEmergencyContact } from "@/lib/emergency-contact";
 
 export interface RosterPlayer {
   registrationId: string;
@@ -12,6 +13,14 @@ export interface RosterPlayer {
   method: PaymentMethod;
   phone: string;
   ageBracket: string;
+  /**
+   * Who to call if this player gets hurt, already formatted for display, or null
+   * when the registration predates the form asking - see
+   * 0018_participant_details.sql. Carried on the roster because the side of a
+   * gym at 9pm is the one place it is ever needed and the one place nobody can
+   * go looking it up.
+   */
+  emergencyContact: string | null;
 }
 
 export interface LocationRoster {
@@ -62,6 +71,9 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
     payment_method: string;
     phone: string;
     age_bracket: string;
+    emergency_name: string | null;
+    emergency_phone: string | null;
+    emergency_relationship: string | null;
     kind: string;
     window_start: string | null;
     window_end: string | null;
@@ -70,13 +82,21 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
     `SELECT CAST(r.id AS CHAR) AS id, r.firstName AS first_name, r.lastName AS last_name,
             r.email, r.skillLevel AS skill_level,
             r.status, r.paymentMethod AS payment_method, r.phone, r.ageBracket AS age_bracket,
+            pd.emergencyName AS emergency_name, pd.emergencyPhone AS emergency_phone,
+            pd.emergencyRelationship AS emergency_relationship,
             po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
             GROUP_CONCAT(rd.sessionDateId) AS date_ids
        FROM dtl_registrations r
        JOIN dtl_price_options po ON po.id = r.priceOptionId
        LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
+       -- LEFT: most rows written before 2026-08-19 have no contact on file, and
+       -- they must still appear on the roster the coach carries.
+       LEFT JOIN dtl_participant_details pd ON pd.registrationId = r.id
       WHERE r.sessionId = ? AND r.status <> 'cancelled'
-      GROUP BY r.id, po.kind, po.windowStart, po.windowEnd`,
+      -- The pd columns are listed rather than left to functional dependency on
+      -- r.id: ONLY_FULL_GROUP_BY does not always infer it across a LEFT JOIN.
+      GROUP BY r.id, po.kind, po.windowStart, po.windowEnd,
+               pd.emergencyName, pd.emergencyPhone, pd.emergencyRelationship`,
     [date.session_id]
   );
 
@@ -99,6 +119,11 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
       method: r.payment_method as PaymentMethod,
       phone: r.phone,
       ageBracket: r.age_bracket,
+      emergencyContact: formatEmergencyContact({
+        name: r.emergency_name,
+        phone: r.emergency_phone,
+        relationship: r.emergency_relationship,
+      }),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -1,3 +1,11 @@
+// ─── SIDELINED 2026-08-19 ───────────────────────────────────────────────────
+// Part of the "Lock It In!" 2027 camp promotion, which ended Saturday,
+// August 15 2026 at 11:00 am. Its only consumer, /lock-it-in, now returns
+// notFound(); see the notice at the top of app/(public)/lock-it-in/page.tsx for
+// how to bring the whole thing back. Kept as-is, with its tests still running,
+// so the countdown clock survives intact until then.
+// ────────────────────────────────────────────────────────────────────────────
+
 "use client";
 
 import { countdownParts, isLockInOpen, type Countdown } from "@/lib/camp-2027";

@@ -3,6 +3,7 @@ import { ageBracketBreakdown, revenueByLocation } from "@/lib/queries/reports-pu
 import { AGE_BRACKETS } from "@/lib/db/types";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { formatDateLong, todayToronto } from "@/lib/dates";
+import { totalWithHstCents } from "@/lib/tax";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,10 @@ export default async function ReportsPage() {
           <thead>
             <tr className="text-left border-b-2 border-ink">
               <th className="py-2">Location</th>
-              <th className="py-2 text-right">Revenue</th>
+              {/* Both figures: the club books revenue before tax, but the
+                  collected column is what actually came in. */}
+              <th className="py-2 text-right">Before HST</th>
+              <th className="py-2 text-right">Collected (with HST)</th>
             </tr>
           </thead>
           <tbody>
@@ -89,6 +93,9 @@ export default async function ReportsPage() {
               <tr key={r.location} className="border-b border-ink/15">
                 <td className="py-2">{r.location}</td>
                 <td className="py-2 text-right">${(r.totalCents / 100).toFixed(2)}</td>
+                <td className="py-2 text-right">
+                  ${(totalWithHstCents(r.totalCents) / 100).toFixed(2)}
+                </td>
               </tr>
             ))}
           </tbody>

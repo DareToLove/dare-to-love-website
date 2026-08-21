@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { bandFloor, publicSkillBand } from "./skill-band";
+
+describe("bandFloor", () => {
+  it("reads the low end of a range", () => {
+    expect(bandFloor("2.0-3.5")).toBe(2);
+    expect(bandFloor("2.5-3.75")).toBe(2.5);
+    expect(bandFloor("3.5+")).toBe(3.5);
+  });
+
+  it("returns null for a wording-only band", () => {
+    expect(bandFloor("All")).toBeNull();
+    expect(bandFloor("Open")).toBeNull();
+  });
+});
+
+describe("publicSkillBand", () => {
+  it("calls an ungated night open", () => {
+    // St. Francis Xavier Mondays - the band Lillian flagged as internal.
+    expect(publicSkillBand("2.0-3.5")).toBe("Open - all levels welcome");
+    expect(publicSkillBand("All")).toBe("Open - all levels welcome");
+    expect(publicSkillBand("Open")).toBe("Open - all levels welcome");
+    expect(publicSkillBand("2.5-3.5+")).toBe("Open - all levels welcome");
+  });
+
+  it("keeps a real floor visible", () => {
+    expect(publicSkillBand("3.5+")).toBe("Open to 3.5+ players");
+    expect(publicSkillBand("3.0-4.0")).toBe("Open to 3+ players");
+  });
+
+  it("says nothing when the band is blank", () => {
+    expect(publicSkillBand("")).toBe("");
+    expect(publicSkillBand("   ")).toBe("");
+  });
+});

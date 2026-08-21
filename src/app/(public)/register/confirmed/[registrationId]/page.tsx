@@ -5,6 +5,7 @@ import {
   getRegistrationByConfirmationToken,
   sessionSummaryFor,
 } from "@/lib/queries/registrations";
+import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
 import { Button } from "@/components/Button";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
@@ -21,8 +22,13 @@ export default async function ConfirmedPage({
   params: Promise<{ registrationId: string }>;
 }) {
   const { registrationId: confirmationToken } = await params;
-  const reg = await getRegistrationByConfirmationToken(confirmationToken);
-  if (!reg) notFound();
+  const found = await getRegistrationByConfirmationToken(confirmationToken);
+  if (!found) notFound();
+  // Stripe sends the player here the moment checkout succeeds, which can beat
+  // the webhook - and if the webhook never arrives at all, the booking would
+  // sit pending with the money already taken. Asking Stripe directly settles
+  // it here; it can only ever confirm what Stripe already says was paid.
+  const reg = (await reconcileStripePayment(found.id)) ?? found;
   const summary = await sessionSummaryFor(reg);
   if (!summary) notFound();
 
@@ -30,8 +36,8 @@ export default async function ConfirmedPage({
   // so the receipt has to be told which way this one was paid.
   const money = formatPriceForMethod(reg.amount_cents, reg.payment_method);
   const isPendingEtransfer = reg.status === "pending_payment" && reg.payment_method === "etransfer";
-  // Stripe redirects here the moment checkout succeeds, which can beat the
-  // webhook that marks the row paid.
+  // Still pending after the reconcile above: a delayed payment method that
+  // has not settled yet, or Stripe being unreachable.
   const isProcessingCard = reg.status === "pending_payment" && reg.payment_method === "stripe";
 
   return (

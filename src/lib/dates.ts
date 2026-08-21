@@ -31,7 +31,7 @@ export function formatDateLong(iso: string): string {
 }
 
 /** A MySQL TIMESTAMP string ('2026-07-31 02:51:56') as a real UTC Date. */
-function parseUtcTimestamp(utc: string): Date {
+export function parseUtcTimestamp(utc: string): Date {
   const s = utc.replace(" ", "T");
   return new Date(s.endsWith("Z") ? s : s + "Z");
 }

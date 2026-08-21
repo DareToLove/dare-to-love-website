@@ -9,7 +9,7 @@ export interface CourtInfo {
   address: string;
   entryNotes: string | null;
   spotsLeft: number;
-  /** Skill band the night is pitched at, e.g. "2.0-3.5+", "All". */
+  /** Who the night is for, in the wording players see - see skill-band.ts. */
   skillLevel: string;
   /** Gyms and court count the venue opens, e.g. "Gyms ABC; 6-9 courts". */
   courtNotes: string;
@@ -49,7 +49,7 @@ export function BookingSummary({
       {court.courtNotes && <p className="text-lg text-ink/70">{court.courtNotes}</p>}
       {court.skillLevel && (
         <p className="mt-2 text-lg">
-          <span className="font-bold">Level:</span> {court.skillLevel}
+          <span className="font-bold">Who plays:</span> {court.skillLevel}
         </p>
       )}
       <div className="mt-2">
@@ -65,6 +65,9 @@ export function BookingSummary({
             <strong>
               {formatMoney(selection.packageCents)}
               {selection.packagePerNight ? `/${unit}` : ""}
+              {selection.packageCents > 0 && (
+                <span className="text-base font-normal"> + tax</span>
+              )}
             </strong>
           </div>
           {selection.packagePerNight &&

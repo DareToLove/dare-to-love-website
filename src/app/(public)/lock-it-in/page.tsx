@@ -1,4 +1,25 @@
+// ─── SIDELINED 2026-08-19 ───────────────────────────────────────────────────
+// The 48-hour "Lock It In!" special ended Saturday, August 15 2026 at 11:00 am,
+// so this route now returns notFound() (see the default export at the bottom).
+//
+// Nothing here is deleted. The rates, the copy and the access-code gate are the
+// club's, transcribed from their material, and the next camp push will most
+// likely reuse them rather than start over. The live component is preserved
+// below as `LockItInPageSidelined`.
+//
+// To bring it back:
+//   1. Delete the notFound() default export at the bottom of this file.
+//   2. Rename `LockItInPageSidelined` back to `LockItInPage` and make it the
+//      default export again.
+//   3. Update DEADLINE_LABEL below and the window dates in lib/camp-2027.ts.
+//
+// Related files carrying the same notice: components/LockInCountdown.tsx,
+// lib/camp-2027.ts, lib/camp-access.ts. Their tests still run and still pass -
+// the promo stays provably intact for whenever it is switched back on.
+// ────────────────────────────────────────────────────────────────────────────
+
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Button } from "@/components/Button";
 import { LockInCountdown } from "@/components/LockInCountdown";
 import { PageHero } from "@/components/PageHero";
@@ -220,7 +241,7 @@ function AccessGate({ wrongCode }: { wrongCode: boolean }) {
   );
 }
 
-export default async function LockItInPage({
+export async function LockItInPageSidelined({
   searchParams,
 }: {
   searchParams: Promise<{ code?: string | string[] }>;
@@ -543,4 +564,11 @@ export default async function LockItInPage({
       </section>
     </>
   );
+}
+
+// The promotion is over; see the SIDELINED notice at the top of this file.
+// Returning notFound() rather than deleting the route means an old shared link
+// gets the site's ordinary 404 instead of a live page quoting expired rates.
+export default function LockItInRouteSidelined() {
+  notFound();
 }

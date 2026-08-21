@@ -7,9 +7,11 @@ import {
 } from "@/lib/queries/members";
 import { createMemberNote, removeMemberNote } from "../actions";
 import { formatMoney } from "@/lib/money";
+import { priceBreakdownForMethod } from "@/lib/tax";
 import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/dates";
 import { ageOn } from "@/lib/dob";
 import { MEMBER_NOTE_KINDS, type MemberNoteKind } from "@/lib/db/types";
+import { normalizeEmail, normalizeName } from "@/lib/member-key";
 
 export const dynamic = "force-dynamic";
 
@@ -24,18 +26,22 @@ export default async function MemberPage({
   searchParams,
 }: {
   params: Promise<{ email: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ name?: string; error?: string }>;
 }) {
   const { email: raw } = await params;
-  const { error } = await searchParams;
-  const email = decodeURIComponent(raw).toLowerCase();
+  const { name: nameParam, error } = await searchParams;
+  const email = normalizeEmail(decodeURIComponent(raw));
+  // The address alone is a household, not a person: a parent books each of
+  // their kids on it. Without a name there is nobody to show.
+  const name = normalizeName(nameParam ?? "");
+  if (!name) notFound();
 
-  const member = await getMember(email);
+  const member = await getMember(email, name);
   if (!member) notFound();
 
   const [registrations, notes] = await Promise.all([
-    getMemberRegistrations(email),
-    getMemberNotes(email),
+    getMemberRegistrations(email, name),
+    getMemberNotes(email, name),
   ]);
   const age = member.dob ? ageOn(member.dob, todayToronto()) : null;
 
@@ -60,9 +66,12 @@ export default async function MemberPage({
       <p className="text-lg mt-2">
         <strong>{member.registrations}</strong> bookings at {member.locations}
         {member.cancelled > 0 && ` (${member.cancelled} cancelled)`} ·{" "}
-        {formatMoney(member.paid_cents)} paid
+        {formatMoney(member.paid_cents)} paid before HST
         {member.owing_cents > 0 && (
-          <strong className="text-brand"> · {formatMoney(member.owing_cents)} outstanding</strong>
+          <strong className="text-brand">
+            {" "}
+            · {formatMoney(member.owing_cents)} outstanding before HST
+          </strong>
         )}
       </p>
       <p className="text-base text-ink/70">
@@ -85,6 +94,7 @@ export default async function MemberPage({
 
       <form action={createMemberNote} className="border-2 border-ink p-4 mb-6">
         <input type="hidden" name="memberEmail" value={member.email} />
+        <input type="hidden" name="memberName" value={member.name_key} />
         <div className="mb-3">
           <label className="block font-bold text-lg mb-1" htmlFor="body">Note</label>
           <textarea id="body" name="body" rows={3} required
@@ -112,6 +122,10 @@ export default async function MemberPage({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <strong className="text-lg">
                 {MEMBER_NOTE_KINDS.find((k) => k.value === n.kind)?.label ?? n.kind}
+                {/* Written before notes knew which person they were about. */}
+                {n.member_name === "" && (
+                  <span className="font-normal text-base text-ink/70"> · everyone at this address</span>
+                )}
               </strong>
               <span className="text-base text-ink/70">
                 {formatTimestampToronto(n.created_at)}
@@ -122,6 +136,7 @@ export default async function MemberPage({
             <form action={removeMemberNote} className="mt-2">
               <input type="hidden" name="noteId" value={n.id} />
               <input type="hidden" name="memberEmail" value={member.email} />
+              <input type="hidden" name="memberName" value={member.name_key} />
               <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
                 Delete
               </button>
@@ -137,7 +152,7 @@ export default async function MemberPage({
         <table className="w-full min-w-3xl border-2 border-ink">
           <thead>
             <tr>
-              {["Package", "Amount", "Status", "Booked", "Nights"].map((h) => (
+              {["Package", "Amount paid", "Status", "Booked", "Nights"].map((h) => (
                 <th key={h} className="border border-ink bg-ink text-white p-2 text-lg text-left">
                   {h}
                 </th>
@@ -151,7 +166,12 @@ export default async function MemberPage({
                   <strong>{r.location}</strong>
                   <span className="block text-base text-ink/70">{r.package_label}</span>
                 </td>
-                <td className="border border-ink p-2 text-lg">{formatMoney(r.amount_cents)}</td>
+                <td className="border border-ink p-2 text-lg whitespace-nowrap">
+                  <strong>{priceBreakdownForMethod(r.amount_cents, r.payment_method).total}</strong>
+                  <span className="block text-base text-ink/70">
+                    {priceBreakdownForMethod(r.amount_cents, r.payment_method).detail}
+                  </span>
+                </td>
                 <td className="border border-ink p-2 text-lg">
                   {r.status === "paid"
                     ? "Paid"

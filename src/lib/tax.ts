@@ -110,3 +110,32 @@ export function formatCardFeeNote(subtotalCents: number): string {
   if (cardFeeCents(subtotalCents) === 0) return "";
   return "Card payments add a 2.4% processing fee. The exact total, with HST, is shown on the secure checkout page before you pay. E-transfer has no fee.";
 }
+
+/**
+ * A price split into the big number and the small print, for tables.
+ *
+ * Staff tables were showing the package alone, which is not what anybody paid -
+ * the club's rule is that a price is never displayed without its tax beside it.
+ * `total` is what left the payer's account; `detail` says how it got there.
+ */
+export interface PriceBreakdown {
+  total: string;
+  detail: string;
+}
+
+export function priceBreakdownForMethod(
+  subtotalCents: number,
+  paymentMethod: string
+): PriceBreakdown {
+  if (subtotalCents === 0) return { total: "Free", detail: "" };
+  if (paymentMethod !== "stripe") {
+    return {
+      total: dollars(totalWithHstCents(subtotalCents)),
+      detail: `${dollars(subtotalCents)} + HST`,
+    };
+  }
+  return {
+    total: dollars(cardTotalCents(subtotalCents)),
+    detail: `${dollars(subtotalCents)} + ${dollars(cardFeeCents(subtotalCents))} card fee + HST`,
+  };
+}

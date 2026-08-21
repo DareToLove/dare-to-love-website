@@ -5,6 +5,18 @@ import { q, one } from "@/lib/db/mysql";
 import { parseImportCsv } from "@/lib/import";
 import { insertRegistration } from "@/lib/queries/registrations";
 
+/**
+ * Ceilings on one import.
+ *
+ * The CSV arrives as a string in a Server Action, so Next's 1 MB body limit is
+ * the only thing that was standing between a mis-selected file - a database
+ * dump, a photo renamed .csv - and a loop doing an INSERT per line against the
+ * shared database. These are far above any roster the club will ever import:
+ * the biggest season is a few hundred players.
+ */
+const MAX_CSV_BYTES = 512 * 1024;
+const MAX_CSV_ROWS = 2_000;
+
 export interface ImportSummary {
   imported: number;
   skipped: string[];
@@ -13,7 +25,25 @@ export interface ImportSummary {
 
 export async function runImport(csvText: string): Promise<ImportSummary> {
   await requireRole("admin");
+
+  if (Buffer.byteLength(csvText, "utf8") > MAX_CSV_BYTES) {
+    return {
+      imported: 0,
+      skipped: [],
+      errors: [
+        `That file is larger than ${Math.round(MAX_CSV_BYTES / 1024)} KB. Check you picked the roster CSV, and split it if it really is that big.`,
+      ],
+    };
+  }
+
   const { rows, errors } = parseImportCsv(csvText);
+  if (rows.length > MAX_CSV_ROWS) {
+    return {
+      imported: 0,
+      skipped: [],
+      errors: [`That file has ${rows.length} rows; the limit is ${MAX_CSV_ROWS}. Split it and import in parts.`],
+    };
+  }
   const skipped: string[] = [];
   let imported = 0;
 

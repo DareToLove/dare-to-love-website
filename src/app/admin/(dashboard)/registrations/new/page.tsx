@@ -1,6 +1,7 @@
 import { q } from "@/lib/db/mysql";
 import { createManualRegistration } from "../actions";
 import { AGE_BRACKETS, SKILL_LEVELS } from "@/lib/db/types";
+import { formatSubtotalPlusHst } from "@/lib/tax";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +102,7 @@ export default async function NewRegistrationPage({
                 .filter((p) => p.session_id === s.id && p.kind !== "dropin")
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {s.location_name}, {p.label} (${(p.amount_cents / 100).toFixed(0)})
+                    {s.location_name}, {p.label} ({formatSubtotalPlusHst(p.amount_cents)})
                   </option>
                 ))
             )}

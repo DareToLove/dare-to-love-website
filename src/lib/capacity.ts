@@ -68,6 +68,36 @@ export function computeSpotsByDate(
 }
 
 /**
+ * How many people each date has on it - the head count staff want on the
+ * calendar, as opposed to `computeSpotsByDate`'s answer to "can this still be
+ * booked". Live seat holds are deliberately not counted: a stranger halfway
+ * through the form is not somebody the club can expect at the gym.
+ */
+export function countRegistrationsByDate(
+  regs: RegForCapacity[],
+  dates: { id: string; play_date: string }[]
+): Map<string, number> {
+  const windows: { start: string | null; end: string | null }[] = [];
+  const dropinByDate = new Map<string, number>();
+  for (const r of regs) {
+    if (r.kind === "dropin") {
+      for (const id of r.dateIds) dropinByDate.set(id, (dropinByDate.get(id) ?? 0) + 1);
+    } else {
+      windows.push({ start: r.window_start, end: r.window_end });
+    }
+  }
+  const out = new Map<string, number>();
+  for (const d of dates) {
+    let count = dropinByDate.get(d.id) ?? 0;
+    for (const w of windows) {
+      if ((!w.start || w.start <= d.play_date) && (!w.end || w.end >= d.play_date)) count++;
+    }
+    out.set(d.id, count);
+  }
+  return out;
+}
+
+/**
  * Maps a Supabase registrations join row (price_options + registration_dates)
  * to RegForCapacity. Centralizes the one unavoidable cast for the FK join,
  * which Supabase types as object-or-array depending on inference.

@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser } from "@/lib/auth";
+import { currentUser, requestActor } from "@/lib/auth";
+import { csvCell } from "@/lib/csv";
+import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { q } from "@/lib/db/mysql";
 import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
-
-function csvCell(v: unknown): string {
-  const s = String(v ?? "");
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 export async function GET(req: NextRequest) {
   const u = await currentUser();
@@ -81,6 +78,29 @@ export async function GET(req: NextRequest) {
     ].map(csvCell).join(",")
   );
   const csv = [header.join(","), ...rows].join("\r\n");
+
+  // This is the one route that hands a copy of the member list - names, phone
+  // numbers, children's dates of birth - to a file that leaves the building.
+  // Logged after the rows are counted, so the record says how much left.
+  const actor = await requestActor();
+  await recordSecurityEvent("export.registrations", {
+    actorEmail: u.email,
+    actorUserId: u.userId,
+    ip: actor.ip,
+    userAgent: actor.userAgent,
+    // The filters, never the search term itself: that is a member's name or
+    // email, and the log is not the place for a second copy of one.
+    detail: [
+      `${regs.length} rows`,
+      status ? `status=${status}` : null,
+      session ? `session=${session}` : null,
+      from ? `from=${from}` : null,
+      to ? `to=${to}` : null,
+      search ? "filtered by search" : null,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  });
 
   return new NextResponse(csv, {
     headers: {

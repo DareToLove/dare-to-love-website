@@ -1,18 +1,37 @@
 "use client";
 
-import { markPaid, cancelRegistration } from "@/app/admin/(dashboard)/registrations/actions";
+import {
+  markPaid,
+  cancelRegistration,
+  checkCardPayment,
+} from "@/app/admin/(dashboard)/registrations/actions";
 
 export function RowActions({
   registrationId,
   status,
   name,
+  paymentMethod,
 }: {
   registrationId: string;
   status: string;
   name: string;
+  /** "stripe" rows get a Stripe re-check instead of a judgement call. */
+  paymentMethod?: string;
 }) {
   return (
     <div className="flex gap-2">
+      {status === "pending_payment" && paymentMethod === "stripe" && (
+        // The webhook usually does this. When it has not - endpoint not
+        // configured yet, signing secret rotated, Stripe running behind - this
+        // asks Stripe directly rather than leaving staff to guess from a bank
+        // statement.
+        <form action={checkCardPayment}>
+          <input type="hidden" name="registrationId" value={registrationId} />
+          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
+            Check card
+          </button>
+        </form>
+      )}
       {status === "pending_payment" && (
         <form
           action={markPaid}
