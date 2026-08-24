@@ -108,8 +108,9 @@ is: "grandmother", "aunt" and "foster parent" all have to fit.
 
 ### Add-ons
 
-Camp advertises early drop-off and late pick-up as extras. They are priced
-options on the camp session, not a new concept:
+Camp sells early drop-off as an extra (late pick-up is not an extra — it is
+which package the family buys; see "What camp actually sells"). It is a priced
+option on the camp session, not a new concept:
 
 ```sql
 ALTER TABLE dtl_price_options
@@ -137,18 +138,50 @@ continues to need only the parent delete.
 ### Capacity and dates
 
 A camp week is not a new entity. `dtl_session_dates` is reseeded to hold every
-camp weekday (Monday through Friday) rather than Mondays only, and a full-week
-purchase writes that week's five rows into `dtl_registration_dates` exactly as a
-drop-in purchase writes the nights it bought.
+camp weekday (Monday through Friday) rather than Mondays only, and a purchase
+writes every day it covers into `dtl_registration_dates` exactly as a drop-in
+purchase writes the nights it bought.
 
 This means per-day capacity is honest — a Thursday can fill while Monday has
-room — and `src/lib/capacity.ts` needs no new concept.
+room — and `src/lib/capacity.ts` needs no new concept. It also means the roster
+for any given camp day is a query that already exists.
 
 It does require the camp session dates to be rewritten, and `npm run seed` is
 not the way to do it: seed wipes every real registration in the database along
 with the schedule. The camp dates are rewritten by a targeted script in the
 manner of `scripts/backfill-geo.ts` — insert the missing weekdays for camp
 sessions, touch nothing else, safe to rerun.
+
+## What camp actually sells
+
+The club does not sell camp by the week. `src/lib/camp-2027.ts` holds the rates
+transcribed from their 2027 flyer, and the unit of sale is the summer:
+
+| Package | Dates | Hours | Regular 2027 rate |
+|---|---|---|---|
+| 5 weeks | July 5 – Aug. 6, 2027 | 9:00 am – 3:00 pm | $1,300 |
+| 5 weeks | July 5 – Aug. 6, 2027 | 9:00 am – 4:00 pm | $1,425 |
+| 5 weeks | July 5 – Aug. 6, 2027 | 9:00 am – 4:55 pm | $1,675 |
+| 6 weeks | July 5 – Aug. 13, 2027 | 9:00 am – 3:00 pm | $1,560 |
+| 6 weeks | July 5 – Aug. 13, 2027 | 9:00 am – 4:00 pm | $1,800 |
+| 6 weeks | July 5 – Aug. 13, 2027 | 9:00 am – 4:55 pm | $1,955 |
+
+Two consequences the earlier draft of this document got wrong, because it was
+written against the placeholder seed data (`$300` a week, `$65` a day) rather
+than against `camp-2027.ts`:
+
+1. **Late pick-up is not an add-on.** It is which package you buy. The three
+   tiers are the same camp ending at 3:00, 4:00 or 4:55.
+2. **A camper is not registered for a week.** They are registered for the
+   summer, in one of two lengths. Week selection is not a step in the camp flow.
+
+Early drop-off (8:00–9:00 am) is the only true add-on, and it is priced:
+`$50` a week, or `$225` bundled across five weeks and `$240` across six —
+bundling beats the weekly rate, which is the club's intent and should be how the
+form presents it.
+
+These become `dtl_price_options` on the camp session: six `season` rows for the
+packages, and early drop-off as `addon` rows.
 
 ## Money
 
@@ -160,11 +193,48 @@ Visa/Mastercard surcharge rules, charged pre-HST because the fee is itself
 taxable) continue to apply to the subtotal, so the card and e-transfer paths
 cannot quote different totals — which is the entire reason that file exists.
 
-**Open, and a go-live blocker:** the club has never given a price for early
-drop-off or late pick-up. The mechanism is specified here; the amounts are not.
-Implementation seeds clearly-marked placeholders in the manner of the $10
-drop-in placeholder, and camp cannot take money until the club supplies real
-numbers.
+Payment is in full at registration. The club confirmed this on 2026-08-24: no
+deposits and no instalments, which is what the existing Stripe Checkout and
+e-transfer paths already do. A $1,955 six-week package is a large single
+payment, so nothing here changes, but it is worth knowing that the amount is
+that size when the confirmation copy gets written.
+
+## Receipts for child care expenses
+
+The club confirmed on 2026-08-24 that parents need a receipt they can use to
+claim child care expenses.
+
+This matters because a Canadian day camp is a deductible child care expense on
+form T778, and the deduction depends on the receipt carrying the right details.
+For care provided by an organization rather than an individual, the receipt has
+to show the organization's name and address and the services provided. The
+caregiver's SIN is only required when the provider is an individual, so DARE to
+LOVE — an organization — does not collect or print one.
+
+The registration confirmation email is therefore not sufficient on its own. A
+child care receipt needs, at minimum:
+
+- the club's legal name and address
+- the **child's** name — which is why the child being on the registration row
+  matters here too
+- the amount paid and the date it was paid
+- the dates of care the payment covers
+- a receipt number, so a reissued receipt can be told from the original
+
+Two things follow for the build:
+
+1. Receipts are **generated from the registration**, not hand-written. A paid
+   camp registration can produce its receipt at any time, including a year later
+   at tax time, which means the receipt is a page or PDF derived from stored
+   data rather than a one-shot email attachment.
+2. Staff need to be able to reissue one. `/admin/registrations` gains a receipt
+   action for paid camp registrations.
+
+Open: the club's legal name and address as they should appear on a receipt, and
+whether their accountant wants a specific format or number series. Those are
+answers to collect, not decisions to make here.
+
+Youth sports registrations are not child care and get no such receipt.
 
 ## Form architecture
 
@@ -224,17 +294,27 @@ Steps: package, child, guardian, consents, waiver, pay.
 
 ### Camp
 
-Steps: week, add-ons, camper, guardian, consents, waiver, pay.
+Steps: package, early drop-off, camper, guardian, consents, waiver, pay.
 
-- **Week** — "Full week" ($300) selects that week's five dates; "Single day"
-  ($65) selects one. Both write `dtl_registration_dates`.
-- **Add-ons** — early drop-off, late pick-up, folded into the total pre-HST.
+- **Package** — one of the six in "What camp actually sells": five or six weeks,
+  ending 3:00, 4:00 or 4:55. Choosing one writes every camp day it covers into
+  `dtl_registration_dates`, which is what makes the daily roster and per-day
+  capacity work.
+- **Early drop-off** — weekly or bundled, folded into the total pre-HST. The
+  bundle is cheaper than the weekly rate times the number of weeks, so the form
+  shows both and says so rather than making a parent do the arithmetic.
 - **Consents** — as youth, plus leave-unsupervised (an explicit yes or no, with
   `consentRecordedAt`) and authorized pick-up names.
 - Camp asks no jersey size and no skill band.
 
+There is no week-picking step. A camper is registered for the summer.
+
 `/summer-camp` already renders `LocationFinder` when camp sessions exist, so it
-needs no change beyond the sessions being real.
+needs no change beyond the sessions being real. Note that the finder is built
+around choosing a location and a night, which fits pickleball; camp has one
+package list and (for 2027) one location, so the camp page may want to link
+straight into registration rather than through the finder. That is a UI
+question for implementation, not a schema one.
 
 ### Waiver
 
@@ -299,12 +379,32 @@ anything touching the booking flow.
 
 ## Open questions
 
-- **Add-on prices.** Blocking for camp. The club has to supply the early
-  drop-off and late pick-up amounts.
+Answered on 2026-08-24 and folded into this document: payment is in full (no
+deposits), parents need a child care receipt, and camp add-on pricing already
+existed in `src/lib/camp-2027.ts` — it was never actually missing.
+
+Still open:
+
 - **Waiver wording for a guardian signature.** Blocking for both flows. The
   club's to write.
-- **Camp master schedule.** Camp is still seeded from a placeholder rather than
-  transcribed from a master document the way `scripts/data/schedule-2026-27.ts`
-  was. Real camp weeks are needed before camp registration is meaningful.
+- **The club's legal name and address for receipts**, and whether their
+  accountant wants a particular receipt format or numbering. Blocking for camp
+  receipts, not for taking the registration.
+- **2027 camp dates are not confirmed.** The club expects July 5 – Aug. 13,
+  which is exactly the six-week package already in `camp-2027.ts`, so the flyer
+  and the code agree. Registration should not open on unconfirmed dates.
+- **Camp sessions in the database are still placeholder.** `scripts/seed.ts`
+  invents camp locations and a `$300` week. The six real packages have to reach
+  `dtl_price_options`, and the camp days have to reach `dtl_session_dates`,
+  before any of this is real.
+- **Is one camp location right for 2027?** The seed carries three (St. Veronica,
+  St. Raymond, St. Teresa of Avila) while the 2027 material speaks of St.
+  Raymond families and says the location is subject to permit. Registration
+  needs to know which locations exist before it can offer them.
 - **PKLball+ acknowledgement.** The handoff amendment is a change to a contract
   with another team. They need a heads-up, not just a commit.
+- **Staff-editable scheduling.** The club has asked for the ability to manage
+  camp dates and correct wrong dates on the site themselves. Today the schedule
+  is transcribed into `scripts/data/schedule-2026-27.ts` and seeded, and
+  `AGENTS.md` explicitly says not to hand-edit rows. Giving staff that control
+  is its own design, not part of this one.
