@@ -35,6 +35,7 @@ const PROGRAMS: {
     icon: "whistle",
     accent: "ink",
   },
+  /* SUMMER CAMP PAGE OFF - the card linked to a page now returning 404.
   {
     href: "/summer-camp",
     name: "Summer Camp",
@@ -44,7 +45,7 @@ const PROGRAMS: {
     imageAlt: "Kids spending a summer day together outdoors at camp",
     icon: "sun",
     accent: "sun",
-  },
+  }, */
 ];
 
 const STEPS = [
@@ -119,7 +120,9 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          {/* SUMMER CAMP PAGE OFF - was lg:grid-cols-3; two cards in a three-column
+              grid leave a hole on the right. Put it back with the camp card. */}
+          <div className="grid gap-6 lg:grid-cols-2">
             {PROGRAMS.map((program) => (
               <article key={program.href} className="card-lift flex flex-col overflow-hidden rounded-xl border-2 border-ink bg-white">
                 <span className={`h-1.5 w-full ${barAccent[program.accent]}`} aria-hidden="true" />

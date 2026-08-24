@@ -1,5 +1,28 @@
+// ─── SUMMER CAMP PAGE OFF 2026-08-24 ────────────────────────────────────────
+// Everything this page showed about camp sessions was invented. Camp has never
+// been transcribed from a master schedule the way pickleball, basketball and
+// badminton were (`scripts/data/schedule-2026-27.ts`); `scripts/seed.ts` makes
+// up three camp locations, a $300 week and a $65 day, and generates Monday-only
+// dates from a weekday rule. The club's real rates live in `src/lib/camp-2027.ts`
+// and describe a different product entirely - the summer sold in five- or
+// six-week packages, $1,300 to $1,955, ending at 3:00, 4:00 or 4:55.
+//
+// So a visitor could see camp "courts" that do not exist, at prices the club
+// does not charge, on days camp does not run - and click through to register.
+// The activity photos and copy above are real club material and are kept.
+//
+// To put it back:
+//   1. Delete the notFound() line in the component below.
+//   2. Restore the nav and footer links and the home-page card, all tagged
+//      SUMMER CAMP PAGE OFF.
+//   3. Make sure real camp sessions and the six real packages are in the
+//      database first. That is the whole reason this is off.
+//
+// See docs/superpowers/specs/2026-08-22-youth-camp-registration-design.md.
+// ────────────────────────────────────────────────────────────────────────────
 import type { Metadata } from "next";
 import Image from "next/image";
+import { notFound } from "next/navigation";
 import { Button } from "@/components/Button";
 import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
@@ -18,6 +41,10 @@ const ACTIVITIES = [
 ];
 
 export default async function SummerCampPage() {
+  // SUMMER CAMP PAGE OFF - the camp sessions this page renders are seeded
+  // placeholders, not the club's schedule. See the notice at the top of the file.
+  notFound();
+
   const sessions = await getSessionsByProgram("summer-camp");
   return (
     <>

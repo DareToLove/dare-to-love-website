@@ -19,7 +19,8 @@ export function Footer() {
           <ul className="mt-4 space-y-3">
             <li><Link href="/pickleball" className={linkClass}>Pickleball</Link></li>
             <li><Link href="/basketball" className={linkClass}>Basketball</Link></li>
-            <li><Link href="/summer-camp" className={linkClass}>Summer Camp</Link></li>
+            {/* SUMMER CAMP PAGE OFF
+            <li><Link href="/summer-camp" className={linkClass}>Summer Camp</Link></li> */}
             <li><Link href="/lead-the-way" className={linkClass}>Lead The Way</Link></li>
           </ul>
         </div>

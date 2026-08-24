@@ -10,7 +10,7 @@ import { useHideOnScroll } from "@/lib/useHideOnScroll";
 const NAV = [
   { href: "/pickleball", label: "Pickleball" },
   { href: "/basketball", label: "Basketball" },
-  { href: "/summer-camp", label: "Summer Camp" },
+  // SUMMER CAMP PAGE OFF - { href: "/summer-camp", label: "Summer Camp" },
   { href: "/who-we-are", label: "Our Story" },
   { href: "/volunteer", label: "Volunteer" },
   // PARTNERS PAGE OFF - { href: "/partners", label: "Partners" },

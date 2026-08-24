@@ -56,6 +56,12 @@ export default async function RegisterPage({
   );
   if (!session) notFound();
 
+  // SUMMER CAMP PAGE OFF - taking /summer-camp down does not close this route:
+  // the camp sessions are still in the database, and an old link or a guessed id
+  // would reach a booking form selling a $300 week that the club does not offer.
+  // Registration for camp reopens with the real packages, not before.
+  if (session.program_slug === "summer-camp") notFound();
+
   const today = todayToronto();
   // A night can be moved on its own, so each tile carries its own time when it
   // differs from the weekly one.
