@@ -414,7 +414,7 @@ export const SCHEDULE_2026_27: ScheduleSession[] = [
     skillLevel: "All",
     amountCents: 25000,
     priceKind: "season",
-    status: "open",
+    status: "full",
     lat: null,
     lng: null,
     dates: [

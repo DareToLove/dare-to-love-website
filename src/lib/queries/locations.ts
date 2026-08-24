@@ -45,6 +45,7 @@ interface SessionRow {
   loc_default_capacity: number;
   loc_photo_url: string | null;
   loc_entry_notes: string | null;
+  status: string;
 }
 
 /**
@@ -57,7 +58,7 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
   try {
     sessions = await q<SessionRow>(
       `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
-              s.capacity,
+              s.capacity, s.status,
               l.name AS loc_name, l.address AS loc_address, l.city AS loc_city,
               l.lat AS loc_lat, l.lng AS loc_lng, l.defaultCapacity AS loc_default_capacity,
               l.photoUrl AS loc_photo_url, l.entryNotes AS loc_entry_notes
@@ -128,7 +129,10 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
       dayLabel: DAY_LABELS[s.weekday],
       timeLabel: `${formatTime(s.start_time)}–${formatTime(s.end_time)}`,
       priceFromCents: priceFrom,
-      spotsLeftNext: left,
+      // A court the club has closed for the season reads as full here, whatever
+      // the capacity maths says. Without this the finder card offers a Register
+      // button that lands on a page saying the session is full.
+      spotsLeftNext: s.status === "full" ? 0 : left,
       nextDate: next?.play_date ?? null,
       photoUrl: s.loc_photo_url ?? null,
       entryNotes: s.loc_entry_notes ?? null,

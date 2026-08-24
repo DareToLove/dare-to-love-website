@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { q } from "@/lib/db/mysql";
-import { updateSession, updatePriceOption } from "./actions";
+import { setSessionDateFullness, updateSession, updatePriceOption } from "./actions";
+import type { SessionDateStatus } from "@/lib/db/types";
 import { CalendarEventButton } from "@/components/admin/CalendarEventButton";
 import { formatTime } from "@/lib/queries/locations";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
@@ -35,7 +36,7 @@ interface DateRow {
   id: string;
   session_id: string;
   play_date: string;
-  status: string;
+  status: SessionDateStatus;
   location_name: string;
   /** The time this night actually runs at: its own override, else the session's. */
   start_time: string;
@@ -116,7 +117,9 @@ export default async function CalendarPage({
   const prev = monthKey ? shiftMonth(monthKey, -1) : "";
   const next = monthKey ? shiftMonth(monthKey, 1) : "";
   const inMonth = dates.filter((d) => monthOf(d.play_date) === monthKey);
-  const cancelledCount = inMonth.filter((d) => d.status !== "available").length;
+  const cancelledCount = inMonth.filter((d) => d.status === "cancelled").length;
+  // Counted apart from cancelled: a full night is still being played.
+  const fullCount = inMonth.filter((d) => d.status === "full").length;
 
   // Head count per night, so staff can see how full a court is without opening
   // every square. Counted from the same registrations the booking page counts
@@ -191,8 +194,10 @@ export default async function CalendarPage({
 
       <p className="text-lg mb-4">
         {inMonth.length} {inMonth.length === 1 ? "session" : "sessions"} this month
+        {fullCount > 0 && `, ${fullCount} full`}
         {cancelledCount > 0 && `, ${cancelledCount} cancelled`}. Each chip shows the head count
-        against capacity. Tap one to see who&rsquo;s coming, change the time, or cancel it.
+        against capacity. Tap one to see who&rsquo;s coming, change the time, mark it full, or
+        cancel it.
       </p>
 
       {/* Two sports run out of the same schools, so a venue name on its own
@@ -237,7 +242,8 @@ export default async function CalendarPage({
                                     timeLabel: formatTime(entry.start_time),
                                     startTime: entry.start_time.slice(0, 5),
                                     endTime: entry.end_time.slice(0, 5),
-                                    cancelled: entry.status !== "available",
+                                    sessionId: entry.session_id,
+                                    status: entry.status,
                                     moved: Boolean(entry.moved),
                                     program: programChip(entry.program_slug, entry.program_name),
                                     registered: countByDate.get(entry.id) ?? 0,
@@ -286,6 +292,53 @@ export default async function CalendarPage({
             <button className="min-h-12 px-5 border-2 border-ink bg-brand text-white font-bold text-lg">Save</button>
           </form>
 
+          <h2 className="font-display text-2xl uppercase mt-10 mb-4">Bookings</h2>
+          <div className="border-2 border-ink p-4 max-w-2xl">
+            <p className="text-lg">
+              Close this court to new bookings. The games still run and every roster stays
+              as it is - this only stops new people registering. To call a night off
+              instead, tap it in the calendar and cancel it.
+            </p>
+            <p className="text-lg mt-2">
+              Leave both dates blank to cover every remaining night. Nights already played,
+              and nights already cancelled, are never changed.
+            </p>
+            <form action={setSessionDateFullness} className="mt-4 flex flex-wrap items-end gap-4">
+              <input type="hidden" name="sessionId" value={selected.id} />
+              <input type="hidden" name="full" value="1" />
+              <div>
+                <label htmlFor="full-from" className="block font-bold">From (optional)</label>
+                <input id="full-from" name="from" type="date"
+                  className="min-h-12 border-2 border-ink px-2 text-lg" />
+              </div>
+              <div>
+                <label htmlFor="full-to" className="block font-bold">To (optional)</label>
+                <input id="full-to" name="to" type="date"
+                  className="min-h-12 border-2 border-ink px-2 text-lg" />
+              </div>
+              <button className="min-h-12 px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
+                Mark full
+              </button>
+            </form>
+            <form action={setSessionDateFullness} className="mt-3 flex flex-wrap items-end gap-4">
+              <input type="hidden" name="sessionId" value={selected.id} />
+              <input type="hidden" name="full" value="0" />
+              <div>
+                <label htmlFor="open-from" className="block font-bold">From (optional)</label>
+                <input id="open-from" name="from" type="date"
+                  className="min-h-12 border-2 border-ink px-2 text-lg" />
+              </div>
+              <div>
+                <label htmlFor="open-to" className="block font-bold">To (optional)</label>
+                <input id="open-to" name="to" type="date"
+                  className="min-h-12 border-2 border-ink px-2 text-lg" />
+              </div>
+              <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+                Reopen bookings
+              </button>
+            </form>
+          </div>
+
           <h2 className="font-display text-2xl uppercase mt-10 mb-4">Prices</h2>
           <div className="space-y-3 max-w-2xl">
             {prices.map((p) => (
@@ -324,7 +377,10 @@ export default async function CalendarPage({
         </>
       ) : (
         <p className="text-lg mt-10 border-2 border-ink p-4 max-w-2xl">
-          Choose a single court above to edit its times, capacity, and prices.
+          Pick one court from the <strong>Court / location</strong> dropdown at the top of this
+          page and press <strong>Show</strong> to edit its times, capacity and prices, or to close
+          a run of nights to new bookings. Tapping a night in the calendar above opens that night
+          on its own instead.
         </p>
       )}
     </div>

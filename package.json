@@ -13,7 +13,8 @@
     "release:check:full": "node scripts/release-check.mjs --e2e",
     "seed": "tsx scripts/seed.ts",
     "migrate": "tsx scripts/run-migration.ts",
-    "create-user": "tsx scripts/create-user.ts"
+    "create-user": "tsx scripts/create-user.ts",
+    "sync:status": "tsx scripts/sync-session-status.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",

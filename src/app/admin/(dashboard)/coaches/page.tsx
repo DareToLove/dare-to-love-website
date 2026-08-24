@@ -3,6 +3,7 @@ import { upsertCoach, deleteCoach, toggleAssignment } from "./actions";
 import { formatTime } from "@/lib/queries/locations";
 import { todayToronto } from "@/lib/dates";
 import type { Coach } from "@/lib/db/types";
+import { isHappening } from "@/lib/session-date-status";
 
 export const dynamic = "force-dynamic";
 
@@ -114,9 +115,9 @@ export default async function CoachesPage({
                 <input type="hidden" name="coachId" value={selCoach.id} />
                 <input type="hidden" name="sessionDateId" value={d.id} />
                 <button
-                  disabled={d.status !== "available"}
+                  disabled={!isHappening(d.status)}
                   className={`w-full min-h-14 border-2 text-lg font-bold ${
-                    d.status !== "available"
+                    !isHappening(d.status)
                       ? "border-ink/30 text-ink/30 line-through"
                       : d.assigned
                         ? "border-brand bg-brand text-white"

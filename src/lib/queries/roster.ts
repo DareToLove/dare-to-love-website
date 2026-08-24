@@ -150,10 +150,15 @@ async function coachesFor(sessionDateId: string): Promise<string[]> {
   return rows.map((c) => c.name);
 }
 
-/** Rosters for every location playing on the given date (YYYY-MM-DD). */
+/**
+ * Rosters for every location playing on the given date (YYYY-MM-DD).
+ *
+ * `<> 'cancelled'` rather than `= 'available'`: a night marked full is still
+ * being played, and the people on it are exactly the people who need printing.
+ */
 export async function getRosterForDate(date: string): Promise<LocationRoster[]> {
   const dateRows = await q<DateRow>(
-    `SELECT ${DATE_COLS} ${DATE_FROM} WHERE d.playDate = ? AND d.status = 'available'`,
+    `SELECT ${DATE_COLS} ${DATE_FROM} WHERE d.playDate = ? AND d.status <> 'cancelled'`,
     [date]
   );
   if (!dateRows.length) return [];

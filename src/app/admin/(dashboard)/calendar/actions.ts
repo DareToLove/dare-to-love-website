@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { one, exec } from "@/lib/db/mysql";
+import { one, exec, q } from "@/lib/db/mysql";
+import { datesInScope } from "@/lib/session-date-status";
+import type { SessionDateStatus } from "@/lib/db/types";
 import { getRosterForSessionDate, type RosterPlayer } from "@/lib/queries/roster";
 import { sendEmail } from "@/lib/email/send";
 import { sessionCancelledHtml } from "@/lib/email/templates";
-import { formatDateLong } from "@/lib/dates";
+import { formatDateLong, todayToronto } from "@/lib/dates";
 
 export interface DateAttendees {
   locationName: string;
@@ -148,6 +150,68 @@ export async function updatePriceOption(formData: FormData) {
   await exec(
     `UPDATE dtl_price_options SET label = ?, amountCents = ?, saleStart = ?, saleEnd = ? WHERE id = ?`,
     [label, amount, saleStart, saleEnd, id]
+  );
+  revalidatePath("/admin/calendar");
+}
+
+/**
+ * Open or close bookings on nights that are still going ahead.
+ *
+ * Distinct from cancelling: a full night still plays, still prints a roster,
+ * still needs a coach. It just stops selling spots. See
+ * src/lib/session-date-status.ts.
+ *
+ * Scope is either one night, or every remaining night of a weekly session -
+ * optionally narrowed to a date range, which is how staff close, say, the rest
+ * of September without touching October. Cancelled nights and nights already
+ * played are never swept up; `datesInScope` is where that rule lives, and it is
+ * tested.
+ *
+ * No player email either way. Nobody's booking changed - the only people
+ * affected are ones who have not registered yet.
+ */
+export async function setSessionDateFullness(formData: FormData) {
+  await requireRole("admin");
+  const full = String(formData.get("full")) === "1";
+  const target: SessionDateStatus = full ? "full" : "available";
+
+  const sessionDateId = String(formData.get("sessionDateId") ?? "").trim();
+  if (sessionDateId) {
+    // A cancelled night is a stronger statement than a full one; changing it
+    // here would quietly tell players the game is back on.
+    await exec(
+      `UPDATE dtl_session_dates SET status = ?
+        WHERE id = ? AND status <> 'cancelled'`,
+      [target, sessionDateId]
+    );
+    revalidatePath("/admin/calendar");
+    return;
+  }
+
+  const sessionId = String(formData.get("sessionId") ?? "").trim();
+  if (!sessionId) return;
+
+  const from = String(formData.get("from") ?? "").trim() || null;
+  const to = String(formData.get("to") ?? "").trim() || null;
+
+  const dates = await q<{ id: string; play_date: string; status: string }>(
+    `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status
+       FROM dtl_session_dates WHERE sessionId = ?`,
+    [sessionId]
+  );
+  const scoped = datesInScope(dates, { from, to }, todayToronto());
+  if (scoped.length === 0) {
+    redirect(
+      `/admin/calendar?session=${sessionId}&error=${encodeURIComponent(
+        "No upcoming nights matched that range, so nothing changed."
+      )}`
+    );
+  }
+
+  const placeholders = scoped.map(() => "?").join(",");
+  await exec(
+    `UPDATE dtl_session_dates SET status = ? WHERE id IN (${placeholders})`,
+    [target, ...scoped.map((d) => d.id)]
   );
   revalidatePath("/admin/calendar");
 }

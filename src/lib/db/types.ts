@@ -2,6 +2,8 @@ export type AgeBracket = "under18" | "18-49" | "50-64" | "65plus";
 export type RegistrationStatus = "pending_payment" | "paid" | "cancelled";
 export type PaymentMethod = "stripe" | "etransfer" | "manual";
 export type PriceKind = "season" | "session" | "dropin";
+/** See src/lib/session-date-status.ts - `full` still plays, `cancelled` does not. */
+export type SessionDateStatus = "available" | "cancelled" | "full";
 
 export const AGE_BRACKETS: { value: AgeBracket; label: string }[] = [
   { value: "under18", label: "Under 18" },
@@ -68,7 +70,7 @@ export interface SessionDate {
   id: string;
   session_id: string;
   play_date: string;
-  status: "available" | "cancelled";
+  status: SessionDateStatus;
   /** Per-occurrence override. Null means the session's weekly time applies. */
   start_time: string | null;
   end_time: string | null;

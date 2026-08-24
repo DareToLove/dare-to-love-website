@@ -4,13 +4,17 @@ import { useRef, useState, useTransition } from "react";
 import type { ProgramChip } from "@/lib/programs";
 import {
   getDateAttendees,
+  setSessionDateFullness,
   setSessionDateStatus,
   updateSessionDateTime,
   type DateAttendees,
 } from "@/app/admin/(dashboard)/calendar/actions";
+import type { SessionDateStatus } from "@/lib/db/types";
 
 export interface CalendarEvent {
   sessionDateId: string;
+  /** The weekly session this night belongs to, for the settings link. */
+  sessionId: string;
   locationName: string;
   playDate: string;
   /** "7 pm–9 pm", already formatted for reading. */
@@ -18,7 +22,8 @@ export interface CalendarEvent {
   /** HH:MM, for the time inputs. */
   startTime: string;
   endTime: string;
-  cancelled: boolean;
+  /** `full` still plays and still rosters; `cancelled` does not. */
+  status: SessionDateStatus;
   /** True when this night runs at its own time rather than the weekly one. */
   moved: boolean;
   /** Which sport this is - the club runs two out of the same schools. */
@@ -34,6 +39,8 @@ export interface CalendarEvent {
  * night - see who's coming, move it, or call it off.
  */
 export function CalendarEventButton({ event }: { event: CalendarEvent }) {
+  const cancelled = event.status === "cancelled";
+  const full = event.status === "full";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [attendees, setAttendees] = useState<DateAttendees | null>(null);
   const [loading, startLoading] = useTransition();
@@ -55,11 +62,13 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
       <button
         type="button"
         onClick={open}
-        title={`${event.program.label} · ${event.locationName} · ${event.timeLabel} · ${event.registered} registered - tap to view, edit or cancel`}
+        title={`${event.program.label} · ${event.locationName} · ${event.timeLabel} · ${event.registered} registered${full ? " · full" : ""} - tap to view, edit, close or cancel`}
         className={`w-full text-left px-1 py-0.5 text-sm border-2 bg-white ${
-          event.cancelled
+          cancelled
             ? "border-ink/40 text-ink/40 line-through bg-court"
-            : `${event.program.classes} hover:bg-court`
+            : full
+              ? `${event.program.classes} bg-sun hover:bg-court`
+              : `${event.program.classes} hover:bg-court`
         }`}
       >
         <span className="block font-bold truncate">
@@ -67,11 +76,12 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
         </span>
         <span className="block">
           {event.timeLabel}
-          {event.moved && !event.cancelled && <span title="Moved for this date only"> ·moved</span>}
+          {event.moved && !cancelled && <span title="Moved for this date only"> ·moved</span>}
         </span>
-        {!event.cancelled && (
+        {!cancelled && (
           <span className="block font-bold" title="Registered / capacity">
             {event.registered}/{event.capacity}
+            {full && <span title="Closed to new bookings"> · FULL</span>}
           </span>
         )}
       </button>
@@ -92,7 +102,8 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
               </p>
               <p className="text-lg">
                 {attendees?.dateLabel ?? event.playDate} · {event.timeLabel}
-                {event.cancelled && <strong className="text-brand"> · cancelled</strong>}
+                {cancelled && <strong className="text-brand"> · cancelled</strong>}
+                {full && <strong className="text-brand"> · full</strong>}
               </p>
             </div>
             <button
@@ -144,6 +155,16 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
             </div>
           )}
 
+          <p className="text-base mt-4">
+            <a
+              href={`/admin/calendar?session=${event.sessionId}`}
+              className="underline underline-offset-4 font-bold"
+            >
+              Season settings for this court
+            </a>{" "}
+            - capacity, prices, and closing a run of nights at once.
+          </p>
+
           {/* Move the night */}
           <h3 className="font-bold text-xl mt-6">Change the time</h3>
           <form action={updateSessionDateTime} onSubmit={close} className="mt-2">
@@ -177,12 +198,32 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
             </button>
           </form>
 
+          {/* Close or reopen bookings. Milder than cancelling, so it comes
+              first - and it is the one staff reach for most. */}
+          {!cancelled && (
+            <>
+              <h3 className="font-bold text-xl mt-6">{full ? "Reopen bookings" : "Mark full"}</h3>
+              <p className="text-base text-ink/70">
+                {full
+                  ? "This night is closed to new bookings. Everyone already registered still plays."
+                  : "Stops new bookings for this night. The game still runs and the roster is unchanged - nobody is emailed."}
+              </p>
+              <form action={setSessionDateFullness} onSubmit={close} className="mt-2">
+                <input type="hidden" name="sessionDateId" value={event.sessionDateId} />
+                <input type="hidden" name="full" value={full ? "0" : "1"} />
+                <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+                  {full ? "Reopen this night" : "Mark this night full"}
+                </button>
+              </form>
+            </>
+          )}
+
           {/* Cancel or restore */}
-          <h3 className="font-bold text-xl mt-6">{event.cancelled ? "Restore" : "Cancel"}</h3>
+          <h3 className="font-bold text-xl mt-6">{cancelled ? "Restore" : "Cancel"}</h3>
           <form action={setSessionDateStatus} onSubmit={close} className="mt-2">
             <input type="hidden" name="sessionDateId" value={event.sessionDateId} />
-            <input type="hidden" name="status" value={event.cancelled ? "available" : "cancelled"} />
-            {!event.cancelled && (
+            <input type="hidden" name="status" value={cancelled ? "available" : "cancelled"} />
+            {!cancelled && (
               <label className="flex items-center gap-3 text-lg min-h-12">
                 <input type="checkbox" name="notifyPlayers" className="h-6 w-6 accent-[#e22b2b]" />
                 Email the {attendees ? attendees.players.length : ""} registered player
@@ -190,7 +231,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
               </label>
             )}
             <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
-              {event.cancelled ? "Put this night back on" : "Cancel this night"}
+              {cancelled ? "Put this night back on" : "Cancel this night"}
             </button>
           </form>
         </div>
