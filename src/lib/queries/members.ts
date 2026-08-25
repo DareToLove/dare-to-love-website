@@ -115,6 +115,46 @@ export async function getMember(email: string, name: string): Promise<MemberSumm
   return rows[0] ?? null;
 }
 
+export interface MemberHealth {
+  allergies: string | null;
+  medical_notes: string | null;
+  /** When they declared it, so staff can see how old the answer is. */
+  declared_at: string;
+  /** The booking it came in on, for context. */
+  location: string;
+}
+
+/**
+ * The most recent health declaration this person made, or null if they have
+ * never made one.
+ *
+ * Most recent rather than merged: an allergy someone dropped from their answer
+ * in March was dropped on purpose, and carrying it forward would put words in
+ * their mouth. Null means never asked or never answered - the caller must not
+ * render it as "nothing to declare", because the club cannot tell those apart.
+ *
+ * Health data (0023_participant_medical.sql) is shown to staff and nowhere
+ * else: never emailed, never exported, never read across the PKLball+ boundary.
+ */
+export async function getMemberHealth(
+  email: string,
+  name: string
+): Promise<MemberHealth | null> {
+  return one<MemberHealth>(
+    `SELECT pd.allergies, pd.medicalNotes AS medical_notes,
+            r.createdAt AS declared_at, l.name AS location
+       FROM dtl_registrations r
+       JOIN dtl_participant_details pd ON pd.registrationId = r.id
+       JOIN dtl_sessions s ON s.id = r.sessionId
+       JOIN dtl_locations l ON l.id = s.locationId
+      ${PERSON_WHERE}
+        AND (pd.allergies IS NOT NULL OR pd.medicalNotes IS NOT NULL)
+      ORDER BY r.createdAt DESC
+      LIMIT 1`,
+    [normalizeEmail(email), normalizeName(name)]
+  );
+}
+
 export interface MemberRegistration {
   id: string;
   location: string;

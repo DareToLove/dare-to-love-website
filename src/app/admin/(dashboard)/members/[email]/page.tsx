@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   getMember,
+  getMemberHealth,
   getMemberNotes,
   getMemberRegistrations,
 } from "@/lib/queries/members";
@@ -39,9 +40,10 @@ export default async function MemberPage({
   const member = await getMember(email, name);
   if (!member) notFound();
 
-  const [registrations, notes] = await Promise.all([
+  const [registrations, notes, health] = await Promise.all([
     getMemberRegistrations(email, name),
     getMemberNotes(email, name),
+    getMemberHealth(email, name),
   ]);
   const age = member.dob ? ageOn(member.dob, todayToronto()) : null;
 
@@ -78,6 +80,37 @@ export default async function MemberPage({
         First booked {formatTimestampToronto(member.first_registered)} · last{" "}
         {formatTimestampToronto(member.last_registered)}
       </p>
+
+      {/* Health. Its own panel rather than a line in the header: staff open this
+          page to look somebody up, and on the night it matters they are reading
+          in a hurry. Absent is printed as "Not on file" and never as "none" -
+          an unanswered question and a healthy player look identical here. */}
+      <h2 className="font-display text-2xl uppercase mt-10 mb-2">Health</h2>
+      <div className="border-2 border-ink p-4">
+        {health ? (
+          <>
+            <div className="border-l-4 border-brand pl-3 space-y-2">
+              <p className="text-lg">
+                <strong className="uppercase text-base tracking-wide">Allergies:</strong>{" "}
+                {health.allergies ?? <span className="text-ink/50">Not on file</span>}
+              </p>
+              <p className="text-lg">
+                <strong className="uppercase text-base tracking-wide">Medical:</strong>{" "}
+                {health.medical_notes ?? <span className="text-ink/50">Not on file</span>}
+              </p>
+            </div>
+            <p className="text-base text-ink/70 mt-3">
+              As declared on their {health.location} booking,{" "}
+              {formatTimestampToronto(health.declared_at)}. Staff only - never emailed or exported.
+            </p>
+          </>
+        ) : (
+          <p className="text-lg text-ink/50">
+            Nothing on file. They have not been asked, or chose not to answer - this is not the
+            same as having nothing to declare.
+          </p>
+        )}
+      </div>
 
       {/* Notes */}
       <h2 className="font-display text-2xl uppercase mt-10 mb-2">Staff notes</h2>

@@ -195,3 +195,84 @@ concepts, so `dtl_vendor_posts` stays separate regardless.
    `session_dates`), or drop coach features from this pass?
 3. Confirm **reseed fresh** (nothing to migrate from Supabase).
 4. I write all code + the `0004_*.sql`; **you** run the SQL on Aiven. Right?
+
+---
+
+## 11. Free PKLball+ membership for DTL registrants (added 2026-08-25)
+
+**Status: not built, in either repo.** The club is already advertising it.
+
+The club has said that everyone who registers with DARE to LOVE gets a free
+PKLball+ membership through 2026. This is a *separate programme* from the
+rewards webhook in `docs/handoff/pklballplus-referral-program.md`, and it points
+the other way:
+
+| Programme | Earned on | Spent on | DTL side | PKLball+ side |
+|---|---|---|---|---|
+| Rewards / referrals | PKLball+ | DTL (drop-in nights, Dink & Dash) | built — `POST /api/rewards/grant` | not built |
+| Free membership | DTL (registering) | PKLball+ (membership) | not built | not built |
+
+They are not duplicates and neither replaces the other.
+
+### Why DTL cannot simply grant it
+
+The membership record lives on the PKLball+ side. `dtl_memberships` and
+`dtl_voucher_redemptions` carry our prefix but belong to PKLball+, and the rule
+in `AGENTS.md` is that DTL never writes them. So DTL cannot issue the
+membership. It can only be the source of truth for **who qualifies**.
+
+`docs/handoff/pklballplus-integration.md` §5 recommends **PKLball+ pulls**: it
+already has read access to `dtl_registrations`, so it queries for qualifying
+emails and grants membership itself. DTL builds nothing mandatory. The risk of
+that shape is that the qualifying rule ends up written twice, in two repos,
+by two people, and drifts.
+
+### DTL's half, if we build it
+
+One exported query and one documented shape, so PKLball+ pulls a contract
+rather than inventing SQL against our tables:
+
+```ts
+// src/lib/queries/members.ts
+export interface QualifyingMember {
+  email: string;        // lowercased, trimmed - the only join key
+  name: string;         // as last spelled, for display
+  first_paid_at: string;
+  still_active: boolean; // false once every registration is cancelled
+}
+
+export async function qualifyingMembers(since?: string): Promise<QualifyingMember[]>;
+```
+
+Reachable two ways, and the decision on which is not urgent:
+
+- as a **SQL view** PKLball+ selects from (no endpoint, no secret, no DTL uptime
+  dependency), or
+- as a signed **read endpoint**, mirroring `/api/rewards/grant` in reverse, if
+  the rule is likely to change often enough that owning it in code matters.
+
+Email is the join key, with the limitation already named in the referral
+handoff: somebody who books DTL as `jdoe@work.ca` and joined PKLball+ as
+`Jane.Doe@gmail.com` is two people to this system and their membership will not
+follow them.
+
+### Blocked on three club decisions, not on code
+
+1. Does "member" mean a **paid** registration only, or does `pending_payment`
+   count? (Recommend paid only — otherwise an abandoned checkout buys a
+   membership.)
+2. Does a **cancelled** registration revoke the membership, or is it granted
+   once and kept? (Recommend granted once and kept; revocation needs a
+   revoke path on the PKLball+ side that nobody has asked for.)
+3. **2026 only, or the full 2026/27 season to June 2027?** The club has said
+   both in different places. This one is worth settling before it is advertised
+   again.
+
+Whatever is decided, write it down here — it is the rule two codebases will
+implement, and right now it exists only in conversation.
+
+### Next step
+
+Confirm the direction with whoever holds the PKLball+ repo (§5 of the
+integration handoff), then get answers to the three questions above. The DTL
+half is roughly a day once the rule is settled; the rule is the long pole.
