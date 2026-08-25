@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { validateRegistrationInput } from "./registration-validate";
+import {
+  validateRegistrationInput,
+  ALLERGIES_MAX,
+  MEDICAL_NOTES_MAX,
+} from "./registration-validate";
 import type { RegistrationInput } from "./registration-validate";
 
 const TODAY = "2026-08-01";
@@ -78,6 +82,55 @@ describe("validateRegistrationInput", () => {
   it("accepts dropin with dates", () => {
     expect(
       validateRegistrationInput({ ...valid, selectedDateIds: ["d1"] }, "dropin", TODAY)
+    ).toBeNull();
+  });
+
+  // Health answers, added 2026-08-24. Optional is the point: the club's own
+  // worry was that asking would put people off registering at all.
+  it("accepts a registration with no health answers at all", () => {
+    expect(validateRegistrationInput(valid, "season", TODAY)).toBeNull();
+  });
+  it("accepts health answers within the column limits", () => {
+    expect(
+      validateRegistrationInput(
+        { ...valid, allergies: "Peanuts", medicalNotes: "Asthma - inhaler in my bag." },
+        "season",
+        TODAY
+      )
+    ).toBeNull();
+  });
+  it("accepts an allergies list of exactly the maximum length", () => {
+    expect(
+      validateRegistrationInput({ ...valid, allergies: "a".repeat(ALLERGIES_MAX) }, "season", TODAY)
+    ).toBeNull();
+  });
+  it("rejects an allergies list past the column width", () => {
+    expect(
+      validateRegistrationInput(
+        { ...valid, allergies: "a".repeat(ALLERGIES_MAX + 1) },
+        "season",
+        TODAY
+      )
+    ).toMatch(/allergies/i);
+  });
+  it("rejects a medical note past the practical limit", () => {
+    expect(
+      validateRegistrationInput(
+        { ...valid, medicalNotes: "m".repeat(MEDICAL_NOTES_MAX + 1) },
+        "season",
+        TODAY
+      )
+    ).toMatch(/medical note/i);
+  });
+  // Trailing whitespace is trimmed before it is stored, so it must not be the
+  // difference between accepted and rejected.
+  it("measures health answers after trimming", () => {
+    expect(
+      validateRegistrationInput(
+        { ...valid, allergies: `${"a".repeat(ALLERGIES_MAX)}    ` },
+        "season",
+        TODAY
+      )
     ).toBeNull();
   });
 });

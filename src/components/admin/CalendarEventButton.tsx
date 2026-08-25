@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { Fragment, useRef, useState, useTransition } from "react";
 import type { ProgramChip } from "@/lib/programs";
 import {
   getDateAttendees,
@@ -141,14 +141,44 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                 </thead>
                 <tbody>
                   {attendees.players.map((p) => (
-                    <tr key={p.registrationId}>
-                      <td className="border border-ink p-2">{p.name}</td>
-                      <td className="border border-ink p-2">{p.skill}</td>
-                      <td className="border border-ink p-2">
-                        {p.status === "paid" ? "Paid" : `Pending (${p.method})`}
-                      </td>
-                      <td className="border border-ink p-2">{p.phone}</td>
-                    </tr>
+                    <Fragment key={p.registrationId}>
+                      <tr>
+                        <td className="border border-ink p-2">{p.name}</td>
+                        <td className="border border-ink p-2">{p.skill}</td>
+                        <td className="border border-ink p-2">
+                          {p.status === "paid" ? "Paid" : `Pending (${p.method})`}
+                        </td>
+                        <td className="border border-ink p-2">{p.phone}</td>
+                      </tr>
+                      {/* Same shape the today roster uses: its own line, only
+                          for the players who declared something, and nothing at
+                          all when they did not - an empty answer is unasked,
+                          not "none". */}
+                      {(p.allergies || p.medicalNotes) && (
+                        <tr>
+                          <td colSpan={4} className="border border-ink p-2">
+                            <div className="border-l-4 border-brand pl-3 space-y-1">
+                              {p.allergies && (
+                                <p>
+                                  <strong className="uppercase text-sm tracking-wide">
+                                    Allergies:
+                                  </strong>{" "}
+                                  {p.allergies}
+                                </p>
+                              )}
+                              {p.medicalNotes && (
+                                <p>
+                                  <strong className="uppercase text-sm tracking-wide">
+                                    Medical:
+                                  </strong>{" "}
+                                  {p.medicalNotes}
+                                </p>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

@@ -81,13 +81,21 @@ Migration 0018 created this table for the emergency contact and said in its own
 comment that it was named for what it would hold, not only for what it held that
 day. This is that growth.
 
+**Superseded in part on 2026-08-24.** Migration 0023 added `allergies`
+(`VARCHAR(500)`) and `medicalNotes` (`TEXT`) to this table for the adult
+registration form, after the club asked for them following a heart attack at a
+session. `medications` was deliberately folded into `medicalNotes` - at the
+moment either matters, somebody is reading both off the same screen. Applying
+the block below verbatim now dies on `ER_DUP_FIELDNAME` part-way through, and
+MySQL DDL does not roll back. Drop the two columns 0023 already added, and drop
+`medications`:
+
 ```sql
 ALTER TABLE dtl_participant_details
   ADD COLUMN guardianName         VARCHAR(240) NULL,
   ADD COLUMN guardianRelationship VARCHAR(80)  NULL,
-  ADD COLUMN allergies            TEXT         NULL,
-  ADD COLUMN medications          TEXT         NULL,
-  ADD COLUMN medicalNotes         TEXT         NULL,
+  -- allergies and medicalNotes: already added by 0023_participant_medical.sql.
+  -- medications: folded into medicalNotes, do not add.
   ADD COLUMN jerseySize           VARCHAR(20)  NULL,
   ADD COLUMN photoConsent         TINYINT(1)   NULL,
   ADD COLUMN leaveUnsupervised    TINYINT(1)   NULL,

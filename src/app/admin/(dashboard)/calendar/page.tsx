@@ -168,7 +168,11 @@ export default async function CalendarPage({
           <option value={ALL}>All courts and locations</option>
           {sessions.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.location_name}, {DAY_LABELS[s.weekday]} {formatTime(s.start_time)}
+              {/* The sport, not just the venue: four schools host two sports on
+                  the same night at the same time, so the venue and time alone
+                  produce two identical options that read as a duplicate row. */}
+              {s.location_name} · {programChip(s.program_slug, s.program_name).label},{" "}
+              {DAY_LABELS[s.weekday]} {formatTime(s.start_time)}
             </option>
           ))}
         </select>
@@ -267,7 +271,8 @@ export default async function CalendarPage({
       {selected ? (
         <>
           <h2 className="font-display text-2xl uppercase mt-12 mb-4">
-            Session settings: {selected.location_name}
+            Session settings: {selected.location_name} ·{" "}
+            {programChip(selected.program_slug, selected.program_name).label}
           </h2>
           <form action={updateSession} className="flex flex-wrap items-end gap-4 border-2 border-ink p-4 max-w-2xl">
             <input type="hidden" name="sessionId" value={selected.id} />

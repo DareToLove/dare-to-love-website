@@ -3,7 +3,7 @@
 --
 -- Runs against the shared PKLball+ Aiven MySQL database (dtl_* tables), not
 -- Supabase Postgres. Apply with:
---   npm run migrate -- supabase/migrations/0009_marketing_dob_dropin_codes.sql
+--   npm run migrate -- 0009_marketing_dob_dropin_codes.sql
 --
 -- SAFETY: every statement below creates or alters a `dtl_`-prefixed table.
 -- Nothing existing in the PKLball+ schema is read or written.

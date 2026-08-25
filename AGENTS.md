@@ -26,7 +26,7 @@ Verification before claiming done: lint + test + build. Run e2e too when touchin
 Secrets in `.env` (gitignored; template in `.env.example`). All keys required at runtime, but clients are lazy - the app builds without them.
 
 - Never put server secrets under a `NEXT_PUBLIC_` prefix (those ship to the browser). `SUPABASE_SERVICE_ROLE_KEY` is server-only.
-- Schema lives in `supabase/migrations/*.sql`, applied manually via the Supabase dashboard SQL editor (no CLI link). Schema change = new numbered migration file + run it there yourself.
+- Schema lives in `supabase/migrations/*.sql`, applied manually via the Supabase dashboard SQL editor or `npm run migrate -- <file.sql>` (`--dry-run` first; it refuses statements naming a non-`dtl_` table). Schema change = new numbered migration file + run it there yourself. **Apply the migration before deploying code that reads the new columns** - nothing sequences the two, and a deploy that lands first takes registration and the admin roster down with `ER_BAD_FIELD_ERROR` until the migration catches up. This is exactly how the sister app lost its sign-in.
 - Local Stripe webhooks: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
 ## Architecture

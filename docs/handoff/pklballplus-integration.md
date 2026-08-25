@@ -29,6 +29,19 @@ admin and vendor logins, and there is no shared user table.
 
 > **DTL owns every `dtl_*` table. PKLball+ reads them; it does not write them.**
 
+### The one table PKLball+ does not read
+
+`dtl_participant_details` is out of scope for PKLball+ entirely, reads included.
+Since migration 0023 it holds `allergies` and `medicalNotes` - health
+information about identifiable people, which carries obligations the rest of
+this database does not. It is shown to DTL staff on the coach's roster and
+nowhere else: not emailed, not exported, and not read across the boundary.
+
+Nothing in the database enforces this. Both apps connect as the same Aiven
+superuser, so this paragraph is the whole control. If PKLball+ needs something
+that lives on a registration, ask for an endpoint that returns the specific
+fields, the way the rewards webhook works.
+
 The one exception is the rewards webhook, which is a call to a DTL HTTP endpoint,
 not a database write. If PKLball+ needs to change `dtl_*` data, that is a request
 for an endpoint, not a direct `UPDATE` - DTL's code enforces capacity, code

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { getRosterForDate } from "@/lib/queries/roster";
 import { Icon } from "@/components/Icon";
 import { todayToronto, formatDateLong } from "@/lib/dates";
@@ -86,7 +87,8 @@ export default async function AdminTodayPage({
                 </thead>
                 <tbody>
                   {r.players.map((p, i) => (
-                    <tr key={i} className={`border-t border-ink/20 ${p.status !== "paid" ? "bg-amber-50" : ""}`}>
+                    <Fragment key={i}>
+                    <tr className={`border-t border-ink/20 ${p.status !== "paid" ? "bg-amber-50" : ""}`}>
                       <td className="px-4 py-2 font-bold">{p.name}</td>
                       <td className="px-4 py-2">{p.skill}</td>
                       <td className="px-4 py-2">{p.ageBracket}</td>
@@ -106,6 +108,36 @@ export default async function AdminTodayPage({
                         )}
                       </td>
                     </tr>
+                    {/* Health sits on its own line rather than in a seventh
+                        column: it is only there for the handful of players who
+                        declared something, and on the night it matters somebody
+                        is reading it in a hurry. Absent means unanswered, so
+                        nothing is printed - never "none". */}
+                    {(p.allergies || p.medicalNotes) && (
+                      <tr className={p.status !== "paid" ? "bg-amber-50" : ""}>
+                        <td colSpan={6} className="px-4 pb-3 -mt-1">
+                          <div className="border-l-4 border-brand pl-3 text-base space-y-1">
+                            {p.allergies && (
+                              <p>
+                                <strong className="uppercase text-sm tracking-wide">
+                                  Allergies:
+                                </strong>{" "}
+                                {p.allergies}
+                              </p>
+                            )}
+                            {p.medicalNotes && (
+                              <p>
+                                <strong className="uppercase text-sm tracking-wide">
+                                  Medical:
+                                </strong>{" "}
+                                {p.medicalNotes}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

@@ -9,6 +9,7 @@ import { DobField } from "./DobField";
 import { SkillLevelSelect } from "./SkillLevelSelect";
 import { CityField } from "./CityField";
 import { HEARD_ABOUT_OPTIONS } from "@/lib/intake";
+import { ALLERGIES_MAX, MEDICAL_NOTES_MAX } from "@/lib/registration-validate";
 import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } from "@/lib/waiver";
 import { formatDateLong } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -79,6 +80,8 @@ export function RegistrationForm({
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [emergencyRelationship, setEmergencyRelationship] = useState("");
+  const [allergies, setAllergies] = useState("");
+  const [medicalNotes, setMedicalNotes] = useState("");
   const [heardAbout, setHeardAbout] = useState("");
   const [waiver, setWaiver] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -296,6 +299,8 @@ export function RegistrationForm({
         emergencyName,
         emergencyPhone,
         emergencyRelationship,
+        allergies: allergies.trim() || null,
+        medicalNotes: medicalNotes.trim() || null,
         dropinCode: isDropin && appliedCode ? appliedCode.code : null,
         promoCode: appliedPromo ? appliedPromo.code : null,
         waiverAccepted: waiver,
@@ -501,7 +506,9 @@ export function RegistrationForm({
           gyms with no staff on site after hours, and the roster the coach
           carries is the only place this number will ever be looked up. */}
       <fieldset onFocus={() => setCommitted(true)}>
-        <legend className="font-display text-2xl uppercase mb-4">3. Emergency contact</legend>
+        <legend className="font-display text-2xl uppercase mb-4">
+          3. Emergency contact and health
+        </legend>
         <p className="text-lg mb-4 text-ink/70">
           Someone we can reach if you get hurt while you&apos;re playing. Please don&apos;t use your
           own number.
@@ -540,6 +547,50 @@ export function RegistrationForm({
               onChange={(e) => setEmergencyRelationship(e.target.value)}
               autoComplete="off"
             />
+          </div>
+        </div>
+
+        {/* Health. Two optional questions, not a medical form: the club asked
+            for this after a player had a heart attack at a session, and the
+            same club's worry is that registration is already too long. Both
+            answers go to the coach's roster and nowhere else - never emailed,
+            never exported. See 0023_participant_medical.sql. */}
+        <div className="mt-8 border-t-2 border-ink/20 pt-6">
+          <p className="text-lg mb-4 text-ink/70">
+            Anything the coach should know if you need help on the court. Both are optional, and
+            only our staff see them.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="allergies" className={labelCls}>
+                Allergies <span className="font-normal text-ink/60">(optional)</span>
+              </label>
+              <input
+                id="allergies"
+                className={inputCls}
+                value={allergies}
+                maxLength={ALLERGIES_MAX}
+                placeholder="Peanuts, bee stings, penicillin…"
+                onChange={(e) => setAllergies(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <label htmlFor="medicalNotes" className={labelCls}>
+                Medical conditions or medications{" "}
+                <span className="font-normal text-ink/60">(optional)</span>
+              </label>
+              <textarea
+                id="medicalNotes"
+                className={`${inputCls} min-h-24 py-3`}
+                value={medicalNotes}
+                maxLength={MEDICAL_NOTES_MAX}
+                rows={3}
+                placeholder="Asthma — inhaler in my bag. Heart condition. Diabetic."
+                onChange={(e) => setMedicalNotes(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
           </div>
         </div>
       </fieldset>

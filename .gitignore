@@ -48,3 +48,4 @@ next-env.d.ts
 # without it. Anything else added here stays ignored by default.
 scripts/data/*
 !scripts/data/schedule-2026-27.ts
+!scripts/data/schedule-2026-27.test.ts

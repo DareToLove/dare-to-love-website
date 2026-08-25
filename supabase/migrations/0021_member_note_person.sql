@@ -2,7 +2,7 @@
 --
 -- Runs against the shared PKLball+ Aiven MySQL database (dtl_* tables), not
 -- Supabase Postgres. Apply with:
---   npm run migrate -- supabase/migrations/0021_member_note_person.sql
+--   npm run migrate -- 0021_member_note_person.sql
 --
 -- SAFETY: one ADD COLUMN on a dtl_-prefixed table. Nothing is dropped, nothing
 -- is rewritten, and no existing PKLball+ table is touched. Not re-runnable:

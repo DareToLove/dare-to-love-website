@@ -21,6 +21,13 @@ export interface RosterPlayer {
    * go looking it up.
    */
   emergencyContact: string | null;
+  /**
+   * What the player declared about their health, or null when they were never
+   * asked or chose not to say. Never render null as "none" - the club cannot
+   * tell a healthy player from an unanswered question.
+   */
+  allergies: string | null;
+  medicalNotes: string | null;
 }
 
 export interface LocationRoster {
@@ -78,12 +85,15 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
     window_start: string | null;
     window_end: string | null;
     date_ids: string | null;
+    allergies: string | null;
+    medical_notes: string | null;
   }>(
     `SELECT CAST(r.id AS CHAR) AS id, r.firstName AS first_name, r.lastName AS last_name,
             r.email, r.skillLevel AS skill_level,
             r.status, r.paymentMethod AS payment_method, r.phone, r.ageBracket AS age_bracket,
             pd.emergencyName AS emergency_name, pd.emergencyPhone AS emergency_phone,
             pd.emergencyRelationship AS emergency_relationship,
+            pd.allergies, ANY_VALUE(pd.medicalNotes) AS medical_notes,
             po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
             GROUP_CONCAT(rd.sessionDateId) AS date_ids
        FROM dtl_registrations r
@@ -95,8 +105,12 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
       WHERE r.sessionId = ? AND r.status <> 'cancelled'
       -- The pd columns are listed rather than left to functional dependency on
       -- r.id: ONLY_FULL_GROUP_BY does not always infer it across a LEFT JOIN.
+      -- medicalNotes is the exception: it is TEXT, and grouping on it would make
+      -- every roster read sort a blob. There is at most one pd row per
+      -- registration, so ANY_VALUE is the whole value, not an arbitrary one.
       GROUP BY r.id, po.kind, po.windowStart, po.windowEnd,
-               pd.emergencyName, pd.emergencyPhone, pd.emergencyRelationship`,
+               pd.emergencyName, pd.emergencyPhone, pd.emergencyRelationship,
+               pd.allergies`,
     [date.session_id]
   );
 
@@ -124,6 +138,8 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
         phone: r.emergency_phone,
         relationship: r.emergency_relationship,
       }),
+      allergies: r.allergies,
+      medicalNotes: r.medical_notes,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

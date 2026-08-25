@@ -300,12 +300,27 @@ export async function insertRegistration(
     // the roster as a contact who exists and cannot be reached.
     const emergencyName = (input.emergencyName ?? "").trim();
     const emergencyPhone = (input.emergencyPhone ?? "").trim();
-    if (emergencyName && emergencyPhone) {
+    const allergies = (input.allergies ?? "").trim();
+    const medicalNotes = (input.medicalNotes ?? "").trim();
+    // A contact needs both halves to be worth storing - a name with no number
+    // cannot be dialled. Health answers stand on their own, so somebody who
+    // declares an allergy and skips the contact still gets a row;
+    // formatEmergencyContact() renders the empty contact as "Not on file".
+    const hasContact = Boolean(emergencyName && emergencyPhone);
+    if (hasContact || allergies || medicalNotes) {
       await exec(
         `INSERT INTO dtl_participant_details
-           (registrationId, emergencyName, emergencyPhone, emergencyRelationship)
-         VALUES (?,?,?,?)`,
-        [reg.id, emergencyName, emergencyPhone, (input.emergencyRelationship ?? "").trim()]
+           (registrationId, emergencyName, emergencyPhone, emergencyRelationship,
+            allergies, medicalNotes)
+         VALUES (?,?,?,?,?,?)`,
+        [
+          reg.id,
+          hasContact ? emergencyName : "",
+          hasContact ? emergencyPhone : "",
+          hasContact ? (input.emergencyRelationship ?? "").trim() : "",
+          allergies || null,
+          medicalNotes || null,
+        ]
       );
     }
 

@@ -12,9 +12,10 @@
     "release:check": "node scripts/release-check.mjs",
     "release:check:full": "node scripts/release-check.mjs --e2e",
     "seed": "tsx scripts/seed.ts",
-    "migrate": "tsx scripts/run-migration.ts",
+    "migrate": "tsx scripts/apply-migration.ts",
     "create-user": "tsx scripts/create-user.ts",
-    "sync:status": "tsx scripts/sync-session-status.ts"
+    "sync:status": "tsx scripts/sync-session-status.ts",
+    "venues:add": "tsx scripts/add-missing-venues.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",

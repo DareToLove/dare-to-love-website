@@ -120,6 +120,13 @@ export interface ParticipantDetails {
   emergency_phone: string;
   /** How they are related to the player, as typed: "Husband", "Neighbour". */
   emergency_relationship: string;
+  /**
+   * Health information, and treated differently from everything else here: shown
+   * to staff on the roster, never emailed, never exported to the partner site.
+   * Null means not asked or not answered - never render it as "none declared".
+   */
+  allergies: string | null;
+  medical_notes: string | null;
   created_at: string;
 }
 

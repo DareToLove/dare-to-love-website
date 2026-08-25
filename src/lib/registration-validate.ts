@@ -26,6 +26,9 @@ export interface RegistrationInput {
    * them years old - have never had one. Same escape hatch `dob` uses.
    */
   emergencyName?: string | null;
+  /** Optional. See 0023_participant_medical.sql - health data, staff-only. */
+  allergies?: string | null;
+  medicalNotes?: string | null;
   emergencyPhone?: string | null;
   emergencyRelationship?: string | null;
   /** Drop-in code the player typed, worth free nights. */
@@ -42,6 +45,11 @@ export interface RegistrationInput {
 
 /** Digits only, so "(416) 555-0100" and "4165550100" compare equal. */
 const digits = (s: string) => s.replace(/\D/g, "");
+
+/** Matches `allergies VARCHAR(500)` in 0023_participant_medical.sql. */
+export const ALLERGIES_MAX = 500;
+/** `medicalNotes` is TEXT; this is the practical limit, not the column's. */
+export const MEDICAL_NOTES_MAX = 2000;
 
 /** Returns null when valid, otherwise a user-facing error message. */
 export function validateRegistrationInput(
@@ -81,5 +89,13 @@ export function validateRegistrationInput(
   if (city) return city;
   if (i.heardAbout && !isHeardAbout(i.heardAbout))
     return "Please choose one of the listed options for how you heard about us.";
+  // Health answers are optional, and the only thing that can be wrong with one
+  // is that it will not fit the column. The limits match
+  // 0023_participant_medical.sql; MEDICAL_NOTES_MAX is well under the TEXT
+  // ceiling because this is a note for a coach, not a chart.
+  if ((i.allergies ?? "").trim().length > ALLERGIES_MAX)
+    return `Please keep the allergies list under ${ALLERGIES_MAX} characters.`;
+  if ((i.medicalNotes ?? "").trim().length > MEDICAL_NOTES_MAX)
+    return `Please keep your medical note under ${MEDICAL_NOTES_MAX} characters.`;
   return null;
 }
