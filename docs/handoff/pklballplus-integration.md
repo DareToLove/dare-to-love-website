@@ -199,11 +199,66 @@ is a product decision, not a technical one, and it should not be guessed at.
 
 ---
 
+## 6b. Drop-in pre-fill - DTL's half is built (2026-08-26)
+
+PKLball+ specified this in `PKL-Court-Connect/docs/dtl-integration.md`
+("Drop-in pre-fill for returning members"). **DTL's side now exists**, built to
+that document as written.
+
+| Piece | Where |
+|---|---|
+| Wire format, state validation, failure messages, field mapping | `src/lib/pkl-prefill.ts` (+ sibling test) |
+| The signed exchange, server-side only | `src/lib/pkl-prefill-server.ts` |
+| The "fill this in from PKLball+" button | `src/components/PklPrefillButton.tsx` |
+| Return landing, `state` -> the right night | `src/app/(public)/register/pkl/page.tsx` |
+| Rendering the result as editable defaults | `src/components/RegistrationForm.tsx` |
+
+**Set `DTL_DROPIN_URL` on your side to `https://<dtl host>/register/pkl`.** That
+route reads the `state` we sent at the start - the DTL session id - and puts the
+player back on the night they were looking at, still carrying `?pklToken=`.
+Always echo the state: without it we know the member but not which drop-in they
+wanted, and the token cannot be used.
+
+The token is exchanged from DTL's server and never from browser code. Requests
+are signed with `PKL_WEBHOOK_SECRET` - the same value as the rewards webhook -
+and `requestedAt` is regenerated on every attempt, so nothing cached can be
+replayed. All five documented statuses are handled, and so are the
+`?dtl=unavailable | throttled | error` markers; every one of them ends with a
+usable registration form, because the pre-fill is a convenience and must never
+cost somebody their booking.
+
+### One field is deliberately dropped: `medicalNotes`
+
+You return it. **DTL does not put it in the form, and will not.**
+
+Two rules meet here and they disagree. Your endpoint offers the health note so a
+DTL form can arrive filled in. DTL's own rule, settled in
+`docs/superpowers/specs/2026-08-25-player-sign-in-design.md`, is that health is
+asked fresh at every booking and never shown back to anyone but the coach on the
+night. The safer reading wins: a coach reading a declaration has to be reading
+what the player affirmed *for this booking*, not a note copied out of another
+system on a date nobody courtside can see. A stale medical note is worse than an
+empty one, because it is believed.
+
+So the field is parsed - refusing it would make a well-formed response look
+malformed - and then not mapped. The player answers DTL's two optional health
+questions the way every other player does. Nothing needs to change on your side;
+this is a note so the omission is not read as a bug.
+
+`memberId` is likewise returned and not stored. Storing it would mean a new
+column on `dtl_registrations`, which is a migration on the shared database, for
+a convenience nobody has asked for. Email stays the join key, with the
+limitation section 2 names.
+
+---
+
 ## 7. What DTL needs from you
 
 1. A decision on the membership grant (section 5) and answers to its three
    questions.
 2. Whether you want the Dink & Dash voucher → bracket-entry callback (section 4).
 3. The `PKL_WEBHOOK_SECRET` value, set on both sides, so rewards can go live.
-4. A heads-up before any schema change on PKLball+'s own tables that DTL reads.
+4. `DTL_DROPIN_URL` pointed at `https://<dtl host>/register/pkl`, and the state
+   echoed on every handoff (section 6b).
+5. A heads-up before any schema change on PKLball+'s own tables that DTL reads.
    Right now DTL reads none of them - if that changes, this list changes.

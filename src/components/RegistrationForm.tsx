@@ -27,6 +27,7 @@ import {
 import { SeatHoldBanner } from "./SeatHoldBanner";
 import { computeAmountCents } from "@/lib/pricing";
 import { prefillFrom, type Person } from "@/lib/player-prefill";
+import type { PklPrefillDefaults } from "@/lib/pkl-prefill";
 
 export interface PriceChoice {
   id: string;
@@ -60,6 +61,7 @@ export function RegistrationForm({
   unit = "night",
   accountEmail = null,
   people = [],
+  pklDefaults = null,
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -78,22 +80,34 @@ export function RegistrationForm({
    * kids - so the form asks who the booking is for rather than assuming.
    */
   people?: Person[];
+  /**
+   * Details a returning PKLball+ member brought across, already exchanged
+   * server-side. These are defaults, not fixed values - a phone number or an
+   * emergency contact may have changed since they last updated PKLball+, and
+   * every field below is an ordinary input they can overwrite. No health field
+   * is ever among them; see src/lib/pkl-prefill.ts.
+   */
+  pklDefaults?: PklPrefillDefaults | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const [priceId, setPriceId] = useState(prices[0]?.id ?? "");
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState(accountEmail ?? "");
-  const [phone, setPhone] = useState("");
-  const [dob, setDob] = useState("");
-  const [skillLevel, setSkillLevel] = useState("");
-  const [city, setCity] = useState("");
-  const [emergencyName, setEmergencyName] = useState("");
-  const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [firstName, setFirstName] = useState(pklDefaults?.firstName ?? "");
+  const [lastName, setLastName] = useState(pklDefaults?.lastName ?? "");
+  const [email, setEmail] = useState(pklDefaults?.email || accountEmail || "");
+  const [phone, setPhone] = useState(pklDefaults?.phone ?? "");
+  const [dob, setDob] = useState(pklDefaults?.dob ?? "");
+  const [skillLevel, setSkillLevel] = useState(pklDefaults?.skillLevel ?? "");
+  const [city, setCity] = useState(pklDefaults?.city ?? "");
+  const [emergencyName, setEmergencyName] = useState(pklDefaults?.emergencyName ?? "");
+  const [emergencyPhone, setEmergencyPhone] = useState(pklDefaults?.emergencyPhone ?? "");
   const [emergencyRelationship, setEmergencyRelationship] = useState("");
+  // Health is never prefilled - not from a past booking here, and not from
+  // PKLball+, which does send a medical note. Both are asked fresh every time
+  // so a coach reads what the player affirmed for this booking. Do not seed
+  // these two from anything.
   const [allergies, setAllergies] = useState("");
   const [medicalNotes, setMedicalNotes] = useState("");
   const [heardAbout, setHeardAbout] = useState("");
@@ -509,6 +523,19 @@ export function RegistrationForm({
           package has no date to click, so this is where its hold starts. */}
       <fieldset onFocus={() => setCommitted(true)}>
         <legend className="font-display text-2xl uppercase mb-4">2. About you</legend>
+
+        {/* Brought across from PKLball+. Said out loud, because a form that
+            fills itself in without explanation is unsettling, and because the
+            player is the only one who knows whether the phone number is still
+            right. Every box below is theirs to change. */}
+        {pklDefaults && (
+          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
+            <p>
+              <strong>Filled in from your PKLball+ account.</strong> Please check it over - you can
+              change anything here, and what you submit is what we use.
+            </p>
+          </div>
+        )}
 
         {/* The household picker. One email covers several people - a parent
             enters their own address for each of their kids - so the address

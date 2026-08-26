@@ -15,6 +15,9 @@ import type { CourtInfo } from "@/components/BookingSummary";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
 import { currentPlayer } from "@/lib/auth";
 import { getPeopleForEmail } from "@/lib/queries/players";
+import { pklFailureMessage, prefillDefaultsFrom, type PklPrefillDefaults } from "@/lib/pkl-prefill";
+import { exchangePklToken, pklPrefillConfigured } from "@/lib/pkl-prefill-server";
+import { PklPrefillButton } from "@/components/PklPrefillButton";
 
 export const metadata: Metadata = { title: "Register | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -26,11 +29,13 @@ export default async function RegisterPage({
   searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ cancelled?: string }>;
+  searchParams: Promise<{ cancelled?: string; pklToken?: string; dtl?: string }>;
 }) {
   const { sessionId } = await params;
   // Stripe's cancel_url, for someone who backed out of the hosted checkout.
-  const { cancelled } = await searchParams;
+  // `pklToken` and `dtl` are the drop-in pre-fill handoff coming back from
+  // PKLball+ - see the exchange below.
+  const { cancelled, pklToken, dtl } = await searchParams;
 
   const session = await one<{
     weekday: number;
@@ -137,6 +142,25 @@ export default async function RegisterPage({
   const player = await currentPlayer();
   const people = player ? await getPeopleForEmail(player.email) : [];
 
+  // The PKLball+ drop-in pre-fill handoff.
+  //
+  // The token is exchanged HERE, on the server, and never in browser code: the
+  // request is signed with PKL_WEBHOOK_SECRET, which must never leave this
+  // machine. Only the resulting form defaults are passed down to the client
+  // component - and never the medical note PKLball+ also returns.
+  //
+  // Every outcome ends with a usable registration form. The pre-fill is a
+  // convenience; failing it costs the player a minute of typing, and it must
+  // never cost them the booking.
+  // Contract: PKL-Court-Connect/docs/dtl-integration.md
+  let pklDefaults: PklPrefillDefaults | null = null;
+  let pklNotice: string | null = pklFailureMessage(dtl);
+  if (pklToken) {
+    const exchanged = await exchangePklToken(pklToken);
+    if (exchanged.ok) pklDefaults = prefillDefaultsFrom(exchanged.profile);
+    else pklNotice = pklFailureMessage(exchanged.failure);
+  }
+
   const nextAvailable = dateTiles.find((t) => t.available);
   const court: CourtInfo = {
     name: session.loc_name,
@@ -166,6 +190,17 @@ export default async function RegisterPage({
           This is a <strong>Training Ground</strong> night - a coached block rather than open
           play, booked for the whole run.
         </p>
+      )}
+      {pklNotice && (
+        <p role="alert" className="mt-4 rounded-xl border-2 border-brand bg-brand-tint p-4 text-lg">
+          {pklNotice}
+        </p>
+      )}
+      {/* Offered only to somebody who has not already brought their details
+          across, and only when the integration is configured - a button that
+          leads nowhere is worse than no button. */}
+      {!pklDefaults && pklPrefillConfigured() && (
+        <PklPrefillButton sessionId={sessionId} className="mt-6" />
       )}
       {/* An offer, not a gate: the form below works signed out and always
           will. Booked with us before, on a phone, in a gym doorway - the point
@@ -203,6 +238,7 @@ export default async function RegisterPage({
             unit={bookingUnitLabel(session.program_slug)}
             accountEmail={player?.email ?? null}
             people={people}
+            pklDefaults={pklDefaults}
           />
         ) : (
           <p className="rounded-xl border-2 border-ink bg-court p-6 text-xl">
