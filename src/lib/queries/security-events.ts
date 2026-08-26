@@ -17,6 +17,13 @@ export type SecurityEventName =
   | "login.wrong_role"
   | "login.throttled"
   | "password.changed"
+  // Player sign-in is deliberately logged less heavily than staff sign-in: a
+  // staff password opens every member's file, a player's own account opens
+  // their own bookings. Three names cover it - the code was asked for, it
+  // worked, it did not.
+  | "player.code_requested"
+  | "player.signin"
+  | "player.signin_failed"
   | "export.registrations"
   | "code.throttled"
   | "registration.throttled"

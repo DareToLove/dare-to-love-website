@@ -8,6 +8,8 @@ import type { VendorStatus } from "./db/types";
 import { RATE_LIMITS, clientIp } from "./rate-limit";
 import { hitRateLimit } from "./queries/rate-limit";
 import { recordSecurityEvent } from "./queries/security-events";
+import { homePathFor, isRole, loginPathFor, ROLES, type Role } from "./roles";
+import { isCodeShaped, normalizeCode } from "./player-signin";
 
 export async function getSupabaseServer() {
   const cookieStore = await cookies();
@@ -45,16 +47,13 @@ export async function getSupabaseServer() {
   );
 }
 
-export type Role = "admin" | "vendor";
-
 /**
- * Each role signs in on its own page. `/vendor/login` is linked publicly;
- * `/admin/login` is reachable only by typing the URL, so never send a vendor
- * there - they would land on a page they are not allowed to use.
+ * The role and its two routing decisions live in src/lib/roles.ts, which is not
+ * `server-only` and therefore has a sibling test. They are re-exported here so
+ * every existing caller still imports them from the same place.
  */
-export function loginPathFor(role: Role): string {
-  return role === "vendor" ? "/vendor/login" : "/admin/login";
-}
+export { homePathFor, isRole, loginPathFor, ROLES };
+export type { Role };
 
 export async function currentUser(): Promise<{
   userId: string;
@@ -73,10 +72,15 @@ export async function currentUser(): Promise<{
       .select("role")
       .eq("user_id", user.id)
       .single();
-    if (!data) return null;
+    // A signed-in Supabase user with no profile row is a player who has just
+    // been created and whose role has not landed yet, or a row that was
+    // deleted. Either way they are a player: the lowest of the three, holding
+    // nothing but their own bookings. Staff and partner rows are written by an
+    // administrator and never inferred here.
+    const role = data && isRole(String(data.role)) ? (data.role as Role) : "player";
     return {
       userId: user.id,
-      role: data.role as Role,
+      role,
       mustChangePassword: user.app_metadata?.must_change_password === true,
       email: user.email ?? null,
     };
@@ -90,16 +94,14 @@ export async function currentUser(): Promise<{
  * created with a temporary password carry a `must_change_password` flag and are
  * sent to set a new one before they can reach any protected page.
  */
-export async function requireRole(role: Role): Promise<{ userId: string }> {
+export async function requireRole(role: Role): Promise<{ userId: string; email: string | null }> {
   const u = await currentUser();
   if (!u || u.role !== role) redirect(loginPathFor(role));
-  if (u.mustChangePassword) redirect("/admin/change-password");
-  return { userId: u.userId };
-}
-
-/** Where a signed-in user belongs once their password is settled. */
-export function homePathFor(role: Role): string {
-  return role === "vendor" ? "/vendor" : "/admin";
+  // Only staff and partner accounts are ever issued a temporary password, and
+  // /admin/change-password is a staff page. A player has no password at all
+  // unless they choose to set one, so sending them there would be a dead end.
+  if (u.mustChangePassword && role !== "player") redirect("/admin/change-password");
+  return { userId: u.userId, email: u.email };
 }
 
 /** Address and user agent of whoever is making the current request. */
@@ -192,4 +194,179 @@ export async function requireVendor(): Promise<SignedInVendor> {
     businessName: row?.business_name ?? null,
     status: row?.status ?? "pending",
   };
+}
+
+/* ------------------------------------------------------------------------- *
+ * Player sign-in
+ *
+ * A player account is a Supabase Auth user carrying profiles.role = 'player'.
+ * Accounts are created lazily, on first sign-in, never at registration:
+ * somebody who has never booked can still sign in and simply has nothing to
+ * show, which is also what stops the sign-in page from revealing whether an
+ * address is known to the club.
+ *
+ * Guest registration is untouched by all of this. No page requires an account
+ * to browse or to book - sign-in is an offer, never a gate.
+ *
+ * Identity lives entirely in Supabase and booking data stays in MySQL, so this
+ * adds no table and alters no column on the database shared with PKLball+.
+ * Design: docs/superpowers/specs/2026-08-25-player-sign-in-design.md
+ * ------------------------------------------------------------------------- */
+
+const PLAYER_LOGIN = "/account/login";
+const PLAYER_VERIFY = "/account/verify";
+
+/**
+ * Both sign-in steps are throttled before Supabase is asked anything: per-IP so
+ * one machine cannot work through a list of addresses, per-email so a slow
+ * spread across many machines cannot grind one known address. Both count
+ * attempts rather than hits, so neither answers the question the generic
+ * message exists to avoid.
+ *
+ * hitRateLimit() fails open by design, and that is right here too - a database
+ * blip must not lock a player out of a form they can still fill in as a guest.
+ *
+ * Returns the query parameters to send back with, or null to continue. The
+ * caller owns the path, because the verify page carries the address in its own
+ * query string and would otherwise get two question marks.
+ */
+async function throttlePlayer(address: string, ip: string): Promise<string | null> {
+  const byIp = await hitRateLimit(RATE_LIMITS.playerCodePerIp, ip);
+  if (!byIp.allowed) return `error=throttled&wait=${byIp.retryAfterSeconds}`;
+  const byEmail = await hitRateLimit(RATE_LIMITS.playerCodePerEmail, address);
+  if (!byEmail.allowed) return `error=throttled&wait=${byEmail.retryAfterSeconds}`;
+  return null;
+}
+
+/**
+ * Makes sure a signed-in Supabase user has a player profile row.
+ *
+ * Written on first sign-in rather than at registration, and never over an
+ * existing row: an administrator who happens to sign in with a code must not be
+ * demoted to a player by doing so.
+ */
+async function ensurePlayerProfile(userId: string): Promise<void> {
+  const admin = getSupabaseAdmin();
+  const { data } = await admin.from("profiles").select("role").eq("user_id", userId).single();
+  if (data) return;
+  const { error } = await admin.from("profiles").insert({ user_id: userId, role: "player" });
+  // A duplicate here means two tabs raced and the row exists, which is the
+  // outcome we wanted. Anything else is worth a console line but must not turn
+  // a successful sign-in into an error page.
+  if (error) console.error("player profile not created", userId, error.message);
+}
+
+/**
+ * Step one: email the player a one-time code.
+ *
+ * The answer is the same whether or not the address has ever booked. Always
+ * redirects to the verify page, so nothing about the outcome can be read off
+ * the response.
+ */
+export async function requestPlayerCode(email: string): Promise<never> {
+  const address = email.trim().toLowerCase();
+  const { ip, userAgent } = await requestActor();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) redirect(`${PLAYER_LOGIN}?error=email`);
+
+  const stop = await throttlePlayer(address, ip);
+  if (stop) redirect(`${PLAYER_LOGIN}?${stop}`);
+
+  const supa = await getSupabaseServer();
+  const { error } = await supa.auth.signInWithOtp({
+    email: address,
+    // The account is created here, the first time somebody asks to sign in.
+    options: { shouldCreateUser: true },
+  });
+  await recordSecurityEvent("player.code_requested", {
+    actorEmail: address,
+    ip,
+    userAgent,
+    detail: error ? `send failed: ${error.message}` : "code sent",
+  });
+  if (error) redirect(`${PLAYER_LOGIN}?error=send`);
+  redirect(`${PLAYER_VERIFY}?email=${encodeURIComponent(address)}`);
+}
+
+/**
+ * Step two: exchange the emailed code for a session.
+ *
+ * A wrong code is logged and sends the player back to the same page with the
+ * address still in hand, so they are one field away from trying again rather
+ * than starting over.
+ */
+export async function verifyPlayerCode(email: string, code: string): Promise<never> {
+  const address = email.trim().toLowerCase();
+  const digits = normalizeCode(code);
+  const back = `${PLAYER_VERIFY}?email=${encodeURIComponent(address)}`;
+  const { ip, userAgent } = await requestActor();
+  const actor = { actorEmail: address, ip, userAgent };
+
+  if (!isCodeShaped(digits)) redirect(`${back}&error=code`);
+
+  const stop = await throttlePlayer(address, ip);
+  if (stop) redirect(`${back}&${stop}`);
+
+  const supa = await getSupabaseServer();
+  const { data, error } = await supa.auth.verifyOtp({ email: address, token: digits, type: "email" });
+  if (error || !data.user) {
+    await recordSecurityEvent("player.signin_failed", { ...actor, detail: "wrong or expired code" });
+    redirect(`${back}&error=code`);
+  }
+
+  await ensurePlayerProfile(data.user.id);
+  await recordSecurityEvent("player.signin", {
+    ...actor,
+    actorUserId: data.user.id,
+    detail: "emailed code",
+  });
+  redirect(homePathFor("player"));
+}
+
+/**
+ * The optional password path.
+ *
+ * A player who books often can set a password and skip the trip to their inbox.
+ * Nothing depends on it: a player who never sets one signs in with a code
+ * forever, and a player who forgets theirs signs in with a code and sets a new
+ * one. Locked to the player role for the same reason signInAs() is - staff
+ * credentials must not open a door that was not built for them.
+ */
+export async function signInPlayerWithPassword(email: string, password: string): Promise<never> {
+  const address = email.trim().toLowerCase();
+  const { ip, userAgent } = await requestActor();
+  const actor = { actorEmail: address, ip, userAgent };
+
+  const stop = await throttlePlayer(address, ip);
+  if (stop) redirect(`${PLAYER_LOGIN}?${stop}`);
+
+  const supa = await getSupabaseServer();
+  const { error } = await supa.auth.signInWithPassword({ email: address, password });
+  if (error) {
+    await recordSecurityEvent("player.signin_failed", { ...actor, detail: "password" });
+    redirect(`${PLAYER_LOGIN}?error=password`);
+  }
+
+  const u = await currentUser();
+  if (!u || u.role !== "player") {
+    await supa.auth.signOut();
+    await recordSecurityEvent("player.signin_failed", {
+      ...actor,
+      actorUserId: u?.userId ?? null,
+      detail: `wrong door: account is ${u?.role ?? "unknown"}`,
+    });
+    redirect(`${PLAYER_LOGIN}?error=password`);
+  }
+  await recordSecurityEvent("player.signin", { ...actor, actorUserId: u.userId, detail: "password" });
+  redirect(homePathFor("player"));
+}
+
+/**
+ * Who is signed in as a player, or null. Unlike requireRole() this never
+ * redirects: the registration form offers the household picker to a player and
+ * behaves exactly as it always did for a guest.
+ */
+export async function currentPlayer(): Promise<{ userId: string; email: string } | null> {
+  const u = await currentUser();
+  if (!u || u.role !== "player" || !u.email) return null;
+  return { userId: u.userId, email: u.email };
 }

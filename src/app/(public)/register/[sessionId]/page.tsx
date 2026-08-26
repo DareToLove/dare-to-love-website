@@ -13,6 +13,8 @@ import { publicSkillBand } from "@/lib/skill-band";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
 import type { CourtInfo } from "@/components/BookingSummary";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
+import { currentPlayer } from "@/lib/auth";
+import { getPeopleForEmail } from "@/lib/queries/players";
 
 export const metadata: Metadata = { title: "Register | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -129,6 +131,12 @@ export default async function RegisterPage({
   const kindOrder = { season: 0, session: 1, dropin: 2 } as const;
   prices.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.amount_cents - b.amount_cents);
 
+  // A signed-in player gets the household picker and a prefilled form; a guest
+  // gets exactly the page they always got. Sign-in is an offer, never a gate,
+  // so nothing below is allowed to fail the render for somebody signed out.
+  const player = await currentPlayer();
+  const people = player ? await getPeopleForEmail(player.email) : [];
+
   const nextAvailable = dateTiles.find((t) => t.available);
   const court: CourtInfo = {
     name: session.loc_name,
@@ -159,6 +167,22 @@ export default async function RegisterPage({
           play, booked for the whole run.
         </p>
       )}
+      {/* An offer, not a gate: the form below works signed out and always
+          will. Booked with us before, on a phone, in a gym doorway - the point
+          is that the next three nights do not mean typing the same eight
+          fields three times. */}
+      {!player && (
+        <p className="mt-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
+          <strong>Booked with us before?</strong>{" "}
+          <a
+            className="font-bold text-brand underline decoration-2 underline-offset-4"
+            href="/account/login"
+          >
+            Sign in
+          </a>{" "}
+          and we will fill this in for you. You do not have to - you can just carry on below.
+        </p>
+      )}
       <SisterSiteNote className="mt-6" />
       <div className="mt-8">
         {/* A session the club has closed still shows its schedule and details,
@@ -177,6 +201,8 @@ export default async function RegisterPage({
             dates={dateTiles}
             court={court}
             unit={bookingUnitLabel(session.program_slug)}
+            accountEmail={player?.email ?? null}
+            people={people}
           />
         ) : (
           <p className="rounded-xl border-2 border-ink bg-court p-6 text-xl">

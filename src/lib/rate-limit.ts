@@ -42,6 +42,17 @@ export const RATE_LIMITS = {
   loginPerEmail: { name: "login.email", limit: 6, windowSeconds: 15 * MINUTE },
 
   /**
+   * Player sign-in, counted the same two ways and for the same two reasons.
+   * Each request sends a real email, so an unbounded loop is both a guessing
+   * machine and a way to have the club's address post junk into somebody's
+   * inbox. Both count attempts rather than hits: a limit that only counted real
+   * addresses would answer the question the generic error message exists to
+   * avoid.
+   */
+  playerCodePerIp: { name: "player.code.ip", limit: 20, windowSeconds: 15 * MINUTE },
+  playerCodePerEmail: { name: "player.code.email", limit: 6, windowSeconds: 15 * MINUTE },
+
+  /**
    * The "have a code?" boxes. These answer a yes/no question about something
    * worth money, so they are the one public endpoint an attacker would want to
    * call in bulk. A real person tries one code, or two if they mistyped.

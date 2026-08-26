@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { CODE_LENGTH, isCodeShaped, normalizeCode, playerSignInMessage } from "./player-signin";
+
+describe("normalizeCode", () => {
+  it("strips the spaces and dashes people type into a six-digit box", () => {
+    expect(normalizeCode(" 123 456 ")).toBe("123456");
+    expect(normalizeCode("123-456")).toBe("123456");
+  });
+
+  it("drops anything that is not a digit rather than failing the sign-in", () => {
+    expect(normalizeCode("code: 123456")).toBe("123456");
+  });
+});
+
+describe("isCodeShaped", () => {
+  it("accepts a code of the right length", () => {
+    expect(CODE_LENGTH).toBe(6);
+    expect(isCodeShaped("123456")).toBe(true);
+  });
+
+  it("refuses a short or empty code before Supabase is asked anything", () => {
+    expect(isCodeShaped("12345")).toBe(false);
+    expect(isCodeShaped("")).toBe(false);
+  });
+});
+
+describe("playerSignInMessage", () => {
+  it("says nothing when nothing went wrong", () => {
+    expect(playerSignInMessage(undefined, undefined)).toBeNull();
+  });
+
+  it("quotes a wait when the limit stopped them", () => {
+    expect(playerSignInMessage("throttled", "600")).toContain("10 minutes");
+  });
+
+  it("tells a 60-year-old what to do next, not what the code did", () => {
+    const message = playerSignInMessage("code", undefined);
+    expect(message).toContain("Check the code");
+    expect(message).not.toMatch(/token|otp|invalid|401/i);
+  });
+
+  it("never confirms whether an address is known to the club", () => {
+    // The sign-in page must not become a way of asking "does this person play
+    // here?", so the failure message is the same either way.
+    expect(playerSignInMessage("send", undefined)).not.toMatch(/no account|not found|unknown/i);
+  });
+
+  it("falls back to a plain message for a parameter someone typed by hand", () => {
+    expect(playerSignInMessage("banana", undefined)).toBeTruthy();
+  });
+});

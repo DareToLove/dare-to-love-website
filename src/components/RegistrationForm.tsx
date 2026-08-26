@@ -26,6 +26,7 @@ import {
 } from "@/app/(public)/register/[sessionId]/actions";
 import { SeatHoldBanner } from "./SeatHoldBanner";
 import { computeAmountCents } from "@/lib/pricing";
+import { prefillFrom, type Person } from "@/lib/player-prefill";
 
 export interface PriceChoice {
   id: string;
@@ -57,6 +58,8 @@ export function RegistrationForm({
   dates,
   court,
   unit = "night",
+  accountEmail = null,
+  people = [],
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -64,6 +67,17 @@ export function RegistrationForm({
   court: CourtInfo;
   /** What one bookable date is called here - camp sells days, courts sell nights. */
   unit?: "night" | "day";
+  /**
+   * The signed-in player's address, or null for a guest. Guest registration is
+   * untouched by everything below: signing in is an offer, never a gate.
+   */
+  accountEmail?: string | null;
+  /**
+   * The people who have booked on that address before, newest first. One email
+   * covers a household - a parent enters their own address for each of their
+   * kids - so the form asks who the booking is for rather than assuming.
+   */
+  people?: Person[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -72,7 +86,7 @@ export function RegistrationForm({
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(accountEmail ?? "");
   const [phone, setPhone] = useState("");
   const [dob, setDob] = useState("");
   const [skillLevel, setSkillLevel] = useState("");
@@ -110,6 +124,46 @@ export function RegistrationForm({
   const [holdError, setHoldError] = useState<string | null>(null);
   const [holdPending, startHoldTransition] = useTransition();
   const heldKeyRef = useRef<string | null>(null);
+  // Which person in the household this booking is for. Null until they choose,
+  // so nothing is filled in behind their back.
+  const [bookingFor, setBookingFor] = useState<string | null>(null);
+
+  /**
+   * Fills the form from what this person told us on their last booking.
+   *
+   * Health is not in `prefillFrom` and must not be added here. Allergies and
+   * medical notes are asked fresh at every booking so the coach reads what the
+   * player affirmed this season - a stale medical note is worse than an empty
+   * one, because it is believed. See src/lib/player-prefill.ts.
+   */
+  function choosePerson(person: Person) {
+    const filled = prefillFrom(person);
+    setBookingFor(person.nameKey);
+    setFirstName(filled.firstName);
+    setLastName(filled.lastName);
+    setPhone(filled.phone);
+    setDob(filled.dob);
+    setSkillLevel(filled.skillLevel);
+    setCity(filled.city);
+    setEmergencyName(filled.emergencyName);
+    setEmergencyPhone(filled.emergencyPhone);
+    setEmergencyRelationship(filled.emergencyRelationship);
+    setCommitted(true);
+  }
+
+  /** "Someone else" leaves the form blank - exactly the guest experience. */
+  function chooseSomeoneElse() {
+    setBookingFor("");
+    setFirstName("");
+    setLastName("");
+    setPhone("");
+    setDob("");
+    setSkillLevel("");
+    setCity("");
+    setEmergencyName("");
+    setEmergencyPhone("");
+    setEmergencyRelationship("");
+  }
 
   const price = prices.find((p) => p.id === priceId);
   const isDropin = price?.kind === "dropin";
@@ -455,6 +509,54 @@ export function RegistrationForm({
           package has no date to click, so this is where its hold starts. */}
       <fieldset onFocus={() => setCommitted(true)}>
         <legend className="font-display text-2xl uppercase mb-4">2. About you</legend>
+
+        {/* The household picker. One email covers several people - a parent
+            enters their own address for each of their kids - so the address
+            alone is not the person. Choosing one fills the rest of this
+            section from that person's last booking. The health questions
+            further down are never filled in: they are asked fresh every time,
+            on purpose. */}
+        {people.length > 0 && (
+          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5">
+            <p className={labelCls}>Who is this booking for?</p>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {people.map((person) => (
+                <button
+                  key={person.nameKey}
+                  type="button"
+                  onClick={() => choosePerson(person)}
+                  aria-pressed={bookingFor === person.nameKey}
+                  className={`min-h-12 border-2 px-5 text-lg font-bold ${
+                    bookingFor === person.nameKey
+                      ? "border-brand bg-brand text-white"
+                      : "border-ink bg-white hover:bg-brand-tint"
+                  }`}
+                >
+                  {person.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={chooseSomeoneElse}
+                aria-pressed={bookingFor === ""}
+                className={`min-h-12 border-2 px-5 text-lg font-bold ${
+                  bookingFor === ""
+                    ? "border-brand bg-brand text-white"
+                    : "border-ink bg-white hover:bg-brand-tint"
+                }`}
+              >
+                + Someone else
+              </button>
+            </div>
+            {bookingFor && (
+              <p aria-live="polite" className="mt-3 text-lg">
+                Filled in from last time. Please check it is still right - you can change
+                anything below.
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="firstName" className={labelCls}>First name</label>
