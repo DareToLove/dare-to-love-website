@@ -200,7 +200,16 @@ concepts, so `dtl_vendor_posts` stays separate regardless.
 
 ## 11. Free PKLball+ membership for DTL registrants (added 2026-08-25)
 
-**Status: not built, in either repo.** The club is already advertising it.
+**Status (updated 2026-08-26): DTL's half is built. The grant itself is
+PKLball+'s and is built there.** The club is already advertising it, and the
+advertised thing now works end to end - with one date still to settle, below.
+
+- **DTL:** `qualifyingMembers()` in `src/lib/queries/members.ts`, with the rule
+  and its three decisions in `src/lib/membership-qualification.ts` (+ sibling
+  test `src/lib/membership-qualification.test.ts`).
+- **PKLball+:** `syncDtlMemberships` pulls and grants, per
+  `PKL-Court-Connect/docs/dtl-integration.md`. It is option 1 from §5 of the
+  integration handoff, which is what both documents recommended.
 
 The club has said that everyone who registers with DARE to LOVE gets a free
 PKLball+ membership through 2026. This is a *separate programme* from the
@@ -210,7 +219,7 @@ the other way:
 | Programme | Earned on | Spent on | DTL side | PKLball+ side |
 |---|---|---|---|---|
 | Rewards / referrals | PKLball+ | DTL (drop-in nights, Dink & Dash) | built — `POST /api/rewards/grant` | not built |
-| Free membership | DTL (registering) | PKLball+ (membership) | not built | not built |
+| Free membership | DTL (registering) | PKLball+ (membership) | built — `qualifyingMembers()` | built — `syncDtlMemberships` |
 
 They are not duplicates and neither replaces the other.
 
@@ -227,10 +236,11 @@ emails and grants membership itself. DTL builds nothing mandatory. The risk of
 that shape is that the qualifying rule ends up written twice, in two repos,
 by two people, and drifts.
 
-### DTL's half, if we build it
+### DTL's half, as built
 
 One exported query and one documented shape, so PKLball+ pulls a contract
-rather than inventing SQL against our tables:
+rather than inventing SQL against our tables. This is the signature that
+shipped:
 
 ```ts
 // src/lib/queries/members.ts
@@ -244,7 +254,7 @@ export interface QualifyingMember {
 export async function qualifyingMembers(since?: string): Promise<QualifyingMember[]>;
 ```
 
-Reachable two ways, and the decision on which is not urgent:
+It was reachable two ways, and the decision on which was not urgent:
 
 - as a **SQL view** PKLball+ selects from (no endpoint, no secret, no DTL uptime
   dependency), or
@@ -256,23 +266,65 @@ handoff: somebody who books DTL as `jdoe@work.ca` and joined PKLball+ as
 `Jane.Doe@gmail.com` is two people to this system and their membership will not
 follow them.
 
-### Blocked on three club decisions, not on code
+### The three club decisions, as implemented (2026-08-26)
 
-1. Does "member" mean a **paid** registration only, or does `pending_payment`
-   count? (Recommend paid only — otherwise an abandoned checkout buys a
-   membership.)
-2. Does a **cancelled** registration revoke the membership, or is it granted
-   once and kept? (Recommend granted once and kept; revocation needs a
-   revoke path on the PKLball+ side that nobody has asked for.)
-3. **2026 only, or the full 2026/27 season to June 2027?** The club has said
-   both in different places. This one is worth settling before it is advertised
-   again.
+The club had not answered any of the three when this was built. Rather than
+wait — the membership was already being advertised — each is implemented as the
+recommendation this section already made, and each is an environment flag so the
+club can change its mind without a code change or a deploy of new logic. The
+same three exist on the PKLball+ side under matching names; **change both or the
+two systems disagree about who is a member.**
 
-Whatever is decided, write it down here — it is the rule two codebases will
-implement, and right now it exists only in conversation.
+| # | Question | Implemented answer | DTL flag | PKLball+ flag |
+|---|---|---|---|---|
+| 1 | Does `pending_payment` count? | **No — paid only.** An abandoned checkout must not buy a membership, and pending is exactly what an abandoned checkout looks like. | `DTL_MEMBERSHIP_REQUIRE_PAID=true` | `DTL_MEMBERSHIP_REQUIRE_PAID=true` |
+| 2 | Does cancelling revoke it? | **No — granted once and kept.** Revocation needs a revoke path on the PKLball+ side that nobody has asked for. | `DTL_MEMBERSHIP_REVOKE_ON_CANCEL=false` | `DTL_MEMBERSHIP_REVOKE_ON_CANCEL=false` |
+| 3 | 2026 only, or to June 2027? | **2026 only — and this one is still genuinely unsettled.** | `DTL_MEMBERSHIP_SEASON_START=2026-01-01`, `DTL_MEMBERSHIP_SEASON_END=2026-12-31` | `DTL_MEMBERSHIP_EXPIRES_AT=2026-12-31T23:59:59Z` |
 
-### Next step
+Defaults 1 and 2 are the recommendations above, and both sides landed on them
+independently, so they can be treated as settled unless somebody objects.
 
-Confirm the direction with whoever holds the PKLball+ repo (§5 of the
-integration handoff), then get answers to the three questions above. The DTL
-half is roughly a day once the rule is settled; the rule is the long pole.
+**Decision 3 is not settled and should not be read as settled.** The club has
+said "through 2026" in some places and "the full 2026/27 season to June 2027" in
+others, and neither is more official than the other. The narrower reading is the
+default because six extra months are easier to add later than to take back from
+somebody who was told they had them. Whoever gets the answer should change the
+two dates on this side and `DTL_MEMBERSHIP_EXPIRES_AT` on theirs, and strike
+this paragraph.
+
+### What DTL's half actually reports, and one limitation worth knowing
+
+`qualifyingMembers(since?)` returns the four documented fields and nothing else.
+It groups on the lowercased, trimmed address alone — a household is one
+membership, because PKLball+ has one account per mailbox — and `since` filters
+on when the member first qualified, for an incremental pull.
+
+`still_active` is computed, not hardcoded, but **today it always comes back
+true**, and that is the schema's doing rather than the query's.
+`dtl_registrations.status` is a single column with no history and there is no
+`paidAt`: cancelling a paid booking overwrites `paid` with `cancelled`, and
+afterwards nothing on this side can tell that row apart from a checkout that was
+abandoned before any money moved. So "was ever paid" is a question this database
+cannot answer, and the query answers the one it can — is there a qualifying
+registration *now*. Somebody with none left is simply not on the list.
+
+That is decision 1 winning over decision 2 where the two collide, which is the
+safe way round: listing a member on the strength of a booking that may never
+have been paid for would hand a membership to an abandoned checkout, which is
+the exact thing decision 1 exists to prevent. "Granted once and kept" still
+holds end to end, because PKLball+ never revokes by default — a member who drops
+off this list keeps the membership they were already given.
+
+Making `still_active` ever report false would need DTL to record payment history:
+a `paidAt` column, or a status-change row. That is a migration on the database
+shared with PKLball+ and nobody has asked for it. The field stays in the
+contract, computed, so the day that history exists the query starts telling the
+truth without a rewrite.
+
+### Reachable how
+
+Left as it was: PKLball+ already has read access and pulls directly, so no
+endpoint and no secret were added. `qualifyingMembers()` is the written rule —
+if PKLball+ would rather call something than mirror the SQL, ask, and it becomes
+a signed read endpoint mirroring `/api/rewards/grant` in reverse. That decision
+is still not urgent.

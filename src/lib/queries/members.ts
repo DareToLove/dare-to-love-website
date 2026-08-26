@@ -2,6 +2,13 @@ import "server-only";
 import { q, one, exec } from "@/lib/db/mysql";
 import type { MemberNote, MemberNoteKind } from "@/lib/db/types";
 import { normalizeEmail, normalizeName } from "@/lib/member-key";
+import {
+  membershipPolicy,
+  qualifyingStatuses,
+  toQualifyingMembers,
+  type QualifyingMember,
+  type QualifyingRow,
+} from "@/lib/membership-qualification";
 
 /**
  * A member is a person who has registered - the club has no accounts, so there
@@ -232,4 +239,113 @@ export async function memberExists(email: string, name: string): Promise<boolean
     [normalizeEmail(email), normalizeName(name)]
   );
   return (row?.c ?? 0) > 0;
+}
+
+/* ------------------------------------------------------------------------- *
+ * Free PKLball+ membership: who qualifies
+ * ------------------------------------------------------------------------- */
+
+export type { QualifyingMember } from "@/lib/membership-qualification";
+
+/**
+ * Everyone who has earned the free PKLball+ membership the club advertises.
+ *
+ * DTL cannot grant the membership - `dtl_memberships` carries our prefix but
+ * belongs to PKLball+, and AGENTS.md is explicit that DTL never writes it. This
+ * is the other half: PKLball+ pulls a contract rather than inventing SQL
+ * against our tables, so the qualifying rule is written once, here, instead of
+ * twice in two repos where it would drift.
+ *
+ * The rule itself, and the three club decisions behind it, live in
+ * src/lib/membership-qualification.ts. Two of the three have a settled default;
+ * the season window is genuinely open, which is why
+ * `DTL_MEMBERSHIP_SEASON_START` and `DTL_MEMBERSHIP_SEASON_END` exist.
+ *
+ * Grouped on the address alone, not the address plus the name. A household
+ * books on one address and the membership is one membership: PKLball+ has one
+ * account per mailbox, so a per-person split here would have nothing to land
+ * on over there.
+ *
+ * `since` is a plain `YYYY-MM-DD`, matched against when the member first
+ * qualified, for an incremental pull. It will not pick up a member whose
+ * `still_active` changed after that date - a periodic full pull does that, and
+ * at this size it is cheap.
+ *
+ * Email is the join key, with the limitation both handoff documents name:
+ * somebody who books here as `jdoe@work.ca` and joined PKLball+ as
+ * `Jane.Doe@gmail.com` is two people to this system, and their membership will
+ * not follow them.
+ */
+export async function qualifyingMembers(since?: string): Promise<QualifyingMember[]> {
+  const policy = membershipPolicy();
+  const statuses = qualifyingStatuses(policy);
+  // Placeholders rather than interpolated values, even though these come from a
+  // closed union: the query stays parameterized whatever the list becomes.
+  const inList = statuses.map(() => "?").join(",");
+
+  // `first_paid_at` counts only qualifying registrations, so a member whose
+  // first booking was cancelled is dated from the one that actually earned the
+  // membership. A row where it comes back NULL never qualified at all - they
+  // have cancellations and nothing else - and the HAVING drops them.
+  //
+  // KNOWN LIMITATION, and it is the schema's, not this query's.
+  // `dtl_registrations.status` is one column with no history and there is no
+  // `paidAt`: cancelling a paid booking overwrites 'paid' with 'cancelled', and
+  // afterwards nothing here can tell that row apart from a booking that was
+  // abandoned before any money moved. So "was ever paid" is not a question this
+  // database can answer, and the HAVING above deliberately answers the one it
+  // can: is there a qualifying registration *now*.
+  //
+  // The consequence is that `still_active` is computed honestly and always
+  // comes back true today - a member with no qualifying registration left is
+  // not on the list at all. That is decision 1 winning over decision 2 where
+  // they collide, which is the safe way round: listing somebody whose only
+  // booking was abandoned would hand a membership to an abandoned checkout.
+  // "Granted once and kept" is preserved end to end anyway, because PKLball+
+  // never revokes by default (`DTL_MEMBERSHIP_REVOKE_ON_CANCEL=false` there
+  // too) - a member who drops off this list keeps the membership they were
+  // already given.
+  //
+  // Making `still_active` ever report false would need DTL to record payment
+  // history - a `paidAt` column, or a status-change row. That is a migration on
+  // the database shared with PKLball+ and nobody has asked for it. The field
+  // stays in the contract, computed rather than hardcoded, so the day that
+  // history exists this query starts telling the truth without a rewrite.
+  const params: unknown[] = [
+    ...statuses,
+    ...statuses,
+    policy.seasonStart,
+    policy.seasonEnd,
+    ...statuses,
+  ];
+  let having = `HAVING first_paid_at IS NOT NULL`;
+  if (since) {
+    having += ` AND first_paid_at >= ?`;
+    params.push(since);
+  }
+
+  const rows = await q<QualifyingRow>(
+    `SELECT LOWER(TRIM(r.email)) AS email,
+            ${latest("CONCAT(r.firstName, ' ', r.lastName)")} AS name,
+            MIN(CASE WHEN r.status IN (${inList}) THEN r.createdAt END) AS first_paid_at,
+            CAST(SUM(CASE WHEN r.status IN (${inList}) THEN 1 ELSE 0 END) AS SIGNED)
+              AS active_count
+       FROM dtl_registrations r
+      WHERE r.email LIKE '%@%.%'
+        AND r.createdAt >= ?
+        -- Inclusive of the closing day. Comparing <= against the date itself
+        -- compares against midnight, and would silently drop everything
+        -- booked on the last day of the season.
+        AND r.createdAt < DATE_ADD(?, INTERVAL 1 DAY)
+        AND (r.status IN (${inList}) OR r.status = 'cancelled')
+      GROUP BY LOWER(TRIM(r.email))
+      ${having}
+      ORDER BY first_paid_at`,
+    params
+  );
+
+  // The two decisions that are not expressible as a WHERE clause - dropping a
+  // fully cancelled member when revocation is on, and refusing an address that
+  // is not one - are applied by a pure, tested function.
+  return toQualifyingMembers(rows, policy);
 }
