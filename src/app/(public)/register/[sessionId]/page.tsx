@@ -18,6 +18,10 @@ import { getPeopleForEmail } from "@/lib/queries/players";
 import { pklFailureMessage, prefillDefaultsFrom, type PklPrefillDefaults } from "@/lib/pkl-prefill";
 import { exchangePklToken, pklPrefillConfigured } from "@/lib/pkl-prefill-server";
 import { PklPrefillButton } from "@/components/PklPrefillButton";
+import { WhoIsComing, type AttendeeNight } from "@/components/WhoIsComing";
+import { getAttendeesByDate } from "@/lib/queries/session-attendees";
+import { publicAttendees } from "@/lib/roster-privacy";
+import { formatDateLong } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Register | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -161,6 +165,49 @@ export default async function RegisterPage({
     else pklNotice = pklFailureMessage(exchanged.failure);
   }
 
+  /**
+   * Who else is booked, for a signed-in member only.
+   *
+   * The gate is the whole privacy argument. This page is public, and /privacy
+   * promises that information is not shared outside the club - so a list of who
+   * is playing is shown to people who have proved they are members and to
+   * nobody else. A signed-out visitor gets exactly the page they always got.
+   *
+   * Limited to the next few nights: a season session carries thirty dates, and
+   * thirty collapsed panels between the schedule and the booking form would
+   * bury the thing the page is for.
+   */
+  const ATTENDEE_NIGHTS = 4;
+  let attendeeNights: AttendeeNight[] = [];
+  if (player) {
+    const upcoming = dates.filter((d) => d.status !== "cancelled").slice(0, ATTENDEE_NIGHTS);
+    try {
+      const byDate = await getAttendeesByDate(
+        sessionId,
+        upcoming.map((d) => ({ id: d.id, play_date: d.play_date }))
+      );
+      attendeeNights = upcoming.map((d) => {
+        const { shown, hiddenCount, total } = publicAttendees(byDate.get(d.id) ?? []);
+        return {
+          id: d.id,
+          dateLabel: formatDateLong(d.play_date),
+          timeLabel:
+            d.start_time && d.end_time
+              ? `${formatTime(d.start_time)}–${formatTime(d.end_time)}`
+              : null,
+          shown,
+          hiddenCount,
+          total,
+        };
+      });
+    } catch (error) {
+      // A nice-to-have beside a booking form. If the opt-out table has not been
+      // migrated yet, or the query fails for any other reason, the page still
+      // has to take the registration.
+      console.warn("attendee list unavailable", String(error));
+    }
+  }
+
   const nextAvailable = dateTiles.find((t) => t.available);
   const court: CourtInfo = {
     name: session.loc_name,
@@ -218,6 +265,7 @@ export default async function RegisterPage({
           and we will fill this in for you. You do not have to - you can just carry on below.
         </p>
       )}
+      {attendeeNights.length > 0 && <WhoIsComing nights={attendeeNights} className="mt-6" />}
       <SisterSiteNote className="mt-6" />
       <div className="mt-8">
         {/* A session the club has closed still shows its schedule and details,

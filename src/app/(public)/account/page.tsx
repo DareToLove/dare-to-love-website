@@ -6,7 +6,8 @@ import { formatDateLong, formatTimestampToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/Button";
 import { signOut } from "@/lib/auth-actions";
-import { setPlayerPassword } from "./actions";
+import { setPlayerPassword, setRosterVisibility } from "./actions";
+import { isHiddenFromRosters } from "@/lib/queries/session-attendees";
 import {
   optOutOfMembership,
   resumeMembership,
@@ -73,10 +74,10 @@ const MEMBERSHIP_MESSAGES: Record<string, { text: string; ok: boolean }> = {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ password?: string; membership?: string }>;
+  searchParams: Promise<{ password?: string; membership?: string; roster?: string }>;
 }) {
   const { email } = await requireRole("player");
-  const { password, membership } = await searchParams;
+  const { password, membership, roster } = await searchParams;
   const bookings = email ? await getBookingsForEmail(email) : [];
 
   // The membership block is absent entirely until the club has created the
@@ -92,6 +93,22 @@ export default async function AccountPage({
   const price =
     membershipOn && shownMembership?.canStart ? await getMembershipPrice() : null;
   const membershipMessage = MEMBERSHIP_MESSAGES[membership ?? ""] ?? null;
+
+  // Whether this address appears on the "who's playing" list other signed-in
+  // members see on a session page. Read defensively: this is a preference, and
+  // a database blip must not stop somebody reading their bookings.
+  let hiddenFromRosters = false;
+  try {
+    hiddenFromRosters = email ? await isHiddenFromRosters(email) : false;
+  } catch (error) {
+    console.warn("roster visibility unavailable", String(error));
+  }
+  const rosterMessage =
+    roster === "hidden"
+      ? "Done - your name will not appear on session pages."
+      : roster === "listed"
+        ? "Done - other members will see your first name and last initial."
+        : null;
 
   const passwordMessage =
     password === "saved"
@@ -200,6 +217,38 @@ export default async function AccountPage({
           )}
         </section>
       )}
+
+      {rosterMessage && (
+        <p role="status" className="mt-6 border-2 border-go p-4 text-lg font-bold text-go">
+          {rosterMessage}
+        </p>
+      )}
+
+      {/* The opt-out for the player-facing attendee list. Stated as what other
+          members see, not as a setting name, because the question somebody
+          actually has is "who can see me". */}
+      <section className="mt-8 rounded-xl border-2 border-ink p-5">
+        <h2 className="font-display text-2xl uppercase">Appearing on session pages</h2>
+        <p className="mt-3 text-lg">
+          So people know who they will be playing with, signed-in club members can see
+          who has booked a night &mdash; shown as a first name and last initial, like
+          &ldquo;Jane D.&rdquo; Never your email address, phone number or anything else,
+          and never to anyone who is not signed in.
+        </p>
+        <p className="mt-3 text-lg">
+          Right now you are{" "}
+          <strong>{hiddenFromRosters ? "not listed" : "listed as “first name + initial”"}</strong>.
+          This covers everyone booked on this email address.
+        </p>
+        <form action={setRosterVisibility} className="mt-5">
+          {/* The state being asked for, not a toggle: a double submit on a slow
+              connection must not flip the preference back. */}
+          <input type="hidden" name="hidden" value={hiddenFromRosters ? "0" : "1"} />
+          <Button type="submit" variant="outline">
+            {hiddenFromRosters ? "Show my name to other members" : "Do not list my name"}
+          </Button>
+        </form>
+      </section>
 
       <details className="mt-8 rounded-xl border-2 border-ink p-5">
         <summary className="cursor-pointer text-lg font-bold">Set or change my password</summary>
