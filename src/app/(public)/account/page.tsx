@@ -7,6 +7,14 @@ import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/Button";
 import { signOut } from "@/lib/auth-actions";
 import { setPlayerPassword } from "./actions";
+import {
+  optOutOfMembership,
+  resumeMembership,
+  startMembership,
+} from "./membership-actions";
+import { describeMembership, membershipEnabled } from "@/lib/membership";
+import { getMembershipForEmail } from "@/lib/queries/membership-subscriptions";
+import { getMembershipPrice } from "@/lib/queries/membership-price";
 
 export const metadata: Metadata = {
   title: "My bookings | DARE to LOVE Sports Club",
@@ -18,6 +26,37 @@ const TONE: Record<string, string> = {
   good: "border-go text-go",
   owing: "border-brand text-brand",
   off: "border-ink/40 text-ink/60",
+};
+
+/**
+ * What each `?membership=` marker says back to the member.
+ *
+ * The membership actions redirect rather than returning a result, the same way
+ * the password action does, so the outcome has to survive a page load. Every
+ * message is written to be readable by someone who has just been sent back from
+ * Stripe and does not know which of the two sites they are on.
+ */
+const MEMBERSHIP_MESSAGES: Record<string, { text: string; ok: boolean }> = {
+  started: {
+    text: "Thank you - your membership is being set up. It shows up here within a minute of Stripe confirming the payment.",
+    ok: true,
+  },
+  stopped: {
+    text: "You have opted out. You will not be charged again, and your membership stays active until the date below.",
+    ok: true,
+  },
+  resumed: { text: "Your membership will renew as normal again.", ok: true },
+  abandoned: { text: "No problem - nothing was charged and nothing has changed.", ok: true },
+  already: { text: "You already have a membership on this address.", ok: true },
+  none: { text: "There is no membership on this address to change.", ok: false },
+  unavailable: {
+    text: "Memberships are not available right now. Please get in touch and we will sort it out.",
+    ok: false,
+  },
+  error: {
+    text: "Something went wrong on our side and nothing was changed. Please get in touch.",
+    ok: false,
+  },
 };
 
 /**
@@ -34,11 +73,25 @@ const TONE: Record<string, string> = {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ password?: string }>;
+  searchParams: Promise<{ password?: string; membership?: string }>;
 }) {
   const { email } = await requireRole("player");
-  const { password } = await searchParams;
+  const { password, membership } = await searchParams;
   const bookings = email ? await getBookingsForEmail(email) : [];
+
+  // The membership block is absent entirely until the club has created the
+  // Stripe Price - see membershipPriceId(). Off by default is the right way
+  // round for a charge that repeats.
+  const membershipOn = membershipEnabled();
+  const subscription = membershipOn && email ? await getMembershipForEmail(email) : null;
+  const shownMembership = membershipOn
+    ? describeMembership(subscription, formatDateLong)
+    : null;
+  // Only asked for when there is an offer to make, so a member who is already
+  // paying does not cost a Stripe call on every page load.
+  const price =
+    membershipOn && shownMembership?.canStart ? await getMembershipPrice() : null;
+  const membershipMessage = MEMBERSHIP_MESSAGES[membership ?? ""] ?? null;
 
   const passwordMessage =
     password === "saved"
@@ -74,6 +127,78 @@ export default async function AccountPage({
         >
           {passwordMessage}
         </p>
+      )}
+
+      {membershipMessage && (
+        <p
+          role={membershipMessage.ok ? "status" : "alert"}
+          className={`mt-6 border-2 p-4 text-lg font-bold ${
+            membershipMessage.ok ? "border-go text-go" : "border-brand text-brand"
+          }`}
+        >
+          {membershipMessage.text}
+        </p>
+      )}
+
+      {shownMembership && (
+        <section className="mt-8 rounded-xl border-2 border-ink p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="font-display text-2xl uppercase">Club membership</h2>
+            <span
+              className={`inline-block border-2 px-3 py-1 text-base font-bold ${
+                TONE[shownMembership.tone] ?? TONE.off
+              }`}
+            >
+              {shownMembership.label}
+            </span>
+          </div>
+
+          {shownMembership.detail && (
+            <p className="mt-3 text-lg">{shownMembership.detail}</p>
+          )}
+
+          {shownMembership.canStart && (
+            <>
+              <p className="mt-3 text-lg">
+                {price ? (
+                  <>
+                    <strong>{price.name}</strong> &mdash; {price.amount}
+                    {price.interval ? ` per ${price.interval}` : ""}, billed automatically.
+                  </>
+                ) : (
+                  // The price could not be read from Stripe. Better to say so
+                  // than to show a number this page has made up.
+                  <>Membership is billed automatically. We will show you the exact amount on
+                  the payment page before anything is charged.</>
+                )}
+              </p>
+              <p className="mt-2 text-lg text-ink/70">
+                You can opt out any time from this page, and you keep your membership
+                until the end of the period you have paid for.
+              </p>
+              <form action={startMembership} className="mt-5">
+                <Button type="submit" size="lg">Become a member</Button>
+              </form>
+            </>
+          )}
+
+          {/* The opt-out sits beside the status, not behind a support email.
+              A charge that repeats on its own has to be stoppable by the person
+              paying it, in one click, on the page they already know. */}
+          {shownMembership.canCancel && (
+            <form action={optOutOfMembership} className="mt-5">
+              <Button type="submit" variant="outline">
+                Opt out &mdash; do not renew
+              </Button>
+            </form>
+          )}
+
+          {shownMembership.canResume && (
+            <form action={resumeMembership} className="mt-5">
+              <Button type="submit">Turn renewals back on</Button>
+            </form>
+          )}
+        </section>
       )}
 
       <details className="mt-8 rounded-xl border-2 border-ink p-5">
