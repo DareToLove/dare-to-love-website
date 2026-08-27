@@ -13,7 +13,7 @@ const NAV = [
   // SUMMER CAMP PAGE OFF - { href: "/summer-camp", label: "Summer Camp" },
   { href: "/who-we-are", label: "Our Story" },
   { href: "/volunteer", label: "Volunteer" },
-  // PARTNERS PAGE OFF - { href: "/partners", label: "Partners" },
+  { href: "/partners", label: "Partners" },
   { href: "/contact", label: "Contact" },
 ];
 
