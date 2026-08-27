@@ -35,7 +35,10 @@ Secrets in `.env` (gitignored; template in `.env.example`). All keys required at
 - **All server DB access** goes through `getSupabaseAdmin()` in `src/lib/db/server.ts` (service role - bypasses RLS, so authorize in code). Row types: `src/lib/db/types.ts`. Query helpers: `src/lib/queries/`.
 - Domain model: `programs` → `sessions` (one per location+weekday) → `price_options` (season/session/dropin) + `session_dates`; `registrations` reference session + price_option. Capacity math in `src/lib/capacity.ts`.
 - Registrations store `dob`; `age_bracket` is derived from it (`src/lib/dob.ts`). A `session_date` may carry its own `startTime`/`endTime` - always read times as `COALESCE(d.startTime, s.startTime)`.
-- There are no member accounts: a "member" is an email seen across registrations (`src/lib/queries/members.ts`), and staff notes hang off that email.
+- Player sign-in is optional and uses Supabase email identity. The operational
+  "member" record is still an email plus participant name seen across
+  registrations (`src/lib/queries/members.ts`), and staff notes hang off that
+  pair; never replace household booking history with the auth user id.
 - Drop-in codes (`dtl_dropin_codes`) are worth free nights and burn one use per booking; the use is reserved atomically inside `insertRegistration` before the row is written.
 - Payments: Stripe **Checkout** (session created server-side, browser redirects - no Stripe.js, no publishable key) or manual Interac e-transfer with generated `DTL-XXXXXX` reference. Webhook marks registrations paid; every handler is idempotent because Stripe retries for 3 days.
 - HST and the card processing fee are computed in `src/lib/tax.ts`, never by Stripe Tax, so the card and e-transfer paths can't quote different totals. The card fee is capped at **2.4%** by Visa/Mastercard surcharge rules - do not raise it. It is charged pre-HST because the fee is itself taxable.

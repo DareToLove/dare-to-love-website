@@ -6,6 +6,7 @@ import { formatDateLong, formatTimestampToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/Button";
 import { signOut } from "@/lib/auth-actions";
+import { setPlayerPassword } from "./actions";
 
 export const metadata: Metadata = {
   title: "My bookings | DARE to LOVE Sports Club",
@@ -30,9 +31,25 @@ const TONE: Record<string, string> = {
  * and medical notes go to the coach's roster and nowhere else - see
  * src/lib/player-prefill.ts.
  */
-export default async function AccountPage() {
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ password?: string }>;
+}) {
   const { email } = await requireRole("player");
+  const { password } = await searchParams;
   const bookings = email ? await getBookingsForEmail(email) : [];
+
+  const passwordMessage =
+    password === "saved"
+      ? "Your password is ready. You can use it the next time you sign in."
+      : password === "short"
+        ? "Please use at least 8 characters."
+        : password === "mismatch"
+          ? "The two passwords don’t match."
+          : password === "weak"
+            ? "That password was rejected. Try a longer, less common one."
+            : null;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
@@ -47,6 +64,55 @@ export default async function AccountPage() {
           </Button>
         </form>
       </div>
+
+      {passwordMessage && (
+        <p
+          role={password === "saved" ? "status" : "alert"}
+          className={`mt-6 border-2 p-4 text-lg font-bold ${
+            password === "saved" ? "border-go text-go" : "border-brand text-brand"
+          }`}
+        >
+          {passwordMessage}
+        </p>
+      )}
+
+      <details className="mt-8 rounded-xl border-2 border-ink p-5">
+        <summary className="cursor-pointer text-lg font-bold">Set or change my password</summary>
+        <p className="mt-3 text-lg text-ink/70">
+          Optional. You can always keep signing in with an emailed code instead.
+        </p>
+        <form action={setPlayerPassword} data-clarity-mask="true" className="mt-5 space-y-4">
+          <div>
+            <label htmlFor="playerPassword" className="mb-1 block text-lg font-bold">
+              New password
+            </label>
+            <input
+              id="playerPassword"
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              className="min-h-12 w-full border-2 border-ink px-4 text-lg"
+            />
+          </div>
+          <div>
+            <label htmlFor="playerPasswordConfirm" className="mb-1 block text-lg font-bold">
+              Confirm new password
+            </label>
+            <input
+              id="playerPasswordConfirm"
+              name="confirm"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              className="min-h-12 w-full border-2 border-ink px-4 text-lg"
+            />
+          </div>
+          <Button type="submit" size="lg">Save password</Button>
+        </form>
+      </details>
 
       {bookings.length === 0 ? (
         <div className="mt-8 rounded-xl border-2 border-ink bg-court p-6 text-xl">

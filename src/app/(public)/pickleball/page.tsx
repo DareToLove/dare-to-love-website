@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
 import { getSessionsByProgram } from "@/lib/queries/locations";
@@ -23,6 +24,16 @@ export default async function PickleballPage() {
       />
       <section className="court-grid px-4 py-6 sm:px-8">
         <div className="mx-auto max-w-6xl">
+          {/* Above the finder on purpose: the two questions players ask most -
+              when does it start, and which nights are off - are answered on the
+              schedule, and they were asking before they got this far. */}
+          <p className="mb-5 text-lg">
+            Want the season dates first?{" "}
+            <Link href="/pickleball/schedule" className="font-bold underline underline-offset-4">
+              See the full schedule
+            </Link>{" "}
+            &mdash; every night, and any that are cancelled.
+          </p>
           <LocationFinder sessions={sessions} itemLabel="court" />
         </div>
       </section>

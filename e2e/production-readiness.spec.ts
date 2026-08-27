@@ -15,12 +15,19 @@ test("public responses include the production security headers", async ({ reques
   expect(headers["x-robots-tag"]).toBeUndefined();
 });
 
-test("staff and partner areas are kept out of search results", async ({ request }) => {
+test("staff, partner and player areas are kept out of search results", async ({ request }) => {
   // The auth check in requireRole() is the real control. This guards the header
   // that stops /admin/login - unlisted rather than secret - from being indexed,
   // and the route pattern that has to match the bare path as well as the ones
   // beneath it.
-  for (const path of ["/admin", "/admin/login", "/vendor", "/vendor/login"]) {
+  for (const path of [
+    "/admin",
+    "/admin/login",
+    "/vendor",
+    "/vendor/login",
+    "/account",
+    "/account/login",
+  ]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.headers()["x-robots-tag"], path).toBe("noindex, nofollow");
   }

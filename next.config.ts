@@ -32,14 +32,17 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Staff and partner areas. The auth check in requireRole() is the actual
-        // control - this only keeps the pages out of search results, which
-        // matters because /admin/login is unlisted rather than secret.
+        // Staff, partner and player areas. The auth check in requireRole() is
+        // the actual control - this only keeps the pages out of search results,
+        // which matters because /admin/login is unlisted rather than secret.
+        // /account is here for the same reason: it is a player's own booking
+        // history, and the sign-in door in front of it has nothing to gain from
+        // being indexed.
         //
         // A header rather than a robots.txt Disallow line: robots.txt is public,
         // so listing the paths there would advertise the very URLs it is asking
         // crawlers to skip.
-        source: "/:prefix(admin|vendor)/:path*",
+        source: "/:prefix(admin|vendor|account)/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       {

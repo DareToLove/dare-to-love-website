@@ -58,7 +58,14 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <Button href="/pickleball" size="md">Register</Button>
+          {/* The account door: /account/login signs an existing player in and
+              creates the account on first use, so one button covers both. It
+              stays a static link because that page redirects an already-signed-in
+              player to /account on its own - reading the session here would make
+              every public page render dynamically. Booking itself never requires
+              an account; the Pickleball and Basketball links above are the way to
+              a session. */}
+          <Button href="/account/login" size="md">Login</Button>
         </nav>
         <button
           className="min-h-12 min-w-12 border-2 border-white px-3 text-lg font-bold lg:hidden"
@@ -85,8 +92,13 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <div className="px-6 pt-5">
-            <Button href="/pickleball" size="lg" className="w-full">Find a game</Button>
+          <div className="space-y-3 px-6 pt-5">
+            <Button href="/account/login" size="lg" className="w-full">Login</Button>
+            {/* Booking stays one tap away, so the account is never in the way of
+                a player who only wants a session. */}
+            <Button href="/pickleball" variant="outline" size="lg" className="w-full">
+              Find a game
+            </Button>
           </div>
         </nav>
       )}
