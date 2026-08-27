@@ -154,12 +154,11 @@ exist. Say whether you want it.
 
 ---
 
-## 5. Free PKLball+ membership for DTL members through 2026
+## 5. Free PKLball+ membership for DTL members
 
 The club has advertised that **all DARE to LOVE members get a free PKLball+
-membership through 2026**. Nothing implements this in either repo, and it is
-blocked on a decision that is yours to make, because the membership lives on your
-side.
+membership**. You built the grant (option 1 below); DTL now announces it. The
+grant still lives entirely on your side, and this section records the split.
 
 Three ways it could work:
 
@@ -184,6 +183,51 @@ Questions that need answers whichever way it goes:
   and kept?
 - Does it cover 2026 only, or the whole 2026/27 season that runs to June 2027?
   The club has said both in different places.
+
+`server/dtlMembershipPolicy.ts` on your side answers the first two as defaults.
+The third is **still unanswered by the club** and is the one DTL also has to
+show, because it goes in an email.
+
+### DTL's half, built 2026-08-27: the confirmation email delivers it
+
+Advertising a membership without handing it over was the gap. The paid
+registration confirmation now says the membership is included, prints the
+member's code, and gives both ways to redeem it - `pklballplus.com` and the
+mobile app.
+
+| Piece | Where |
+|---|---|
+| Code, end date, store links, offer shape | `src/lib/pkl-membership.ts` (+ sibling test) |
+| The block in the email | `membershipBlock` in `src/lib/email/templates.ts` |
+
+Four things worth knowing on your side:
+
+1. **The membership code is a reference, not a credential.** It is
+   `DTLM-XXXXXX`, derived deterministically as the first six bytes of
+   `SHA-256("dtl-pklball-plus-membership:" + normalized email)` mapped onto the
+   club's unambiguous alphabet (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`). It is not
+   stored anywhere - no column, no migration on the shared database - and
+   presenting it unlocks nothing. Membership still attaches the way you built
+   it: to whoever verifies ownership of the email address. If you want to show
+   the same code in the app or accept it in a support form, compute it with that
+   formula; if you would rather it did not exist, say so and DTL will drop it
+   from the copy.
+2. **The email tells members to sign in with the same address**, and prints that
+   address, because email is the only join key (section 2).
+3. **Only the paid confirmation carries it**, matching your
+   `DTL_MEMBERSHIP_REQUIRE_PAID=true` default. A pending e-transfer is not
+   promised anything; the offer arrives with the confirmation that fires when
+   the transfer lands.
+4. **The end date is configuration on both sides, never copy.**
+   `DTL_MEMBERSHIP_EXPIRES_AT` is read here too and must hold the same value you
+   set. Unset, DTL says "through December 31, 2026" - the conservative reading
+   of an undecided question, since extending later is a pleasant surprise and
+   shortening is a broken promise already sitting in an inbox. When the club
+   answers, it is one variable in each project.
+
+DTL also reads optional `PKL_APP_IOS_URL` / `PKL_APP_ANDROID_URL`. **Send the
+store URLs when the app is listed** - until then the email names the app but has
+nothing to link.
 
 ---
 
@@ -254,8 +298,10 @@ limitation section 2 names.
 
 ## 7. What DTL needs from you
 
-1. A decision on the membership grant (section 5) and answers to its three
-   questions.
+1. The club's answer to the third membership question - end of 2026 or through
+   June 2027 (section 5) - and `DTL_MEMBERSHIP_EXPIRES_AT` set to the same
+   value in both projects. Plus `PKL_APP_IOS_URL` / `PKL_APP_ANDROID_URL`
+   once the app is listed, and a yes/no on the `DTLM-XXXXXX` member code.
 2. Whether you want the Dink & Dash voucher → bracket-entry callback (section 4).
 3. The `PKL_WEBHOOK_SECRET` value, set on both sides, so rewards can go live.
 4. `DTL_DROPIN_URL` pointed at `https://<dtl host>/register/pkl`, and the state

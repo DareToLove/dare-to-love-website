@@ -1,5 +1,6 @@
 import type { Registration } from "@/lib/db/types";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
+import { membershipOffer, type MembershipOffer } from "@/lib/pkl-membership";
 
 export interface SessionSummary {
   locationName: string;
@@ -25,6 +26,10 @@ const wrap = (body: string) => `
  */
 const money = (reg: Registration) => formatPriceForMethod(reg.amount_cents, reg.payment_method);
 
+/** Escapes text typed by the public before it goes into an email body. */
+export const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 /** PKLball+ is the club's sister booking site, sharing courts and spots with this one. */
 const sisterSite = `
   <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
@@ -32,9 +37,54 @@ const sisterSite = `
     <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
   </p>`;
 
-/** Escapes text typed by the public before it goes into an email body. */
-export const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/**
+ * The free PKLball+ membership that comes with a paid DTL registration.
+ *
+ * The club is already advertising this, so the confirmation email has to hand
+ * it over rather than only namecheck the sister site: what they get, the code
+ * that identifies them, and both ways in - the website and the app.
+ *
+ * The end date is deliberately not written into this copy. It comes from
+ * `membershipOffer()`, which reads `DTL_MEMBERSHIP_EXPIRES_AT` and defaults to
+ * the conservative end of 2026, because the club has been asked whether the
+ * offer runs to December 2026 or June 2027 and has not answered. When they do,
+ * it is one environment variable on both sites, not an edit to an email
+ * template that has already gone out to people.
+ *
+ * Claiming works on the email address, not the code: PKLball+ matches
+ * qualifying DTL registrations by address and applies the membership once that
+ * mailbox is verified over there. So the address is stated as plainly as the
+ * code, and the code is described as the reference it is.
+ */
+const membershipBlock = (m: MembershipOffer) => {
+  const store = [
+    m.app.ios ? `<a href="${m.app.ios}" style="color: #e22b2b; font-weight: bold;">iPhone</a>` : "",
+    m.app.android
+      ? `<a href="${m.app.android}" style="color: #e22b2b; font-weight: bold;">Android</a>`
+      : "",
+  ].filter(Boolean);
+  // Store listings are not published yet. Until the URLs are configured the
+  // email still names the app - it just does not link somewhere that 404s.
+  const appLine = store.length
+    ? `<strong>In the app:</strong> get PKLball+ for ${store.join(" or ")}, then sign in with the same email.`
+    : `<strong>In the app:</strong> open the PKLball+ app on your phone and sign in with the same email.`;
+
+  return `
+  <div style="margin-top: 24px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <p style="margin: 0 0 12px;"><strong>Your registration includes a free PKLball+ membership</strong>
+    &mdash; no charge, good through ${esc(m.endLabel)}.</p>
+    <p style="margin: 0 0 12px;">Your member code:<br/>
+      <span style="font-size: 26px; font-weight: bold; letter-spacing: 2px;">${esc(m.code)}</span>
+    </p>
+    <p style="margin: 0 0 8px;"><strong>On the web:</strong> go to
+      <a href="${m.siteUrl}" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>
+      and sign in (or create an account) with <strong>${esc(m.email)}</strong>.</p>
+    <p style="margin: 0 0 12px;">${appLine}</p>
+    <p style="margin: 0; color: #555;">Your membership is attached to that email address, so it
+    turns on by itself once you confirm it. Keep the code handy &mdash; quote it if you ever need
+    us to look your membership up.</p>
+  </div>`;
+};
 
 /** A drop-in code that was redeemed, shown so a reduced price is explained. */
 export interface RedeemedCode {
@@ -49,10 +99,22 @@ const codeLine = (r: RedeemedCode | null) =>
       } free.</p>`
     : "";
 
+/**
+ * The paid confirmation, and the one email that carries the free PKLball+
+ * membership.
+ *
+ * It replaces the plain "also on PKLball+" note rather than sitting beside it:
+ * two boxes about the same sister site in one email reads as a mistake, and the
+ * membership block links there anyway.
+ *
+ * `offer` is injected so the template stays a pure function of its arguments -
+ * the environment is read once, at the default, instead of in every test.
+ */
 export function confirmationHtml(
   reg: Registration,
   s: SessionSummary,
-  redeemed: RedeemedCode | null = null
+  redeemed: RedeemedCode | null = null,
+  offer: MembershipOffer = membershipOffer(reg.email)
 ): string {
   return wrap(`
   <h2>You're registered, ${esc(reg.first_name)}!</h2>
@@ -63,7 +125,7 @@ export function confirmationHtml(
   ${codeLine(redeemed)}
   <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one
   (we have loaners).</p>
-  ${sisterSite}`);
+  ${membershipBlock(offer)}`);
 }
 
 export function etransferInstructionsHtml(
