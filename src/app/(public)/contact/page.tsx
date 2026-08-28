@@ -75,7 +75,7 @@ export default function ContactPage() {
               <Link href="/partners/join" className="font-bold underline decoration-2 underline-offset-4">
                 Join our application
               </Link>{" "}
-              instead &mdash; it goes straight to the person who reviews them.
+              instead. It goes straight to the person who reviews them.
             </p> */}
           </div>
         </div>

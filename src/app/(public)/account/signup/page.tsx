@@ -23,7 +23,7 @@ export default async function PlayerSignupPage({
       <SignInLogo />
       <h1 className="font-display text-3xl uppercase mb-2">Create your account</h1>
       <p className="mb-8 text-lg">
-        Enter the email you use for bookings. We will send a {CODE_LENGTH}-digit code—there is no
+        Enter the email you use for bookings. We will send a {CODE_LENGTH}-digit code. There is no
         email link to click.
       </p>
       {message && (

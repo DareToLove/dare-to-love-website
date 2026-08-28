@@ -58,7 +58,7 @@ export function WhoIsComing({
             <details className="rounded-xl border-2 border-ink bg-white">
               <summary className="min-h-12 cursor-pointer content-center px-4 text-lg font-bold">
                 {night.dateLabel}
-                {night.timeLabel ? ` · ${night.timeLabel}` : ""} &mdash;{" "}
+                {night.timeLabel ? ` · ${night.timeLabel}` : ""} -{" "}
                 <span className="font-normal">{attendeeCountLabel(night.total)}</span>
               </summary>
               <div className="border-t-2 border-ink px-4 py-3 text-lg">

@@ -725,7 +725,7 @@ export function RegistrationForm({
                 value={medicalNotes}
                 maxLength={MEDICAL_NOTES_MAX}
                 rows={3}
-                placeholder="Asthma — inhaler in my bag. Heart condition. Diabetic."
+                placeholder="Asthma, inhaler in my bag. Heart condition. Diabetic."
                 onChange={(e) => setMedicalNotes(e.target.value)}
                 autoComplete="off"
               />

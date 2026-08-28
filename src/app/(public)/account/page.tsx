@@ -179,7 +179,7 @@ export default async function AccountPage({
               <p className="mt-3 text-lg">
                 {price ? (
                   <>
-                    <strong>{price.name}</strong> &mdash; {price.amount}
+                    <strong>{price.name}</strong>: {price.amount}
                     {price.interval ? ` per ${price.interval}` : ""}, billed automatically.
                   </>
                 ) : (
@@ -205,7 +205,7 @@ export default async function AccountPage({
           {shownMembership.canCancel && (
             <form action={optOutOfMembership} className="mt-5">
               <Button type="submit" variant="outline">
-                Opt out &mdash; do not renew
+                Opt out: do not renew
               </Button>
             </form>
           )}
@@ -231,7 +231,7 @@ export default async function AccountPage({
         <h2 className="font-display text-2xl uppercase">Appearing on session pages</h2>
         <p className="mt-3 text-lg">
           So people know who they will be playing with, signed-in club members can see
-          who has booked a night &mdash; shown as a first name and last initial, like
+          who has booked a night, shown as a first name and last initial, like
           &ldquo;Jane D.&rdquo; Never your email address, phone number or anything else,
           and never to anyone who is not signed in.
         </p>

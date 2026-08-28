@@ -32,7 +32,7 @@ export default async function PickleballPage() {
             <Link href="/pickleball/schedule" className="font-bold underline underline-offset-4">
               See the full schedule
             </Link>{" "}
-            &mdash; every night, and any that are cancelled.
+            : every night, and any that are cancelled.
           </p>
           <LocationFinder sessions={sessions} itemLabel="court" />
         </div>
