@@ -165,6 +165,8 @@ test("day filter narrows the court list", async ({ page }) => {
   const total = await cards.count();
   expect(total).toBeGreaterThan(0);
 
+  // The filter pills start folded away, so open them before looking for one.
+  await page.getByRole("button", { name: "Filters" }).click();
   const dayGroup = page.getByRole("group", { name: "Filter by day" });
   if (!(await dayGroup.isVisible().catch(() => false))) test.skip(true, "seed data has a single play day");
 
