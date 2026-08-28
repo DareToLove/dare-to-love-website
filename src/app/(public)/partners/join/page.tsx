@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { Button } from "@/components/Button";
@@ -23,6 +24,9 @@ export default async function PartnerJoinPage({
 }: {
   searchParams: Promise<{ error?: string; submitted?: string }>;
 }) {
+  // PARTNERS PAGE OFF - the application is closed for now; form left intact.
+  notFound();
+
   const { error, submitted } = await searchParams;
 
   if (submitted) {

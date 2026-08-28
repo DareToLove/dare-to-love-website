@@ -1,22 +1,16 @@
 import { test, expect } from "@playwright/test";
 
-/** Partner recruitment is open again as of 2026-08-27. */
-test("partners page is public and invites applications", async ({ page }) => {
+/** Partner recruitment is intentionally paused for launch. */
+test("partners page is unavailable while recruitment is paused", async ({ page }) => {
   const response = await page.goto("/partners");
-  expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: /community partners/i })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Apply to join" })).toBeVisible();
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("link", { name: "Apply to join" })).toHaveCount(0);
 });
 
-test("the partner application form is reachable", async ({ page }) => {
+test("partner application is unavailable while recruitment is paused", async ({ page }) => {
   const response = await page.goto("/partners/join");
-  expect(response?.status()).toBe(200);
-  await expect(page.getByRole("button", { name: "Send application" })).toBeVisible();
-});
-
-test("the partners link is back in the site navigation", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator('a[href="/partners"]').first()).toHaveCount(1);
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("button", { name: "Send application" })).toHaveCount(0);
 });
 
 test("partner sign-in page exists and rejects bad credentials", async ({ page }) => {
