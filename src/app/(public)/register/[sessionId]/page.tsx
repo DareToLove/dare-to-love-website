@@ -33,13 +33,13 @@ export default async function RegisterPage({
   searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ cancelled?: string; pklToken?: string; dtl?: string }>;
+  searchParams: Promise<{ cancelled?: string; pklToken?: string; dtl?: string; date?: string }>;
 }) {
   const { sessionId } = await params;
   // Stripe's cancel_url, for someone who backed out of the hosted checkout.
   // `pklToken` and `dtl` are the drop-in pre-fill handoff coming back from
   // PKLball+ - see the exchange below.
-  const { cancelled, pklToken, dtl } = await searchParams;
+  const { cancelled, pklToken, dtl, date } = await searchParams;
 
   const session = await one<{
     weekday: number;
@@ -208,6 +208,16 @@ export default async function RegisterPage({
     }
   }
 
+  // Arriving from a court on the season calendar, where `?date=` says which
+  // night they tapped. That night starts picked and the drop-in price starts
+  // chosen, because picking a single night off a calendar is what buying a
+  // drop-in is. A night that has since filled or been cancelled preselects
+  // nothing rather than putting an unbookable night in their basket, and a
+  // session that sells no drop-in is left exactly as it was.
+  const wantedTile = date ? dateTiles.find((t) => t.date === date) : undefined;
+  const dropinPrice = prices.find((p) => p.kind === "dropin");
+  const preselectNight = Boolean(wantedTile?.available && dropinPrice);
+
   const nextAvailable = dateTiles.find((t) => t.available);
   const court: CourtInfo = {
     name: session.loc_name,
@@ -282,6 +292,8 @@ export default async function RegisterPage({
             sessionId={sessionId}
             prices={prices}
             dates={dateTiles}
+            initialDates={preselectNight ? [wantedTile!.id] : []}
+            initialPriceId={preselectNight ? dropinPrice!.id : undefined}
             court={court}
             unit={bookingUnitLabel(session.program_slug)}
             accountEmail={player?.email ?? null}

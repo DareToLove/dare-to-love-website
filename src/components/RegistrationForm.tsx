@@ -62,6 +62,8 @@ export function RegistrationForm({
   accountEmail = null,
   people = [],
   pklDefaults = null,
+  initialDates = [],
+  initialPriceId,
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -88,12 +90,20 @@ export function RegistrationForm({
    * is ever among them; see src/lib/pkl-prefill.ts.
    */
   pklDefaults?: PklPrefillDefaults | null;
+  /**
+   * Nights already picked when the form opens - the one a player tapped on the
+   * season calendar. Only a selection: no seat is held until they touch the
+   * form themselves, so a page opened and abandoned costs nobody a spot.
+   */
+  initialDates?: string[];
+  /** The package to open on, when the link that got here implies one. */
+  initialPriceId?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const [priceId, setPriceId] = useState(prices[0]?.id ?? "");
-  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [priceId, setPriceId] = useState(initialPriceId ?? prices[0]?.id ?? "");
+  const [selectedDates, setSelectedDates] = useState<string[]>(initialDates);
   const [firstName, setFirstName] = useState(pklDefaults?.firstName ?? "");
   const [lastName, setLastName] = useState(pklDefaults?.lastName ?? "");
   const [email, setEmail] = useState(pklDefaults?.email || accountEmail || "");

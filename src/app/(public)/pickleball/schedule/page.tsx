@@ -39,16 +39,44 @@ function StatusChip({ status }: { status: NightStatus }) {
   );
 }
 
+/**
+ * The booking form for one court, with the night already picked.
+ *
+ * Somebody who has just found the night they want on a calendar is done
+ * choosing; landing them on the court's form with that date still to select
+ * would make them find it a second time.
+ */
+function registerHref(night: ScheduleNight): string {
+  return `/register/${night.sessionId}?date=${night.playDate}`;
+}
+
 function NightRow({ night }: { night: ScheduleNight }) {
   const off = night.status === "cancelled";
+  const where = (
+    <>
+      {night.locationName}
+      <span className="opacity-70"> · {night.city}</span>
+    </>
+  );
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-ink/15 px-4 py-4 last:border-b-0">
       <span className={`min-w-56 text-lg font-bold ${off ? "line-through opacity-70" : ""}`}>
         {formatDateLong(night.playDate)}
       </span>
       <span className={`min-w-64 flex-1 text-lg ${off ? "line-through opacity-70" : ""}`}>
-        {night.locationName}
-        <span className="opacity-70"> · {night.city}</span>
+        {/* Only a night with room is a link. A full or cancelled court would
+            land on a form that cannot take the booking, which is worse than
+            plain text saying so. */}
+        {night.status === "available" ? (
+          <Link
+            href={registerHref(night)}
+            className="font-bold underline decoration-2 underline-offset-4"
+          >
+            {where}
+          </Link>
+        ) : (
+          where
+        )}
       </span>
       <span className={`text-lg ${off ? "line-through opacity-70" : ""}`}>{night.timeLabel}</span>
       <StatusChip status={night.status} />
@@ -86,21 +114,45 @@ function DayCell({
   const status = dayStatus(nights);
   const dayNumber = Number(day.slice(8));
 
-  const inner = (
-    <>
-      <span
-        className={
-          isToday
-            ? "inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink text-base font-bold text-white"
-            : "block text-base font-bold text-ink/70"
-        }
-      >
-        {dayNumber}
-      </span>
+  const dayHref = `/pickleball/schedule?month=${monthKey}&date=${day}`;
+  const playing = nights.filter((n) => n.status !== "cancelled").length;
+  const dayLabel =
+    status === "cancelled"
+      ? `${formatDateLong(day)}: no game`
+      : `${formatDateLong(day)}: ${playing} ${playing === 1 ? "court" : "courts"} playing`;
 
-      {/* Phones: one marker per court, coloured the way the legend is. */}
-      {nights.length > 0 && (
-        <span className="mt-1 flex flex-wrap gap-1 sm:hidden">
+  const dayNumberClasses = isToday
+    ? "inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink text-base font-bold text-white"
+    : "block text-base font-bold text-ink/70";
+
+  const frame = `h-full min-h-16 border border-ink p-1 text-left align-top sm:min-h-28 ${
+    isSelected ? "bg-court/40" : ""
+  }`;
+  const focus =
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
+  // A day with nothing on it is not a target at all.
+  if (nights.length === 0) {
+    return (
+      <div className={`block ${frame}`}>
+        <span className={dayNumberClasses}>{dayNumber}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className={frame}>
+      {/* Phones. Fifty pixels of square cannot hold a court name, let alone
+          several tap targets side by side, so the whole square is one link to
+          the night and the courts are markers coloured the way the legend is.
+          The court links are on the day view that opens. */}
+      <Link
+        href={dayHref}
+        aria-label={dayLabel}
+        className={`block h-full hover:bg-sun/40 sm:hidden ${focus}`}
+      >
+        <span className={dayNumberClasses}>{dayNumber}</span>
+        <span className="mt-1 flex flex-wrap gap-1">
           {nights.slice(0, 4).map((night) => (
             <span
               key={night.sessionDateId}
@@ -109,55 +161,58 @@ function DayCell({
           ))}
           {nights.length > 4 && <span className="text-xs font-bold">+{nights.length - 4}</span>}
         </span>
-      )}
+      </Link>
 
-      {/* Wider screens: name the courts themselves. */}
-      {nights.length > 0 && (
-        <ul className="mt-1 hidden space-y-1 sm:block">
-          {nights.slice(0, 3).map((night) => (
-            <li
-              key={night.sessionDateId}
+      {/* Wider screens. Two different things to click, so they are two links:
+          the date opens everything happening that night, and a court goes
+          straight to its booking form with that night already picked. */}
+      <div className="hidden h-full sm:block">
+        <Link
+          href={dayHref}
+          aria-label={dayLabel}
+          className={`${dayNumberClasses} hover:text-brand ${focus}`}
+        >
+          {dayNumber}
+        </Link>
+        <ul className="mt-1 space-y-1">
+          {nights.slice(0, 3).map((night) => {
+            // Only a night with room is a link. A full or cancelled court would
+            // land on a form that cannot take the booking.
+            const chip =
               // `truncate` deliberately not first: sql-tables.test.ts reads a
               // literal opening with a SQL verb as a query, and "truncate
               // border ..." parses as TRUNCATE on a table called `border`.
-              className={`border px-1 text-xs font-bold truncate ${STATUS_CLASSES[night.status]} ${night.status === "cancelled" ? "line-through" : ""}`}
-              title={`${night.locationName} · ${night.timeLabel}`}
-            >
-              {night.locationName}
-            </li>
-          ))}
+              `block border px-1 text-xs font-bold truncate ${STATUS_CLASSES[night.status]} ${
+                night.status === "cancelled" ? "line-through" : ""
+              }`;
+            return (
+              <li key={night.sessionDateId}>
+                {night.status === "available" ? (
+                  <Link
+                    href={registerHref(night)}
+                    title={`Register: ${night.locationName} · ${night.timeLabel}`}
+                    className={`${chip} underline decoration-1 underline-offset-2 hover:bg-sun ${focus}`}
+                  >
+                    {night.locationName}
+                  </Link>
+                ) : (
+                  <span className={chip} title={`${night.locationName} · ${night.timeLabel}`}>
+                    {night.locationName}
+                  </span>
+                )}
+              </li>
+            );
+          })}
           {nights.length > 3 && (
-            <li className="px-1 text-xs font-bold">+{nights.length - 3} more</li>
+            <li>
+              <Link href={dayHref} className={`block px-1 text-xs font-bold underline ${focus}`}>
+                +{nights.length - 3} more
+              </Link>
+            </li>
           )}
         </ul>
-      )}
-    </>
-  );
-
-  const frame = `block h-full min-h-16 border border-ink p-1 text-left align-top sm:min-h-28 ${
-    isSelected ? "bg-court/40" : ""
-  }`;
-
-  if (nights.length === 0) {
-    return <div className={frame}>{inner}</div>;
-  }
-
-  // The whole square is the target, not a link inside it: on a phone the
-  // difference is between a tap that lands and one that misses.
-  const playing = nights.filter((n) => n.status !== "cancelled").length;
-  const label =
-    status === "cancelled"
-      ? `${formatDateLong(day)}: no game`
-      : `${formatDateLong(day)}: ${playing} ${playing === 1 ? "court" : "courts"} playing`;
-
-  return (
-    <Link
-      href={`/pickleball/schedule?month=${monthKey}&date=${day}`}
-      aria-label={label}
-      className={`${frame} hover:bg-sun/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
-    >
-      {inner}
-    </Link>
+      </div>
+    </div>
   );
 }
 
@@ -298,7 +353,9 @@ export default async function PickleballSchedulePage({
                 )}
               </div>
 
-              <p className="mb-3 text-lg">Tap a day to see every court playing that night.</p>
+              <p className="mb-3 text-lg">
+                Tap a day to see every court playing that night, or tap a court to book it.
+              </p>
 
               {/* A grid rather than a table: seven columns have to fit a 375px
                   phone without sideways scrolling, and these squares are days,
