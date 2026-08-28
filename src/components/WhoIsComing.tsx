@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import {
   attendeeCountLabel,
   hiddenNote,
@@ -32,8 +33,11 @@ export interface AttendeeNight {
  * 3. **Opting out is normal.** People who asked not to be listed are counted
  *    but not named, and the note says so plainly rather than apologetically.
  *
- * Collapsed per night: a season session runs thirty dates and an open list of
- * all of them would bury the booking form underneath it.
+ * One dropdown, shut until it is asked for. This sits on the booking page, and
+ * the booking is what the page is for: four nights of names opened by default
+ * pushed the form itself down the screen on a phone. Everything is inside it,
+ * nights and names together, so opening it once shows the lot rather than
+ * making somebody open a night at a time.
  */
 export function WhoIsComing({
   nights,
@@ -45,23 +49,33 @@ export function WhoIsComing({
   if (nights.length === 0) return null;
 
   return (
-    <section className={`rounded-xl border-2 border-ink bg-court p-5 ${className}`}>
-      <h2 className="font-display text-2xl uppercase">Who&rsquo;s playing</h2>
-      <p className="mt-2 text-lg">
-        Players who have booked the next few nights here. Only club members
-        signed in can see this, and only first names.
-      </p>
+    <details className={`group rounded-xl border-2 border-ink bg-court ${className}`}>
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 p-5">
+        <h2 className="font-display text-2xl uppercase">Who&rsquo;s playing</h2>
+        <span className="flex items-center gap-2 text-lg">
+          {nights.length === 1 ? "next night" : `next ${nights.length} nights`}
+          <Icon
+            name="chevron"
+            className="h-5 w-5 transition-transform group-open:rotate-180"
+          />
+        </span>
+      </summary>
 
-      <ul className="mt-4 space-y-2">
-        {nights.map((night) => (
-          <li key={night.id}>
-            <details className="rounded-xl border-2 border-ink bg-white">
-              <summary className="min-h-12 cursor-pointer content-center px-4 text-lg font-bold">
+      <div className="px-5 pb-5">
+        <p className="text-lg">
+          Players who have booked the next few nights here. Only club members
+          signed in can see this, and only first names.
+        </p>
+
+        <ul className="mt-4 space-y-3">
+          {nights.map((night) => (
+            <li key={night.id} className="rounded-xl border-2 border-ink bg-white">
+              <p className="border-b-2 border-ink px-4 py-3 text-lg font-bold">
                 {night.dateLabel}
-                {night.timeLabel ? ` · ${night.timeLabel}` : ""} -{" "}
+                {night.timeLabel ? ` · ${night.timeLabel}` : ""}{" "}
                 <span className="font-normal">{attendeeCountLabel(night.total)}</span>
-              </summary>
-              <div className="border-t-2 border-ink px-4 py-3 text-lg">
+              </p>
+              <div className="px-4 py-3 text-lg">
                 {night.shown.length > 0 ? (
                   <ul className="flex flex-wrap gap-2">
                     {night.shown.map((p, i) => (
@@ -84,24 +98,24 @@ export function WhoIsComing({
                   <p className="mt-3 text-base text-ink/70">{hiddenNote(night.hiddenCount)}</p>
                 )}
               </div>
-            </details>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
 
-      {/* Said here rather than only on the account page: the moment somebody
-          notices their own name in a list is the moment they want to know how
-          to take it out. */}
-      <p className="mt-4 text-base text-ink/70">
-        Would you rather not appear here?{" "}
-        <Link
-          href="/account"
-          className="font-bold underline decoration-2 underline-offset-4"
-        >
-          Turn it off on your account page
-        </Link>
-        .
-      </p>
-    </section>
+        {/* Said here rather than only on the account page: the moment somebody
+            notices their own name in a list is the moment they want to know how
+            to take it out. */}
+        <p className="mt-4 text-base text-ink/70">
+          Would you rather not appear here?{" "}
+          <Link
+            href="/account"
+            className="font-bold underline decoration-2 underline-offset-4"
+          >
+            Turn it off on your account page
+          </Link>
+          .
+        </p>
+      </div>
+    </details>
   );
 }
