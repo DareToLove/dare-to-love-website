@@ -295,6 +295,28 @@ describe("a signed grant mints a code", () => {
     expect(db.impl!.codes[0].kind).toBe("dink_and_dash");
   });
 
+  it.each([
+    ["season_dink_dash", "full-season"],
+    ["winter_dink_dash", "winter session"],
+  ])("mints a %s entry and says which registration earned it", async (reward, saysWhich) => {
+    // The two entries the club's rules owe alongside the bonus drop-in nights.
+    const { status, json } = await post(body({ id: `pkl_rwd_${reward}`, reward }));
+
+    expect(status).toBe(200);
+    expect(json.freeNights).toBe(1);
+    expect(db.impl!.codes).toHaveLength(1);
+    expect(db.impl!.codes[0].kind).toBe("dink_and_dash");
+    expect(db.impl!.codes[0].issuedToEmail).toBe(EARNER);
+    expect(db.impl!.grants[0].reward).toBe(reward);
+
+    // A player can hold more than one voucher at once, so the email has to say
+    // which one this is.
+    const [, subject, html] = mail.send.mock.calls[0] as [string, string, string];
+    expect(subject).toContain("Dink & Dash");
+    expect(subject).toContain(saysWhich);
+    expect(html).toContain(json.code as string);
+  });
+
   it("emails the player their code", async () => {
     const { json } = await post(body());
     expect(mail.send).toHaveBeenCalledTimes(1);
@@ -370,6 +392,60 @@ describe("a redelivered grant is idempotent", () => {
     expect(db.impl!.grants).toHaveLength(1);
     // The loser lost the race, so nothing new was granted and nothing is mailed.
     expect(mail.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("rewards do not displace one another", () => {
+  it("gives a player who earns a season entry AND a referral voucher two distinct codes", async () => {
+    // The reason season_dink_dash exists rather than reusing referral_tournament.
+    // Reusing it would put both grants in one (subject, reward) ledger slot on
+    // the PKLball+ side, and this player would end up holding one code for two
+    // things they earned.
+    const season = await post(body({ id: "pkl_rwd_SEASON_DD", reward: "season_dink_dash" }));
+    const referral = await post(body({ id: "pkl_rwd_REFERRAL_DD", reward: "referral_tournament" }));
+
+    expect(season.status).toBe(200);
+    expect(referral.status).toBe(200);
+    expect(season.json.code).not.toBe(referral.json.code);
+
+    expect(db.impl!.codes).toHaveLength(2);
+    expect(db.impl!.grants).toHaveLength(2);
+    expect(db.impl!.grants.map((g) => g.reward).sort()).toEqual([
+      "referral_tournament",
+      "season_dink_dash",
+    ]);
+    // Both still spendable: neither grant took the other's use.
+    expect(db.impl!.codes.every((c) => c.usesRemaining === 1)).toBe(true);
+    expect(mail.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps all six kinds apart for one player", async () => {
+    for (const reward of [
+      "season_bonus",
+      "winter_bonus",
+      "referral_dropin",
+      "referral_tournament",
+      "season_dink_dash",
+      "winter_dink_dash",
+    ]) {
+      const res = await post(body({ id: `pkl_rwd_${reward}`, reward }));
+      expect(res.status).toBe(200);
+    }
+
+    expect(db.impl!.codes).toHaveLength(6);
+    expect(new Set(db.impl!.codes.map((c) => c.code)).size).toBe(6);
+    // Three tournament entries, three drop-in codes - the kinds do not bleed.
+    expect(db.impl!.codes.filter((c) => c.kind === "dink_and_dash")).toHaveLength(3);
+    expect(db.impl!.codes.filter((c) => c.kind === "dropin")).toHaveLength(3);
+  });
+
+  it("is still idempotent per kind, so a redelivered season entry mints nothing new", async () => {
+    const first = await post(body({ id: "pkl_rwd_SEASON_DD", reward: "season_dink_dash" }));
+    const retry = await post(body({ id: "pkl_rwd_SEASON_DD", reward: "season_dink_dash" }));
+
+    expect(retry.json.code).toBe(first.json.code);
+    expect(db.impl!.codes).toHaveLength(1);
+    expect(mail.send).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -7,7 +7,25 @@ import { createHmac, timingSafeEqual } from "crypto";
  * graph; this side only mints and redeems. The contract between them is in
  * docs/handoff/pklballplus-referral-program.md.
  */
-export const REWARDS = ["season_bonus", "winter_bonus", "referral_dropin", "referral_tournament"] as const;
+export const REWARDS = [
+  "season_bonus",
+  "winter_bonus",
+  "referral_dropin",
+  "referral_tournament",
+  // The tournament entries owed by the two registration rules. The club's rules
+  // read "3 bonus drop-ins PLUS a free Dink & Dash entry" and "2 bonus drop-ins
+  // PLUS a free Dink & Dash entry", and until these existed the second half of
+  // each had nowhere to go.
+  //
+  // Reusing referral_tournament for them was the tempting shortcut and is the
+  // wrong answer twice over: it mislabels the grant, so a disputed voucher
+  // cannot be traced back to what earned it, and it consumes the single
+  // (subject, reward) slot in PKLball+'s ledger that a genuine referral voucher
+  // needs later - a player who earned both would be handed one code instead of
+  // two. Distinct kinds keep them in distinct slots.
+  "season_dink_dash",
+  "winter_dink_dash",
+] as const;
 
 export type Reward = (typeof REWARDS)[number];
 
@@ -31,6 +49,20 @@ export const REWARD_TERMS: Record<Reward, RewardTerms> = {
     freeNights: 1,
     kind: "dink_and_dash",
     label: "a free Dink & Dash tournament entry",
+  },
+  // Modelled exactly like referral_tournament - one entry, redeemable only
+  // against a night where isDinkAndDash = 1. The labels differ so a player
+  // holding two vouchers can tell from the email which registration earned
+  // which, and so staff reading a disputed grant can too.
+  season_dink_dash: {
+    freeNights: 1,
+    kind: "dink_and_dash",
+    label: "a free Dink & Dash tournament entry for your full-season registration",
+  },
+  winter_dink_dash: {
+    freeNights: 1,
+    kind: "dink_and_dash",
+    label: "a free Dink & Dash tournament entry for your winter session registration",
   },
 };
 

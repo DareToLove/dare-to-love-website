@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  REWARDS,
   REWARD_TERMS,
   isFresh,
   isReward,
@@ -111,5 +112,34 @@ describe("REWARD_TERMS", () => {
 
   it("covers every reward name", () => {
     for (const r of Object.keys(REWARD_TERMS)) expect(isReward(r)).toBe(true);
+  });
+
+  it("gives the registration Dink & Dash entries the same terms as the referral one", () => {
+    // One entry each, and not a night of open play - the redemption rule keys
+    // off `kind`, so getting this wrong would let a tournament voucher be spent
+    // on an ordinary night.
+    for (const r of ["season_dink_dash", "winter_dink_dash", "referral_tournament"] as const) {
+      expect(REWARD_TERMS[r].kind).toBe("dink_and_dash");
+      expect(REWARD_TERMS[r].freeNights).toBe(1);
+    }
+  });
+
+  it("labels every Dink & Dash entry as a tournament entry, distinguishably", () => {
+    const labels = ["season_dink_dash", "winter_dink_dash", "referral_tournament"].map(
+      (r) => REWARD_TERMS[r as keyof typeof REWARD_TERMS].label
+    );
+    // A player can hold more than one of these at a time, so the email has to
+    // say which registration earned which.
+    for (const label of labels) expect(label).toMatch(/Dink & Dash/);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(REWARD_TERMS.season_dink_dash.label).toMatch(/season/i);
+    expect(REWARD_TERMS.winter_dink_dash.label).toMatch(/winter/i);
+  });
+
+  it("is the one place the reward names are defined", () => {
+    // The route, the query layer and the email all read these constants, so
+    // adding a kind here is the whole change on this side - apart from the ENUM
+    // in migration 0028, which cannot be inferred from code.
+    expect(Object.keys(REWARD_TERMS).sort()).toEqual([...REWARDS].sort());
   });
 });

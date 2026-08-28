@@ -24,6 +24,46 @@ document is that agreement.
 | 3 | Not part of the DTL group | 1 free drop-in for referring 5 unique players who create a PKLball+ account and name them as referrer |
 | 4 | Same as #3, once all 5 referrals **fully register** | Voucher for a complimentary Dink & Dash tournament, redeemable online |
 
+### The six reward kinds on the wire
+
+Each row of the table above maps to one or two `reward` values. Rules 1 and 2
+each grant **two** rewards, so each is two calls to `/api/rewards/grant` with
+two different ids - not one call carrying both.
+
+| `reward` | Rule | `kind` | `freeNights` |
+|---|---|---|---|
+| `season_bonus` | 1 | `dropin` | 3 |
+| `season_dink_dash` | 1 | `dink_and_dash` | 1 |
+| `winter_bonus` | 2 | `dropin` | 2 |
+| `winter_dink_dash` | 2 | `dink_and_dash` | 1 |
+| `referral_dropin` | 3 | `dropin` | 1 |
+| `referral_tournament` | 4 | `dink_and_dash` | 1 |
+
+`season_dink_dash` and `winter_dink_dash` were added on 2026-08-27. Before that
+the tournament entries owed by rules 1 and 2 had nowhere to go, and the obvious
+shortcut - sending them as `referral_tournament` - is **not acceptable**. It
+mislabels the grant, so a disputed voucher cannot be traced to what earned it,
+and it consumes the single (subject, reward) ledger slot a genuine referral
+voucher needs later: a player who earned both would be handed one code instead
+of two. Send the kind that matches the rule.
+
+All three `dink_and_dash` kinds behave identically once minted - one entry,
+redeemable only against a session date where `isDinkAndDash = 1`. Only the
+label in the player's email differs, so somebody holding two vouchers can tell
+which registration earned which.
+
+> **Deploy order: DTL first.** DTL must be deployed with these two kinds
+> **before** PKLball+ starts emitting them, and the DTL side needs migration
+> `0028` applied before that (the `reward` column is an ENUM and does not widen
+> itself).
+>
+> A kind DTL has not heard of is rejected by `parseGrantRequest` as
+> `400 {"error":"unknown reward"}`. Section 4 says retry on any non-2xx, and
+> retrying is harmless here - but it cannot succeed, because nothing about the
+> request will change until DTL ships. So a grant emitted early is delayed by
+> however long the backoff runs, and lost outright once retries are exhausted.
+> Confirm the DTL deploy is live, then turn the new kinds on.
+
 **Ambiguities to settle before building.** Each one changes the code:
 
 - Reward #1 says "3 seasons". Read as *the full Sept–June season* (one
@@ -100,7 +140,9 @@ the four conditions above becomes true.
   // Idempotency key. Stable per (player, reward). Resends must not mint a
   // second code - DTL will store this and return the existing code instead.
   "id": "pkl_rwd_01J8...",
-  "reward": "season_bonus",   // season_bonus | winter_bonus | referral_dropin | referral_tournament
+  // season_bonus | season_dink_dash | winter_bonus | winter_dink_dash
+  // | referral_dropin | referral_tournament
+  "reward": "season_bonus",
   "email": "jane.doe@example.com",
   "firstName": "Jane",
   "earnedAt": "2026-09-14T18:04:00Z",
@@ -144,6 +186,13 @@ retrying is always safe and is the correct response to a timeout.
    `isDinkAndDash = 1`; using it on ordinary open play is refused at booking.
 5. ⬜ Admin view of granted rewards. Codes appear under `/admin/codes` today, but
    without the grant history beside them.
+6. ✅ `season_dink_dash` and `winter_dink_dash` (2026-08-27), plus migration
+   `0028` widening the `dtl_reward_grants.reward` ENUM to hold them. The route
+   and query layer read `REWARDS` / `REWARD_TERMS` in `src/lib/rewards.ts`, so
+   the two new kinds mint, bind, email and redeem exactly as the other four do.
+   Covered end to end in `src/app/api/rewards/grant/route.test.ts`, including
+   that a player holding a season entry and a referral voucher has two distinct
+   codes and neither displaces the other.
 
 Codes are issued as `PKL-XXXXXX`, bound to the earning email address, single-use,
 and valid 365 days.
