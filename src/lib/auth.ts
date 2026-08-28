@@ -347,7 +347,10 @@ export async function verifyPlayerCode(email: string, code: string): Promise<nev
       actorUserId: data.user.id,
       detail: "wrong door: privileged account used an emailed code",
     });
-    redirect(`${back}&error=code`);
+    // Not `error=code`: the code was correct, and telling a staff member it
+    // was not leaves them requesting new ones forever. The session has already
+    // been signed out above, so the member door stays shut either way.
+    redirect(`${back}&error=staff`);
   }
   await recordSecurityEvent("player.signin", {
     ...actor,

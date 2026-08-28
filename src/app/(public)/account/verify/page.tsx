@@ -48,6 +48,24 @@ export default async function VerifyCodePage({
         </p>
       )}
 
+      {error === "staff" && (
+        <p className="mb-6 text-lg">
+          <a
+            className="font-bold underline decoration-2 underline-offset-4"
+            href="/admin/login"
+          >
+            Staff sign-in
+          </a>{" "}
+          &middot;{" "}
+          <a
+            className="font-bold underline decoration-2 underline-offset-4"
+            href="/vendor/login"
+          >
+            Partner sign-in
+          </a>
+        </p>
+      )}
+
       <form action={verifyCode} data-clarity-mask="true" className="space-y-6">
         <input type="hidden" name="email" value={address} />
         <div>

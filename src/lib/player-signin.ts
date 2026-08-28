@@ -46,6 +46,12 @@ export function playerSignInMessage(
       return retryMessageFromParam(wait);
     case "code":
       return "Check the code and try again. Codes last 10 minutes - ask for a new one below if yours has run out.";
+    case "staff":
+      // Only reachable after Supabase has already accepted the code, so the
+      // reader has proved they hold that mailbox and naming the door tells
+      // them nothing a stranger could use. Saying "check the code" here sends
+      // a staff member round the same loop forever with a code that is fine.
+      return "That code was right, but this address signs in through the staff and partner door rather than the member one.";
     case "email":
       return "Please enter the email address you book with.";
     case "send":
