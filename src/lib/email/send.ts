@@ -14,12 +14,20 @@ const REPLY_TO = "daretolovesportsclub@yahoo.com";
  */
 const SEND_TIMEOUT_MS = 8000;
 
-/** No-throw email send: registration must never fail because email did. */
-export async function sendEmail(to: string, subject: string, html: string): Promise<void> {
+/**
+ * Attempts delivery and reports whether Resend accepted it. Authentication
+ * needs the result because sending no code must return the person to the form;
+ * ordinary notifications use the no-throw wrapper below.
+ */
+export async function sendEmailWithStatus(
+  to: string,
+  subject: string,
+  html: string
+): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.warn(`email skipped (RESEND_API_KEY not set): ${subject} -> ${to}`);
-    return;
+    return false;
   }
   try {
     const resend = new Resend(key);
@@ -32,12 +40,22 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
     ]);
     if (sent === null) {
       console.error("email timed out", subject, to, `${SEND_TIMEOUT_MS}ms`);
-      return;
+      return false;
     }
-    if (sent.error) console.error("email rejected", subject, to, sent.error.name, sent.error.message);
+    if (sent.error) {
+      console.error("email rejected", subject, to, sent.error.name, sent.error.message);
+      return false;
+    }
+    return true;
   } catch (e) {
     console.error("email failed", subject, to, e);
+    return false;
   }
+}
+
+/** No-throw email send: registration must never fail because email did. */
+export async function sendEmail(to: string, subject: string, html: string): Promise<void> {
+  await sendEmailWithStatus(to, subject, html);
 }
 
 export function adminNotifyEmail(): string | null {

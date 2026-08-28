@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSupabaseServer } from "@/lib/auth";
+import { currentUser } from "@/lib/auth";
 import { Button } from "@/components/Button";
 import { SignInLogo } from "@/components/SignInLogo";
 import { setPassword } from "./actions";
@@ -19,12 +19,11 @@ export default async function ChangePasswordPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  // Must be signed in (with the temporary password) to set a new one.
-  const supa = await getSupabaseServer();
-  const {
-    data: { user },
-  } = await supa.auth.getUser();
-  if (!user) redirect("/admin/login");
+  // Must be signed in through the password flow. An emailed player code can
+  // create a valid Supabase session, but it must not open this reset form for a
+  // privileged address.
+  const user = await currentUser();
+  if (!user || user.role === "player") redirect("/admin/login");
 
   const { error } = await searchParams;
   const message = error ? ERRORS[error] ?? "Something went wrong. Please try again." : null;

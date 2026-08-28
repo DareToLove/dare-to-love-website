@@ -14,6 +14,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const { skippedReason, ...result } = await runPaymentReminderSweep();
-  if (skippedReason) return NextResponse.json({ skipped: skippedReason, sent: 0 });
+  if (skippedReason) return NextResponse.json({ ...result, skippedReason });
   return NextResponse.json(result);
 }

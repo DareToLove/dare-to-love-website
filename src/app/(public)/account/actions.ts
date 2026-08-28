@@ -24,7 +24,10 @@ import { setHiddenFromRosters } from "@/lib/queries/session-attendees";
  */
 
 export async function sendCode(formData: FormData) {
-  await requestPlayerCode(String(formData.get("email") ?? ""));
+  await requestPlayerCode(
+    String(formData.get("email") ?? ""),
+    formData.get("source") === "verify" ? "verify" : "signup"
+  );
 }
 
 export async function verifyCode(formData: FormData) {

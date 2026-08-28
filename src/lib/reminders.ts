@@ -10,8 +10,11 @@
 /** Wait this long before nudging - long enough that they haven't just walked to their banking app. */
 export const REMINDER_AFTER_HOURS = 20;
 
-/** Past this, the registration is stale rather than forgotten; staff chase it by hand. */
-export const REMINDER_GIVE_UP_AFTER_HOURS = 24 * 7;
+/**
+ * Give the transfer a full day after its reminder, then release an unpaid hold.
+ * Without an expiry, public e-transfer registrations consume capacity forever.
+ */
+export const PENDING_ETRANSFER_EXPIRE_AFTER_HOURS = 48;
 
 export interface ReminderCandidate {
   id: string;
@@ -55,7 +58,15 @@ export function shouldRemind(reg: ReminderCandidate, now: Date): boolean {
   if (Number.isNaN(createdMs)) return false;
 
   const ageHours = (now.getTime() - createdMs) / HOUR_MS;
-  return ageHours >= REMINDER_AFTER_HOURS && ageHours <= REMINDER_GIVE_UP_AFTER_HOURS;
+  return ageHours >= REMINDER_AFTER_HOURS && ageHours < PENDING_ETRANSFER_EXPIRE_AFTER_HOURS;
+}
+
+/** Whether an unpaid e-transfer hold is old enough to release. */
+export function shouldExpirePendingEtransfer(reg: ReminderCandidate, now: Date): boolean {
+  if (reg.status !== "pending_payment" || reg.payment_method !== "etransfer") return false;
+  const createdMs = parseUtcTimestamp(reg.created_at);
+  if (Number.isNaN(createdMs)) return false;
+  return (now.getTime() - createdMs) / HOUR_MS >= PENDING_ETRANSFER_EXPIRE_AFTER_HOURS;
 }
 
 /**

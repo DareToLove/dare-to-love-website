@@ -10,6 +10,8 @@ import { hitRateLimit } from "./queries/rate-limit";
 import { recordSecurityEvent } from "./queries/security-events";
 import { homePathFor, isRole, loginPathFor, ROLES, type Role } from "./roles";
 import { isCodeShaped, normalizeCode } from "./player-signin";
+import { authenticationMethodsAllowRole } from "./auth-method";
+import { issuePlayerEmailCode } from "./player-email-code";
 
 export async function getSupabaseServer() {
   const cookieStore = await cookies();
@@ -78,6 +80,21 @@ export async function currentUser(): Promise<{
     // nothing but their own bookings. Staff and partner rows are written by an
     // administrator and never inferred here.
     const role = data && isRole(String(data.role)) ? (data.role as Role) : "player";
+    if (role !== "player") {
+      // Email OTP is intentionally available to players, but Supabase will also
+      // issue one for an existing staff address. Privileged sessions must prove
+      // they came through the password door, including tokens minted by calling
+      // Supabase directly instead of using this application's sign-in form.
+      const { data: assurance, error: assuranceError } =
+        await supa.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (
+        assuranceError ||
+        !assurance ||
+        !authenticationMethodsAllowRole(role, assurance.currentAuthenticationMethods)
+      ) {
+        return null;
+      }
+    }
     return {
       userId: user.id,
       role,
@@ -214,6 +231,7 @@ export async function requireVendor(): Promise<SignedInVendor> {
  * ------------------------------------------------------------------------- */
 
 const PLAYER_LOGIN = "/account/login";
+const PLAYER_SIGNUP = "/account/signup";
 const PLAYER_VERIFY = "/account/verify";
 
 /**
@@ -263,27 +281,32 @@ async function ensurePlayerProfile(userId: string): Promise<void> {
  * redirects to the verify page, so nothing about the outcome can be read off
  * the response.
  */
-export async function requestPlayerCode(email: string): Promise<never> {
+export async function requestPlayerCode(
+  email: string,
+  source: "signup" | "verify" = "signup"
+): Promise<never> {
   const address = email.trim().toLowerCase();
+  const failurePath =
+    source === "verify"
+      ? `${PLAYER_VERIFY}?email=${encodeURIComponent(address)}`
+      : PLAYER_SIGNUP;
+  const join = failurePath.includes("?") ? "&" : "?";
   const { ip, userAgent } = await requestActor();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) redirect(`${PLAYER_LOGIN}?error=email`);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
+    redirect(`${failurePath}${join}error=email`);
 
   const stop = await throttlePlayer(address, ip);
-  if (stop) redirect(`${PLAYER_LOGIN}?${stop}`);
+  if (stop) redirect(`${failurePath}${join}${stop}`);
 
-  const supa = await getSupabaseServer();
-  const { error } = await supa.auth.signInWithOtp({
-    email: address,
-    // The account is created here, the first time somebody asks to sign in.
-    options: { shouldCreateUser: true },
-  });
+  const issued = await issuePlayerEmailCode(address);
   await recordSecurityEvent("player.code_requested", {
     actorEmail: address,
     ip,
     userAgent,
-    detail: error ? `send failed: ${error.message}` : "code sent",
+    actorUserId: issued.ok ? issued.userId : null,
+    detail: issued.ok ? "code sent" : `send failed: ${issued.reason}`,
   });
-  if (error) redirect(`${PLAYER_LOGIN}?error=send`);
+  if (!issued.ok) redirect(`${failurePath}${join}error=send`);
   redirect(`${PLAYER_VERIFY}?email=${encodeURIComponent(address)}`);
 }
 
@@ -314,9 +337,21 @@ export async function verifyPlayerCode(email: string, code: string): Promise<nev
   }
 
   await ensurePlayerProfile(data.user.id);
+  const u = await currentUser();
+  if (!u || u.role !== "player") {
+    // A code issued to an existing staff or vendor address must not become a
+    // privileged session through the public player sign-in flow.
+    await supa.auth.signOut();
+    await recordSecurityEvent("player.signin_failed", {
+      ...actor,
+      actorUserId: data.user.id,
+      detail: "wrong door: privileged account used an emailed code",
+    });
+    redirect(`${back}&error=code`);
+  }
   await recordSecurityEvent("player.signin", {
     ...actor,
-    actorUserId: data.user.id,
+    actorUserId: u.userId,
     detail: "emailed code",
   });
   redirect(homePathFor("player"));

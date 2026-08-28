@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   shouldRemind,
+  shouldExpirePendingEtransfer,
   inSendWindow,
   torontoHour,
   REMINDER_AFTER_HOURS,
-  REMINDER_GIVE_UP_AFTER_HOURS,
+  PENDING_ETRANSFER_EXPIRE_AFTER_HOURS,
   type ReminderCandidate,
 } from "./reminders";
 
@@ -67,22 +68,39 @@ describe("shouldRemind", () => {
     expect(shouldRemind(reg({ payment_method: "stripe" }), NOW)).toBe(false);
   });
 
-  it("gives up once the registration is stale", () => {
+  it("stops reminding once the registration is ready to expire", () => {
     const old = reg({
-      created_at: new Date(NOW.getTime() - (REMINDER_GIVE_UP_AFTER_HOURS + 1) * HOUR).toISOString(),
+      created_at: new Date(NOW.getTime() - PENDING_ETRANSFER_EXPIRE_AFTER_HOURS * HOUR).toISOString(),
     });
     expect(shouldRemind(old, NOW)).toBe(false);
   });
 
-  it("includes both ends of the window", () => {
+  it("includes the start and excludes the expiry boundary", () => {
     const atStart = reg({
       created_at: new Date(NOW.getTime() - REMINDER_AFTER_HOURS * HOUR).toISOString(),
     });
     const atEnd = reg({
-      created_at: new Date(NOW.getTime() - REMINDER_GIVE_UP_AFTER_HOURS * HOUR).toISOString(),
+      created_at: new Date(NOW.getTime() - PENDING_ETRANSFER_EXPIRE_AFTER_HOURS * HOUR).toISOString(),
     });
     expect(shouldRemind(atStart, NOW)).toBe(true);
-    expect(shouldRemind(atEnd, NOW)).toBe(true);
+    expect(shouldRemind(atEnd, NOW)).toBe(false);
+  });
+});
+
+describe("shouldExpirePendingEtransfer", () => {
+  it("expires an unpaid e-transfer hold at the boundary", () => {
+    const stale = reg({
+      created_at: new Date(NOW.getTime() - PENDING_ETRANSFER_EXPIRE_AFTER_HOURS * HOUR).toISOString(),
+    });
+    expect(shouldExpirePendingEtransfer(stale, NOW)).toBe(true);
+  });
+
+  it("leaves fresh, paid, cancelled, card, and malformed rows alone", () => {
+    expect(shouldExpirePendingEtransfer(reg(), NOW)).toBe(false);
+    expect(shouldExpirePendingEtransfer(reg({ status: "paid" }), NOW)).toBe(false);
+    expect(shouldExpirePendingEtransfer(reg({ status: "cancelled" }), NOW)).toBe(false);
+    expect(shouldExpirePendingEtransfer(reg({ payment_method: "stripe" }), NOW)).toBe(false);
+    expect(shouldExpirePendingEtransfer(reg({ created_at: "not a date" }), NOW)).toBe(false);
   });
 });
 

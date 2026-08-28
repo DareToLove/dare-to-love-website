@@ -63,7 +63,7 @@ export default async function VerifyCodePage({
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={CODE_LENGTH + 2}
-            placeholder="123456"
+            placeholder="12345678"
             className="w-full min-h-12 border-2 border-ink px-4 text-2xl tracking-[0.4em]"
           />
         </div>
@@ -74,6 +74,7 @@ export default async function VerifyCodePage({
 
       <form action={sendCode} className="mt-8">
         <input type="hidden" name="email" value={address} />
+        <input type="hidden" name="source" value="verify" />
         <Button type="submit" size="lg" variant="outline" className="w-full">
           Send me a new code
         </Button>
@@ -81,7 +82,7 @@ export default async function VerifyCodePage({
 
       <p className="mt-8 text-lg text-ink/70">
         Wrong address?{" "}
-        <a className="font-bold underline decoration-2 underline-offset-4" href="/account/login">
+        <a className="font-bold underline decoration-2 underline-offset-4" href="/account/signup">
           Start again
         </a>
         .

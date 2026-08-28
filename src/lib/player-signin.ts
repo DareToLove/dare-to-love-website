@@ -14,8 +14,8 @@ import { retryMessageFromParam } from "./rate-limit";
  * would be a way of asking who plays here.
  */
 
-/** Supabase emails a six-digit code. */
-export const CODE_LENGTH = 6;
+/** Hosted Supabase project setting, confirmed against a generated OTP. */
+export const CODE_LENGTH = 8;
 
 /**
  * People type the code with the spaces the email put in it, or paste the whole

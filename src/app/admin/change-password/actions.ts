@@ -6,6 +6,12 @@ import { getSupabaseAdmin } from "@/lib/db/server";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 
 export async function setPassword(formData: FormData) {
+  // This page is shared by newly provisioned admin and vendor accounts. Merely
+  // having a Supabase session is not enough: a player OTP must never be able to
+  // replace a privileged account's password.
+  const signedIn = await currentUser();
+  if (!signedIn || signedIn.role === "player") redirect("/admin/login");
+
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 
@@ -58,6 +64,5 @@ export async function setPassword(formData: FormData) {
     detail: signOutError ? "other sessions may have survived" : "other sessions ended",
   });
 
-  const u = await currentUser();
-  redirect(u?.role === "vendor" ? "/vendor" : "/admin");
+  redirect(signedIn.role === "vendor" ? "/vendor" : "/admin");
 }

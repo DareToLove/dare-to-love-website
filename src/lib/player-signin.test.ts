@@ -2,24 +2,24 @@ import { describe, expect, it } from "vitest";
 import { CODE_LENGTH, isCodeShaped, normalizeCode, playerSignInMessage } from "./player-signin";
 
 describe("normalizeCode", () => {
-  it("strips the spaces and dashes people type into a six-digit box", () => {
-    expect(normalizeCode(" 123 456 ")).toBe("123456");
-    expect(normalizeCode("123-456")).toBe("123456");
+  it("strips the spaces and dashes people type into the code box", () => {
+    expect(normalizeCode(" 1234 5678 ")).toBe("12345678");
+    expect(normalizeCode("1234-5678")).toBe("12345678");
   });
 
   it("drops anything that is not a digit rather than failing the sign-in", () => {
-    expect(normalizeCode("code: 123456")).toBe("123456");
+    expect(normalizeCode("code: 12345678")).toBe("12345678");
   });
 });
 
 describe("isCodeShaped", () => {
   it("accepts a code of the right length", () => {
-    expect(CODE_LENGTH).toBe(6);
-    expect(isCodeShaped("123456")).toBe(true);
+    expect(CODE_LENGTH).toBe(8);
+    expect(isCodeShaped("12345678")).toBe(true);
   });
 
   it("refuses a short or empty code before Supabase is asked anything", () => {
-    expect(isCodeShaped("12345")).toBe(false);
+    expect(isCodeShaped("1234567")).toBe(false);
     expect(isCodeShaped("")).toBe(false);
   });
 });

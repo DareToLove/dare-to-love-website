@@ -1,5 +1,7 @@
 import "server-only";
-import { q, one, exec } from "@/lib/db/mysql";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { q, one, exec, withTransaction } from "@/lib/db/mysql";
+import { hasMysqlErrorCode } from "@/lib/mysql-error";
 import { describePromoError, normalizeCode, type PromoCode } from "@/lib/promo-code";
 
 const PROMO_COLS = `CAST(id AS CHAR) AS id, code, kind, value,
@@ -72,15 +74,39 @@ export async function recordPromoRedemption(
  * any registration: no redemption means no work.
  */
 export async function releasePromoForRegistration(registrationId: string): Promise<void> {
-  const row = await one<{ id: string; promo_id: string }>(
-    `SELECT CAST(id AS CHAR) AS id, CAST(promoId AS CHAR) AS promo_id
-       FROM dtl_promo_redemptions WHERE registrationId = ?`,
-    [registrationId]
-  );
-  if (!row) return;
-  // Delete first: if the release below fails, a retry can still find the row.
-  const deleted = await exec(`DELETE FROM dtl_promo_redemptions WHERE id = ?`, [row.id]);
-  if (deleted.affectedRows > 0) await releasePromoUse(row.promo_id);
+  try {
+    await withTransaction(async (conn) => {
+      type RedemptionRow = RowDataPacket & { id: string; promo_id: string };
+      const [rows] = await conn.query<RedemptionRow[]>(
+        `SELECT CAST(id AS CHAR) AS id, CAST(promoId AS CHAR) AS promo_id
+           FROM dtl_promo_redemptions
+          WHERE registrationId = ?
+          FOR UPDATE`,
+        [registrationId]
+      );
+      const row = rows[0];
+      if (!row) return;
+
+      // These two statements must commit together. If restoring the use fails,
+      // rollback restores the redemption row so a later cleanup can retry.
+      const [deleted] = await conn.query<ResultSetHeader>(
+        `DELETE FROM dtl_promo_redemptions WHERE id = ?`,
+        [row.id]
+      );
+      if (deleted.affectedRows > 0) {
+        await conn.query(
+          `UPDATE dtl_promo_codes SET usesRemaining = usesRemaining + 1 WHERE id = ?`,
+          [row.promo_id]
+        );
+      }
+    });
+  } catch (error) {
+    // Older deployments can predate this optional redemption table. With no
+    // table there cannot be a reserved use to restore, so cancellation remains
+    // safe without turning unrelated cleanup into a failure.
+    if (hasMysqlErrorCode(error, "ER_NO_SUCH_TABLE")) return;
+    throw error;
+  }
 }
 
 export interface PromoListRow extends PromoCode {

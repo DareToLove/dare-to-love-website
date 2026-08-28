@@ -1,4 +1,15 @@
+"use client";
+
 import Script from "next/script";
+import { useLayoutEffect } from "react";
+import { usePathname } from "next/navigation";
+import { isClaritySensitivePath } from "@/lib/clarity";
+
+declare global {
+  interface Window {
+    clarity?: (...args: unknown[]) => void;
+  }
+}
 
 /**
  * Microsoft Clarity: click and scroll heatmaps, session replay, and rage-click
@@ -17,7 +28,19 @@ import Script from "next/script";
  */
 export function ClarityScript() {
   const projectId = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
-  if (!projectId || process.env.NODE_ENV !== "production") return null;
+  const pathname = usePathname();
+  const sensitive = isClaritySensitivePath(pathname);
+
+  useLayoutEffect(() => {
+    if (sensitive && typeof window.clarity === "function") {
+      // Microsoft documents this call as clearing Clarity cookies, ending the
+      // current session, and preventing further tracking. It covers a client
+      // navigation from a tracked public page into a private route.
+      window.clarity("consent", false);
+    }
+  }, [sensitive]);
+
+  if (!projectId || process.env.NODE_ENV !== "production" || sensitive) return null;
 
   return (
     <Script id="ms-clarity" strategy="afterInteractive">
