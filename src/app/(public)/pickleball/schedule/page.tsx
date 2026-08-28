@@ -3,37 +3,35 @@ import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { getProgramSchedule } from "@/lib/queries/schedule";
 import { formatDateLong, todayToronto } from "@/lib/dates";
+import { WEEKDAY_LABELS, monthGrid, monthLabel } from "@/lib/calendar-grid";
 import {
+  dayStatus,
   defaultMonthKey,
   groupNightsByMonth,
+  monthKeyOf,
   nightStatusLabel,
+  nightsByDate,
   nightsOnDate,
   seasonRange,
+  type NightStatus,
   type ScheduleNight,
 } from "@/lib/schedule";
 
 export const metadata: Metadata = {
   title: "Pickleball schedule | DARE to LOVE Sports Club",
   description:
-    "Every pickleball night this season, which courts play when, and which nights are cancelled.",
+    "A month-by-month calendar of every pickleball night this season, which courts play when, and which nights are cancelled.",
 };
 export const dynamic = "force-dynamic";
 
-function monthLabel(key: string): string {
-  return new Date(`${key}-01T00:00:00`).toLocaleDateString("en-CA", {
-    month: "long",
-    year: "numeric",
-  });
-}
-
 /** Chip colours match the admin calendar, so staff and players read one legend. */
-const STATUS_CLASSES: Record<ScheduleNight["status"], string> = {
+const STATUS_CLASSES: Record<NightStatus, string> = {
   available: "bg-court text-ink border-ink",
   full: "bg-sun text-ink border-ink",
   cancelled: "bg-brand text-white border-brand",
 };
 
-function StatusChip({ status }: { status: ScheduleNight["status"] }) {
+function StatusChip({ status }: { status: NightStatus }) {
   return (
     <span className={`inline-block border-2 px-2 py-0.5 text-base font-bold ${STATUS_CLASSES[status]}`}>
       {nightStatusLabel(status)}
@@ -59,15 +57,125 @@ function NightRow({ night }: { night: ScheduleNight }) {
 }
 
 /**
- * The season schedule players were asking for.
+ * One square of the month grid.
+ *
+ * A phone gives each square about fifty pixels, which is not enough for a court
+ * name, so the small screen gets the day number and one marker per court and
+ * the detail comes from tapping through to the day. From `sm` up the square is
+ * wide enough to name the court outright.
+ */
+function DayCell({
+  day,
+  nights,
+  monthKey,
+  today,
+  selected,
+}: {
+  day: string | null;
+  nights: ScheduleNight[];
+  monthKey: string;
+  today: string;
+  selected: string | null;
+}) {
+  // Days outside the month keep the grid rectangular without pretending to be
+  // dates: no number, no link, nothing to tap.
+  if (!day) return <div className="min-h-16 border border-ink/40 bg-court/20 sm:min-h-28" />;
+
+  const isToday = day === today;
+  const isSelected = day === selected;
+  const status = dayStatus(nights);
+  const dayNumber = Number(day.slice(8));
+
+  const inner = (
+    <>
+      <span
+        className={
+          isToday
+            ? "inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink text-base font-bold text-white"
+            : "block text-base font-bold text-ink/70"
+        }
+      >
+        {dayNumber}
+      </span>
+
+      {/* Phones: one marker per court, coloured the way the legend is. */}
+      {nights.length > 0 && (
+        <span className="mt-1 flex flex-wrap gap-1 sm:hidden">
+          {nights.slice(0, 4).map((night) => (
+            <span
+              key={night.sessionDateId}
+              className={`h-2.5 w-2.5 border ${STATUS_CLASSES[night.status]}`}
+            />
+          ))}
+          {nights.length > 4 && <span className="text-xs font-bold">+{nights.length - 4}</span>}
+        </span>
+      )}
+
+      {/* Wider screens: name the courts themselves. */}
+      {nights.length > 0 && (
+        <ul className="mt-1 hidden space-y-1 sm:block">
+          {nights.slice(0, 3).map((night) => (
+            <li
+              key={night.sessionDateId}
+              // `truncate` deliberately not first: sql-tables.test.ts reads a
+              // literal opening with a SQL verb as a query, and "truncate
+              // border ..." parses as TRUNCATE on a table called `border`.
+              className={`border px-1 text-xs font-bold truncate ${STATUS_CLASSES[night.status]} ${night.status === "cancelled" ? "line-through" : ""}`}
+              title={`${night.locationName} · ${night.timeLabel}`}
+            >
+              {night.locationName}
+            </li>
+          ))}
+          {nights.length > 3 && (
+            <li className="px-1 text-xs font-bold">+{nights.length - 3} more</li>
+          )}
+        </ul>
+      )}
+    </>
+  );
+
+  const frame = `block h-full min-h-16 border border-ink p-1 text-left align-top sm:min-h-28 ${
+    isSelected ? "bg-court/40" : ""
+  }`;
+
+  if (nights.length === 0) {
+    return <div className={frame}>{inner}</div>;
+  }
+
+  // The whole square is the target, not a link inside it: on a phone the
+  // difference is between a tap that lands and one that misses.
+  const playing = nights.filter((n) => n.status !== "cancelled").length;
+  const label =
+    status === "cancelled"
+      ? `${formatDateLong(day)}: no game`
+      : `${formatDateLong(day)}: ${playing} ${playing === 1 ? "court" : "courts"} playing`;
+
+  return (
+    <Link
+      href={`/pickleball/schedule?month=${monthKey}&date=${day}`}
+      aria-label={label}
+      className={`${frame} hover:bg-sun/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
+    >
+      {inner}
+    </Link>
+  );
+}
+
+/**
+ * The season schedule players were asking for, drawn as a calendar.
  *
  * Two questions drove this page: when does the season start, and which nights
  * are off. Both were previously answered by hand in WhatsApp. The dates come
  * straight from what staff set at /admin/calendar, so a cancellation made there
  * shows here without anybody updating a second list.
  *
- * `?date=` narrows it to one night - everywhere you can play on that date - so
- * the same page answers "where can I play on the 28th" without a second screen.
+ * A month grid is how somebody already thinks about "which Tuesdays am I free":
+ * they are looking for a shape, not reading dates one after another. Tapping a
+ * square sets `?date=` and opens that night above the calendar - everywhere you
+ * can play that day - so the same page answers "where can I play on the 28th"
+ * without a second screen, and the month stays on screen underneath it. The
+ * full list of nights is still printed below the grid, where a court name and
+ * its time fit whole.
  */
 export default async function PickleballSchedulePage({
   searchParams,
@@ -79,15 +187,20 @@ export default async function PickleballSchedulePage({
   const today = todayToronto();
   const season = seasonRange(nights);
   const months = groupNightsByMonth(nights);
+  const byDate = nightsByDate(nights);
 
   const dayNights = date ? nightsOnDate(nights, date) : null;
-  const activeKey = month && months.some((m) => m.key === month)
-    ? month
-    : defaultMonthKey(months, today);
+  // A chosen day decides the month it is shown in: a link to a date in October
+  // has to open October, not leave the reader looking at September wondering
+  // where the night went.
+  const wanted = (date && monthKeyOf(date)) || month;
+  const activeKey =
+    wanted && months.some((m) => m.key === wanted) ? wanted : defaultMonthKey(months, today);
   const activeIdx = months.findIndex((m) => m.key === activeKey);
   const active = activeIdx === -1 ? null : months[activeIdx];
   const prev = activeIdx > 0 ? months[activeIdx - 1] : null;
   const next = activeIdx !== -1 && activeIdx < months.length - 1 ? months[activeIdx + 1] : null;
+  const weeks = active ? monthGrid(active.key) : [];
 
   return (
     <>
@@ -105,7 +218,7 @@ export default async function PickleballSchedulePage({
       />
 
       <section className="px-4 py-8 sm:px-8">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-5xl">
           {!nights.length && (
             <p className="border-2 border-ink p-6 text-lg">
               Once this season&rsquo;s dates are set they will appear here. In the meantime,{" "}
@@ -121,11 +234,7 @@ export default async function PickleballSchedulePage({
               <h2 className="font-display text-2xl uppercase">{formatDateLong(date!)}</h2>
               {dayNights.length === 0 ? (
                 <p className="mt-3 text-lg">
-                  No pickleball is scheduled that day.{" "}
-                  <Link href="/pickleball/schedule" className="underline underline-offset-4">
-                    See the whole schedule
-                  </Link>
-                  .
+                  No pickleball is scheduled that day. Pick another square on the calendar below.
                 </p>
               ) : (
                 <>
@@ -137,18 +246,18 @@ export default async function PickleballSchedulePage({
                       <NightRow key={night.sessionDateId} night={night} />
                     ))}
                   </ul>
-                  <Link
-                    href="/pickleball/schedule"
-                    className="mt-4 inline-block min-h-12 content-center text-lg underline underline-offset-4"
-                  >
-                    Back to the full schedule
-                  </Link>
                 </>
               )}
+              <Link
+                href={`/pickleball/schedule${activeKey ? `?month=${activeKey}` : ""}`}
+                className="mt-4 inline-block min-h-12 content-center text-lg underline underline-offset-4"
+              >
+                Back to the whole month
+              </Link>
             </div>
           )}
 
-          {!dayNights && active && (
+          {active && (
             <>
               {/* One legend for the page. "Full" is not "cancelled": the game
                   is on, it just cannot be booked, and somebody deciding whether
@@ -189,7 +298,38 @@ export default async function PickleballSchedulePage({
                 )}
               </div>
 
-              <ul className="border-2 border-ink">
+              <p className="mb-3 text-lg">Tap a day to see every court playing that night.</p>
+
+              {/* A grid rather than a table: seven columns have to fit a 375px
+                  phone without sideways scrolling, and these squares are days,
+                  not rows of data. The month's nights are listed underneath in
+                  full, which is what a screen reader and a printer get. */}
+              <div className="grid grid-cols-7 border-2 border-ink">
+                {WEEKDAY_LABELS.map((label) => (
+                  <div
+                    key={label}
+                    aria-hidden
+                    className="border border-ink bg-ink px-1 py-2 text-center text-xs font-bold uppercase text-white sm:text-base"
+                  >
+                    {label}
+                  </div>
+                ))}
+                {weeks.flat().map((day, i) => (
+                  <DayCell
+                    key={day ?? `blank-${i}`}
+                    day={day}
+                    nights={day ? byDate.get(day) ?? [] : []}
+                    monthKey={active.key}
+                    today={today}
+                    selected={date ?? null}
+                  />
+                ))}
+              </div>
+
+              <h3 className="mt-10 font-display text-2xl uppercase">
+                Every night in {monthLabel(active.key)}
+              </h3>
+              <ul className="mt-4 border-2 border-ink">
                 {active.nights.map((night) => (
                   <NightRow key={night.sessionDateId} night={night} />
                 ))}
