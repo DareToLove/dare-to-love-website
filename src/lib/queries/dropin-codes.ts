@@ -3,9 +3,11 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { q, one, exec, withTransaction } from "@/lib/db/mysql";
 import { hasMysqlErrorCode } from "@/lib/mysql-error";
 import { describeCodeError, normalizeCode } from "@/lib/dropin-code";
+import { normalizeEmail, normalizeName } from "@/lib/member-key";
 import type { DropinCode } from "@/lib/db/types";
 
 const CODE_COLS = `CAST(id AS CHAR) AS id, code, kind, freeNights AS free_nights,
+  newPlayersOnly AS new_players_only,
   usesRemaining AS uses_remaining, totalUses AS total_uses,
   DATE_FORMAT(expiresAt, '%Y-%m-%d') AS expires_at,
   issuedToEmail AS issued_to_email, note, active, createdAt AS created_at`;
@@ -18,7 +20,55 @@ export async function findDropinCode(raw: string): Promise<DropinCode | null> {
     [code]
   );
   // MySQL hands TINYINT(1) back as 0/1.
-  return row ? { ...row, active: Boolean(row.active) } : null;
+  return row
+    ? { ...row, active: Boolean(row.active), new_players_only: Boolean(row.new_players_only) }
+    : null;
+}
+
+/**
+ * Whether the club has this person on file already.
+ *
+ * Asked, not stored: a stored flag would be wrong the moment they book. Matched
+ * on the address or on the full name, normalized the same way
+ * `src/lib/queries/members.ts` normalizes it, so "Mike  Chen" and "mike chen"
+ * are one person on both sides.
+ *
+ * The name half deliberately catches somebody registering again under a fresh
+ * address, which is the dodge this rule exists for. It also catches two
+ * unrelated people who share a name, and there is no way around that from here -
+ * which is why `describeCodeError` sends a refused player to the club rather
+ * than telling them they have already used their gift.
+ *
+ * Cancelled bookings count. Somebody who registered and cancelled has still
+ * been a player here, and a gift meant for new people is not for them.
+ */
+export async function isReturningPlayer({
+  email,
+  firstName,
+  lastName,
+}: {
+  email: string;
+  firstName: string;
+  lastName: string;
+}): Promise<boolean> {
+  const address = normalizeEmail(email);
+  const name = normalizeName(`${firstName} ${lastName}`);
+
+  // With no name to compare, the name half is left out of the query entirely.
+  // Matching on an empty string would pair this person with every row whose
+  // name normalizes to nothing, and refuse a gift because two blanks are equal.
+  const nameClause = name
+    ? ` OR LOWER(TRIM(REGEXP_REPLACE(CONCAT(r.firstName, ' ', r.lastName), '[[:space:]]+', ' '))) = ?`
+    : "";
+
+  const row = await one<{ found: number }>(
+    `SELECT 1 AS found
+       FROM dtl_registrations r
+      WHERE r.email = ?${nameClause}
+      LIMIT 1`,
+    name ? [address, name] : [address]
+  );
+  return row !== null;
 }
 
 export type ResolvedCode =
@@ -27,15 +77,26 @@ export type ResolvedCode =
 
 /**
  * Loads a code and applies every "can this be used" rule in one place.
+ *
  * `email` is the registrant's address, or null when it isn't known yet.
+ * `person` is who is registering, and is only needed by codes reserved for new
+ * players - so the "have we seen them before" query runs only when a code
+ * actually carries that flag, and an ordinary code check stays one round trip.
  */
 export async function resolveDropinCode(
   raw: string,
   today: string,
-  email: string | null = null
+  email: string | null = null,
+  person: { firstName: string; lastName: string } | null = null
 ): Promise<ResolvedCode> {
   const code = await findDropinCode(raw);
-  const error = describeCodeError(code, today, email);
+
+  const returning =
+    code?.new_players_only && email && person
+      ? await isReturningPlayer({ email, ...person })
+      : null;
+
+  const error = describeCodeError(code, today, email, returning);
   if (error || !code) return { ok: false, error: error ?? "We don't recognize that code." };
   return { ok: true, code };
 }
@@ -121,6 +182,7 @@ export interface CodeListRow extends DropinCode {
 export async function listDropinCodes(): Promise<CodeListRow[]> {
   const rows = await q<CodeListRow>(
     `SELECT CAST(c.id AS CHAR) AS id, c.code, c.freeNights AS free_nights,
+            c.newPlayersOnly AS new_players_only,
             c.kind, c.usesRemaining AS uses_remaining, c.totalUses AS total_uses,
             DATE_FORMAT(c.expiresAt, '%Y-%m-%d') AS expires_at,
             c.issuedToEmail AS issued_to_email, c.note, c.active, c.createdAt AS created_at,
@@ -128,7 +190,11 @@ export async function listDropinCodes(): Promise<CodeListRow[]> {
        FROM dtl_dropin_codes c
       ORDER BY c.active DESC, c.createdAt DESC`
   );
-  return rows.map((r) => ({ ...r, active: Boolean(r.active) }));
+  return rows.map((r) => ({
+    ...r,
+    active: Boolean(r.active),
+    new_players_only: Boolean(r.new_players_only),
+  }));
 }
 
 /** The code applied to a registration, for the confirmation email. */

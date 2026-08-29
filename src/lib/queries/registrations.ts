@@ -7,6 +7,7 @@ import { isConfirmationToken, newConfirmationToken } from "@/lib/confirmation-to
 import { todayToronto } from "@/lib/dates";
 import { bracketFromDob } from "@/lib/dob";
 import { normalizeCode } from "@/lib/dropin-code";
+import { isBookableBy } from "@/lib/session-date-status";
 import { discountCents, type PromoCode } from "@/lib/promo-code";
 import {
   recordPromoRedemption,
@@ -80,6 +81,17 @@ export interface InsertOptions {
    * import entry have none and are checked against whatever is genuinely free.
    */
   holdToken?: string | null;
+  /**
+   * True when this booking came through a private group's gate, already proved
+   * in the action that called here. Nights the club marked `full` are bookable
+   * for those bookings, because on a group's court `full` means "closed to the
+   * public" and the group is not the public. Real capacity still applies.
+   *
+   * Never set from anything a browser sent: the caller works it out from the
+   * token check, and defaulting to false keeps every other path exactly as it
+   * was.
+   */
+  throughGate?: boolean;
 }
 
 export interface InsertResult {
@@ -123,7 +135,12 @@ export async function insertRegistration(
   if (typedCode) {
     if (priceOption.kind !== "dropin")
       return { ok: false, error: "Codes only work on the drop-in package." };
-    const resolved = await resolveDropinCode(typedCode, today, input.email);
+    // The name goes with the address: a code reserved for new players is
+    // checked against both, and this is the moment both are known.
+    const resolved = await resolveDropinCode(typedCode, today, input.email, {
+      firstName: input.firstName,
+      lastName: input.lastName,
+    });
     if (!resolved.ok) return resolved;
     code = resolved.code;
   }
@@ -176,11 +193,15 @@ export async function insertRegistration(
     checkDateIds = input.selectedDateIds;
   } else {
     // Season/session occupies the next upcoming date, representative capacity check.
+    // A gated booking counts a night marked full as a candidate, or a group whose
+    // court is closed to the public would find no date to check against at all.
+    const bookableStatuses = opts.throughGate ? ["available", "full"] : ["available"];
     const next = await one<{ id: string }>(
       `SELECT CAST(id AS CHAR) AS id FROM dtl_session_dates
-        WHERE sessionId = ? AND status = 'available' AND playDate >= ?
+        WHERE sessionId = ? AND status IN (${bookableStatuses.map(() => "?").join(",")})
+          AND playDate >= ?
         ORDER BY playDate LIMIT 1`,
-      [input.sessionId, today]
+      [input.sessionId, ...bookableStatuses, today]
     );
     checkDateIds = next ? [next.id] : [];
   }
@@ -204,7 +225,10 @@ export async function insertRegistration(
         WHERE id IN (${placeholders}) AND sessionId = ? AND playDate >= ?`,
       [...checkDateIds, input.sessionId, today]
     );
-    if (dateRows.some((d) => d.status !== "available") || dateRows.length !== checkDateIds.length)
+    if (
+      dateRows.some((d) => !isBookableBy(d.status, Boolean(opts.throughGate))) ||
+      dateRows.length !== checkDateIds.length
+    )
       return { ok: false, error: "One of your chosen dates is no longer available." };
 
     // A Dink & Dash voucher buys a tournament entry, not a night of open play.

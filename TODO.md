@@ -4,21 +4,29 @@ What this repository still owes. The club-side launch checklist — live Stripe
 keys, Resend verification, DNS, the registrant import, real photos, waiver
 review — is in `README.md` and is not repeated here.
 
-Last reviewed 2026-08-28, against the database and the branches as they stood
-that day.
+Last reviewed 2026-08-29, against the database and the branches as they stood
+that day. Every migration in `supabase/migrations` was audited against the live
+Aiven schema that day and no gap remains: every `dtl_` table the files declare
+exists, with every column they add.
 
 ## Before the next deploy
 
-- [ ] Apply `supabase/migrations/0026_membership_subscriptions.sql` to the
-      shared Aiven MySQL. `npm run migrate -- 0026_membership_subscriptions.sql --dry-run`
-      first. **Apply it before deploying the code that reads it**: the account
-      page and the Stripe webhook both query `dtl_membership_subscriptions`, and
-      a webhook that 500s is one Stripe retries for three days.
-      It is the only migration here that has not been applied. 0027, 0028 and
-      0029 were confirmed present on 2026-08-28 — `dtl_roster_optouts` and
-      `dtl_dropin_code_redemptions` exist with their full column sets, and
-      `dtl_reward_grants.reward` already carries `season_dink_dash` and
-      `winter_dink_dash`.
+- [ ] Create the ambassador accounts in Supabase - Authentication → Add user,
+      then `insert into profiles (user_id, role) values ('<uuid>', 'ambassador')`
+      - using the same addresses named at Admin → Ambassadors. The two join up
+      by email at first sign-in; without the account, the assignment sits there
+      doing nothing and looks broken.
+- [ ] `e2e/gated-session.spec.ts` has never run: 0030 is applied now, so what
+      it still needs is `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD`. It makes a
+      court private, checks both sides of the gate and puts it back, so run it
+      against a seeded database rather than production.
+- [ ] The signed-in registration form has no e2e cover. `e2e/registration.spec.ts`
+      books as a guest, which is the path the change of 2026-08-29 deliberately
+      left alone; the returning player's path - form already filled, details
+      folded to a summary line - is covered only by the pure functions in
+      `src/lib/player-prefill.test.ts`. An end-to-end test of it needs a
+      Supabase session and a seeded past booking on that address, which no
+      spec here sets up yet.
 - [ ] `npm run release:check:full` on the exact commit being deployed.
 - [ ] Merge `lillian-followups` into `main` (5 commits: the partners page off,
       the schedule calendar, booking straight from a calendar square, the court
@@ -50,6 +58,11 @@ service credential.
       if staff or PKLball+ actually read it back.
 - [ ] Should DTL call the Dink & Dash voucher callback, or leave PKLball+ to
       mint entries on its own?
+- [ ] Whether an ambassador should see a member's phone number. They currently
+      see names, RSVP, attendance and payment state and nothing else - a
+      deliberate line, since they are volunteers rather than staff, and the
+      coach roster with emergency contacts and medical notes stays out of reach.
+      Lillian's call whether chasing a no-show needs more than that.
 - [ ] The roster opt-out default — listed unless a member opts out, as built, or
       the other way round. Lillian's call; it is a privacy promise either way.
 - [ ] The `/partners` sponsorship tiers, which are published as settled prices

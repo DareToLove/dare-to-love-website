@@ -1,0 +1,304 @@
+import "server-only";
+import { q, one, exec } from "@/lib/db/mysql";
+import { normalizeEmail } from "@/lib/member-key";
+import { bookingCoversNight, type BookingCoverage } from "@/lib/booking-dates";
+import type { RsvpResponse } from "@/lib/db/types";
+
+/**
+ * One night, and who is actually going to be at it.
+ *
+ * Two facts, kept apart on purpose. The RSVP is what a player said beforehand;
+ * the attendance mark is what an ambassador saw on the night. The difference
+ * between them is the no-show, which is the half the club wants and the half a
+ * single column would lose.
+ *
+ * **This is not the coach's roster.** `getRosterForSessionDate` selects email,
+ * phone, emergency contact, allergies and medical notes, because somebody
+ * standing at the side of a gym may need them. An ambassador is a volunteer
+ * organising their own group, so this query selects names and payment state and
+ * nothing else - there is no contact detail in the result to leak.
+ */
+
+export interface SessionNight {
+  id: string;
+  play_date: string;
+  status: string;
+  /** Per-occurrence override; null means the session's weekly time applies. */
+  start_time: string | null;
+  end_time: string | null;
+}
+
+/**
+ * The playing nights of one session, oldest first.
+ *
+ * Cancelled nights are kept rather than filtered out: an ambassador looking at
+ * the season needs to see the night that is not happening, or they will keep
+ * asking why it is missing.
+ */
+export async function getSessionNights(
+  sessionId: string,
+  { from }: { from?: string } = {}
+): Promise<SessionNight[]> {
+  return q<SessionNight>(
+    `SELECT CAST(id AS CHAR) AS id, DATE_FORMAT(playDate, '%Y-%m-%d') AS play_date,
+            status, startTime AS start_time, endTime AS end_time
+       FROM dtl_session_dates
+      WHERE sessionId = ? AND (? IS NULL OR playDate >= ?)
+      ORDER BY playDate`,
+    [sessionId, from ?? null, from ?? null]
+  );
+}
+
+export interface NightRosterEntry {
+  registration_id: string;
+  first_name: string;
+  last_name: string;
+  /** 'pending_payment' | 'paid' - cancelled bookings never reach here. */
+  status: string;
+  payment_method: string;
+  /** What the player said: 'in', 'out', or null for no answer yet. */
+  rsvp: RsvpResponse | null;
+  /**
+   * What the ambassador marked: true present, false absent, null nobody marked
+   * them. Null is not an absence and must never be rendered as one.
+   */
+  present: boolean | null;
+}
+
+interface RawEntry extends BookingCoverage {
+  registration_id: number;
+  first_name: string;
+  last_name: string;
+  status: string;
+  payment_method: string;
+  rsvp: RsvpResponse | null;
+  present: number | null;
+}
+
+/**
+ * Everyone whose booking covers one night, with what they said and what they did.
+ *
+ * The coverage rule is shared (src/lib/booking-dates.ts) rather than written
+ * again here: a season holder is booked for every night inside their window and
+ * names none of them, and a roster that disagreed with the spots-left number on
+ * the same evening would just look broken.
+ */
+export async function getNightRoster(
+  sessionId: string,
+  night: { id: string; play_date: string }
+): Promise<NightRosterEntry[]> {
+  const rows = await q<RawEntry>(
+    `SELECT r.id AS registration_id, r.firstName AS first_name, r.lastName AS last_name,
+            r.status, r.paymentMethod AS payment_method,
+            po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
+            GROUP_CONCAT(rd.sessionDateId) AS date_ids,
+            rsvp.response AS rsvp, mark.present AS present
+       FROM dtl_registrations r
+       JOIN dtl_price_options po ON po.id = r.priceOptionId
+       LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
+       LEFT JOIN dtl_night_rsvps rsvp
+              ON rsvp.registrationId = r.id AND rsvp.sessionDateId = ?
+       LEFT JOIN dtl_attendance mark
+              ON mark.registrationId = r.id AND mark.sessionDateId = ?
+      WHERE r.sessionId = ? AND r.status <> 'cancelled'
+      GROUP BY r.id, po.kind, po.windowStart, po.windowEnd, rsvp.response, mark.present`,
+    [night.id, night.id, sessionId]
+  );
+
+  return rows
+    .filter((row) => bookingCoversNight(row, night))
+    .map((row) => ({
+      registration_id: String(row.registration_id),
+      first_name: row.first_name,
+      last_name: row.last_name,
+      status: row.status,
+      payment_method: row.payment_method,
+      rsvp: row.rsvp,
+      // MySQL hands TINYINT(1) back as 0/1, and a missing row back as null.
+      present: row.present === null ? null : Boolean(row.present),
+    }));
+}
+
+export interface PlayerNight {
+  registration_id: string;
+  /** Who the booking is for - a household books several people on one address. */
+  name: string;
+  session_date_id: string;
+  play_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+  rsvp: RsvpResponse | null;
+}
+
+interface RawPlayerNight extends BookingCoverage {
+  registration_id: string;
+  name: string;
+  session_date_id: string;
+  play_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+  rsvp: RsvpResponse | null;
+}
+
+/**
+ * The nights ahead of one member, across everybody booked on their address.
+ *
+ * Cancelled nights are left out: there is nothing to answer about an evening
+ * that is not happening, and offering the choice would just look like the club
+ * had forgotten it cancelled.
+ *
+ * The coverage filter runs here rather than in SQL because a season holder's
+ * nights are implied by a window and a drop-in's are listed in a join table,
+ * and expressing both in one WHERE clause is how the two paths drift apart.
+ */
+export async function getUpcomingNightsForEmail(
+  email: string,
+  { from, limit = 12 }: { from: string; limit?: number }
+): Promise<PlayerNight[]> {
+  const rows = await q<RawPlayerNight>(
+    `SELECT CAST(r.id AS CHAR) AS registration_id,
+            CONCAT(r.firstName, ' ', r.lastName) AS name,
+            CAST(d.id AS CHAR) AS session_date_id,
+            DATE_FORMAT(d.playDate, '%Y-%m-%d') AS play_date,
+            d.startTime AS start_time, d.endTime AS end_time,
+            l.name AS location,
+            po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
+            (SELECT GROUP_CONCAT(rd.sessionDateId)
+               FROM dtl_registration_dates rd
+              WHERE rd.registrationId = r.id) AS date_ids,
+            rsvp.response AS rsvp
+       FROM dtl_registrations r
+       JOIN dtl_sessions s ON s.id = r.sessionId
+       JOIN dtl_locations l ON l.id = s.locationId
+       JOIN dtl_price_options po ON po.id = r.priceOptionId
+       JOIN dtl_session_dates d
+              ON d.sessionId = s.id AND d.playDate >= ? AND d.status <> 'cancelled'
+       LEFT JOIN dtl_night_rsvps rsvp
+              ON rsvp.registrationId = r.id AND rsvp.sessionDateId = d.id
+      WHERE r.email = ? AND r.status <> 'cancelled'
+      ORDER BY d.playDate, l.name`,
+    [from, normalizeEmail(email)]
+  );
+
+  return rows
+    .filter((row) =>
+      bookingCoversNight(row, { id: row.session_date_id, play_date: row.play_date })
+    )
+    .slice(0, limit)
+    .map(({ kind, window_start, window_end, date_ids, ...night }) => {
+      void kind;
+      void window_start;
+      void window_end;
+      void date_ids;
+      return night;
+    });
+}
+
+/**
+ * Whether one registration may answer for one night.
+ *
+ * Guards both write paths below. A registration that does not cover the night,
+ * or belongs to another session, has no business holding an RSVP against it -
+ * and both ids arrive from a form, so neither can be trusted on its own.
+ */
+export async function registrationCoversNight(
+  registrationId: string,
+  sessionDateId: string
+): Promise<boolean> {
+  const row = await one<RawEntry & { play_date: string }>(
+    `SELECT r.id AS registration_id, po.kind,
+            po.windowStart AS window_start, po.windowEnd AS window_end,
+            GROUP_CONCAT(rd.sessionDateId) AS date_ids,
+            DATE_FORMAT(d.playDate, '%Y-%m-%d') AS play_date
+       FROM dtl_registrations r
+       JOIN dtl_price_options po ON po.id = r.priceOptionId
+       JOIN dtl_session_dates d ON d.id = ? AND d.sessionId = r.sessionId
+       LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
+      WHERE r.id = ? AND r.status <> 'cancelled'
+      GROUP BY r.id, po.kind, po.windowStart, po.windowEnd, d.playDate`,
+    [sessionDateId, registrationId]
+  );
+  if (!row) return false;
+  return bookingCoversNight(row, { id: sessionDateId, play_date: row.play_date });
+}
+
+/** The address a booking was made on, for checking a player owns it. */
+export async function emailForRegistration(registrationId: string): Promise<string | null> {
+  const row = await one<{ email: string }>(
+    `SELECT email FROM dtl_registrations WHERE id = ?`,
+    [registrationId]
+  );
+  return row ? normalizeEmail(row.email) : null;
+}
+
+/**
+ * Records "I am coming" or "I cannot make it" for one night.
+ *
+ * Upserted, because changing your mind is the normal case and should leave one
+ * row saying the current answer rather than a history nobody reads.
+ */
+export async function setRsvp(
+  registrationId: string,
+  sessionDateId: string,
+  response: RsvpResponse
+): Promise<void> {
+  await exec(
+    `INSERT INTO dtl_night_rsvps (sessionDateId, registrationId, response) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE response = VALUES(response)`,
+    [sessionDateId, registrationId, response]
+  );
+}
+
+/** Withdraws an answer entirely, back to "has not said". */
+export async function clearRsvp(registrationId: string, sessionDateId: string): Promise<void> {
+  await exec(`DELETE FROM dtl_night_rsvps WHERE sessionDateId = ? AND registrationId = ?`, [
+    sessionDateId,
+    registrationId,
+  ]);
+}
+
+/** One player's answers for a set of nights, keyed by session-date id. */
+export async function getRsvpsForRegistration(
+  registrationId: string
+): Promise<Map<string, RsvpResponse>> {
+  const rows = await q<{ session_date_id: number; response: RsvpResponse }>(
+    `SELECT sessionDateId AS session_date_id, response
+       FROM dtl_night_rsvps WHERE registrationId = ?`,
+    [registrationId]
+  );
+  return new Map(rows.map((r) => [String(r.session_date_id), r.response]));
+}
+
+/**
+ * Marks somebody present or absent on a night.
+ *
+ * `markedBy` is the Supabase user id of whoever ticked it. Both ambassadors and
+ * staff write here, and when a night is disputed afterwards the first question
+ * is who recorded it - so it is stored rather than inferred from the role.
+ */
+export async function setAttendance(
+  registrationId: string,
+  sessionDateId: string,
+  present: boolean,
+  markedBy: string
+): Promise<void> {
+  await exec(
+    `INSERT INTO dtl_attendance (sessionDateId, registrationId, present, markedBy)
+          VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE present = VALUES(present), markedBy = VALUES(markedBy)`,
+    [sessionDateId, registrationId, present ? 1 : 0, markedBy]
+  );
+}
+
+/** Undoes a mark, back to "nobody looked". */
+export async function clearAttendance(
+  registrationId: string,
+  sessionDateId: string
+): Promise<void> {
+  await exec(`DELETE FROM dtl_attendance WHERE sessionDateId = ? AND registrationId = ?`, [
+    sessionDateId,
+    registrationId,
+  ]);
+}

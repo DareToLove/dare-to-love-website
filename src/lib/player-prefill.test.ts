@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  initialPrefill,
   peopleOnEmail,
+  prefillIsComplete,
   prefillFrom,
   splitName,
+  summaryLines,
   type PastBooking,
 } from "./player-prefill";
 
@@ -137,5 +140,158 @@ describe("prefillFrom", () => {
     const [person] = peopleOnEmail([booking()]);
 
     expect(Object.keys(person).some((k) => /allerg|medical|health/i.test(k))).toBe(false);
+  });
+});
+
+describe("initialPrefill", () => {
+  it("opens on the most recent person on the address", () => {
+    // The whole point of the change: a signed-in player should not have to
+    // click their own name before the form will fill itself in.
+    const people = peopleOnEmail([
+      booking({ name: "Sofia Rossi", last_registered: "2026-07-01 18:00:00" }),
+      booking({ name: "Marco Rossi", last_registered: "2026-08-01 18:00:00" }),
+    ]);
+
+    const filled = initialPrefill({ people, accountEmail: "rossi@example.com" });
+
+    expect(filled.bookingFor).toBe("marco rossi");
+    expect(filled.firstName).toBe("Marco");
+    expect(filled.email).toBe("rossi@example.com");
+  });
+
+  it("leaves a guest's form blank and nobody chosen", () => {
+    const filled = initialPrefill({});
+
+    expect(filled.bookingFor).toBeNull();
+    expect(filled.firstName).toBe("");
+    expect(filled.email).toBe("");
+  });
+
+  it("falls back to the PKLball+ defaults when the address has never booked here", () => {
+    const filled = initialPrefill({
+      people: [],
+      defaults: { firstName: "Ana", lastName: "Souza", email: "ana@example.com", phone: "416-555-0100" },
+    });
+
+    expect(filled.bookingFor).toBeNull();
+    expect(filled.firstName).toBe("Ana");
+    expect(filled.phone).toBe("416-555-0100");
+  });
+
+  it("lets what they told this club beat what PKLball+ remembers", () => {
+    // Their last booking here is what they typed on our own form. PKLball+ is
+    // another club's copy, and can be older.
+    const people = peopleOnEmail([booking({ phone: "905-555-0100" })]);
+
+    const filled = initialPrefill({ people, defaults: { phone: "416-555-9999" } });
+
+    expect(filled.phone).toBe("905-555-0100");
+  });
+
+  it("uses a PKLball+ default only for what the last booking left empty", () => {
+    const people = peopleOnEmail([booking({ skill_level: null, city: null })]);
+
+    const filled = initialPrefill({
+      people,
+      defaults: { skillLevel: "Intermediate (3.5 - 3.75)", city: "Mississauga" },
+    });
+
+    expect(filled.skillLevel).toBe("Intermediate (3.5 - 3.75)");
+    expect(filled.city).toBe("Mississauga");
+    expect(filled.firstName).toBe("Marco");
+  });
+
+  it("prefers the PKLball+ address over the signed-in one, as the form always has", () => {
+    const filled = initialPrefill({
+      defaults: { email: "pkl@example.com" },
+      accountEmail: "account@example.com",
+    });
+
+    expect(filled.email).toBe("pkl@example.com");
+  });
+
+  it("never carries a health declaration into the opening form", () => {
+    // Same rule, same enforcement as prefillFrom: the coach reads what the
+    // player affirmed for this booking, never a note copied forward.
+    const people = peopleOnEmail([booking()]);
+    const filled = initialPrefill({
+      people,
+      defaults: { allergies: "Peanuts", medicalNotes: "Asthma" } as never,
+    }) as unknown as Record<string, unknown>;
+
+    expect(Object.keys(filled).some((k) => /allerg|medical|health/i.test(k))).toBe(false);
+    expect(JSON.stringify(filled)).not.toMatch(/allerg|medical|peanut|asthma/i);
+  });
+});
+
+describe("prefillIsComplete", () => {
+  const complete = () =>
+    initialPrefill({ people: peopleOnEmail([booking()]), accountEmail: "marco@example.com" });
+
+  it("accepts a past booking that answered everything the form asks", () => {
+    expect(prefillIsComplete(complete())).toBe(true);
+  });
+
+  it("refuses to hide a form that is still missing a date of birth", () => {
+    // A collapsed summary over an empty required box means the player submits,
+    // gets an error, and cannot see the field it is about.
+    expect(prefillIsComplete({ ...complete(), dob: "" })).toBe(false);
+  });
+
+  it("refuses a date of birth that is not a real calendar date", () => {
+    expect(prefillIsComplete({ ...complete(), dob: "1968-02-31" })).toBe(false);
+  });
+
+  it("refuses when the emergency contact's relationship was never recorded", () => {
+    // PKLball+ never sends this one, so it is the field most likely to be blank
+    // on an otherwise full-looking prefill.
+    expect(prefillIsComplete({ ...complete(), emergencyRelationship: "" })).toBe(false);
+  });
+
+  it("refuses when the emergency number is the player's own", () => {
+    expect(
+      prefillIsComplete({ ...complete(), phone: "905-555-0100", emergencyPhone: "(905) 555-0100" })
+    ).toBe(false);
+  });
+
+  it("refuses a phone number with no area code", () => {
+    expect(prefillIsComplete({ ...complete(), phone: "555-0100" })).toBe(false);
+  });
+
+  it("refuses an address the form would reject", () => {
+    expect(prefillIsComplete({ ...complete(), email: "" })).toBe(false);
+    expect(prefillIsComplete({ ...complete(), email: "marco@example" })).toBe(false);
+  });
+
+  it("refuses when no skill level was ever chosen", () => {
+    expect(prefillIsComplete({ ...complete(), skillLevel: "" })).toBe(false);
+  });
+});
+
+describe("summaryLines", () => {
+  it("says who the booking is for without making them read the boxes again", () => {
+    const filled = initialPrefill({
+      people: peopleOnEmail([booking()]),
+      accountEmail: "marco@example.com",
+    });
+
+    expect(summaryLines(filled).person).toBe(
+      "Marco Rossi · marco@example.com · 905-555-0100 · Brampton · born 2 April 1968"
+    );
+    expect(summaryLines(filled).emergency).toBe("Sofia Rossi · 905-555-0111 · Spouse");
+  });
+
+  it("leaves out what the club does not have rather than showing a gap", () => {
+    const filled = initialPrefill({ people: peopleOnEmail([booking({ city: null, dob: null })]) });
+
+    expect(summaryLines(filled).person).toBe("Marco Rossi · 905-555-0100");
+  });
+
+  it("has no emergency line when there is no emergency contact", () => {
+    const filled = initialPrefill({
+      people: peopleOnEmail([booking({ emergency_name: null, emergency_phone: null })]),
+    });
+
+    expect(summaryLines(filled).emergency).toBeNull();
   });
 });

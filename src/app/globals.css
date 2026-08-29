@@ -157,3 +157,12 @@ textarea {
     font-size: 0.85em;
   }
 }
+
+/* The registration form's problem summary links straight at the box a player
+   has to go and fix. Without this the sticky header covers the label above it,
+   so they land on an unlabelled box - the anchor works and the page looks like
+   it did nothing. Collapses with the header, which is why it reads the same
+   variable the sticky offsets do. */
+[id^="field-"] {
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}

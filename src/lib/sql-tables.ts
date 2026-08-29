@@ -44,6 +44,18 @@ function stripNoise(sql: string): string {
       // The UPDATE in `ON DUPLICATE KEY UPDATE` is followed by column
       // assignments, not by a table. Removed so it is not read as a position.
       .replace(/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/gi, " ")
+      // Likewise the UPDATE in a column's `ON UPDATE CURRENT_TIMESTAMP` default
+      // and in a foreign key's `ON UPDATE CASCADE`. Both are followed by a
+      // keyword, and reading it as a table name refuses ordinary DDL: every
+      // migration here with an auto-updating timestamp was rejected by the
+      // guard in scripts/apply-migration.ts before it could even connect.
+      //
+      // Listed by keyword rather than stripping `ON UPDATE` wholesale, so a
+      // statement that really does write to a table cannot hide behind it.
+      .replace(
+        /\bON\s+UPDATE\s+(?:CURRENT_TIMESTAMP(?:\s*\(\s*\d+\s*\))?|CASCADE|RESTRICT|NO\s+ACTION|SET\s+NULL|SET\s+DEFAULT)\b/gi,
+        " "
+      )
   );
 }
 

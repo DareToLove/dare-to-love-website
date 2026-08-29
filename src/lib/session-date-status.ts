@@ -17,7 +17,26 @@ export type SessionDateStatus = "available" | "cancelled" | "full";
 
 /** Can somebody book a spot on this night? */
 export function isBookable(status: string): boolean {
-  return status === "available";
+  return isBookableBy(status, false);
+}
+
+/**
+ * The same question, asked on behalf of somebody holding a private group's link.
+ *
+ * `full` means two different things depending on who is asking, and this is
+ * where that shows. On a public court it means "no more spots". On a court a
+ * group has taken over it means "closed to the public" - it is how the club
+ * marked those locations before there was any way to say it properly, and the
+ * whole point of the gate is that the group itself is not the public.
+ *
+ * So a night marked full opens for somebody through the gate, and real capacity
+ * still decides: the caller pairs this with the spots-left arithmetic, which is
+ * untouched. `cancelled` never opens for anybody - that game is off.
+ */
+export function isBookableBy(status: string, throughGate: boolean): boolean {
+  if (status === "cancelled") return false;
+  if (status === "available") return true;
+  return status === "full" && throughGate;
 }
 
 /**

@@ -13,6 +13,13 @@ import {
 import { playerPasswordError } from "@/lib/player-password";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { setHiddenFromRosters } from "@/lib/queries/session-attendees";
+import { normalizeEmail } from "@/lib/member-key";
+import {
+  clearRsvp,
+  emailForRegistration,
+  registrationCoversNight,
+  setRsvp,
+} from "@/lib/queries/night-roster";
 
 /**
  * Player sign-in, in three server actions.
@@ -93,4 +100,37 @@ export async function setRosterVisibility(formData: FormData) {
 
   revalidatePath("/account");
   redirect(`/account?roster=${hidden ? "hidden" : "listed"}`);
+}
+
+/**
+ * "I am coming on this night", or "I cannot make it", or taking the answer back.
+ *
+ * Two things are checked, and both matter. The registration must belong to the
+ * signed-in address, or one member could answer for another - the id comes from
+ * a form and proves nothing on its own. And the night must be one the booking
+ * actually covers, or an answer lands against an evening this person never
+ * bought.
+ *
+ * Wrong ids redirect rather than explaining themselves. There is no legitimate
+ * way to arrive with either, so the only reader of an error message would be
+ * somebody trying ids to see what happens.
+ */
+export async function setNightRsvp(formData: FormData) {
+  const player = await requireRole("player");
+  if (!player.email) redirect("/account");
+
+  const registrationId = String(formData.get("registrationId") ?? "");
+  const dateId = String(formData.get("dateId") ?? "");
+  const answer = String(formData.get("answer") ?? "");
+  if (!registrationId || !dateId) redirect("/account");
+
+  const owner = await emailForRegistration(registrationId);
+  if (!owner || owner !== normalizeEmail(player.email)) redirect("/account");
+  if (!(await registrationCoversNight(registrationId, dateId))) redirect("/account");
+
+  if (answer === "in" || answer === "out") await setRsvp(registrationId, dateId, answer);
+  else await clearRsvp(registrationId, dateId);
+
+  revalidatePath("/account");
+  redirect("/account#nights");
 }

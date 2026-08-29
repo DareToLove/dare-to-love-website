@@ -18,6 +18,9 @@ export async function createDropinCode(formData: FormData) {
   const totalUses = Number(formData.get("totalUses") ?? 1);
   const expiresAt = String(formData.get("expiresAt") ?? "").trim() || null;
   const note = String(formData.get("note") ?? "").trim() || null;
+  // An unchecked box sends nothing at all, which is the "anyone may use it" case
+  // every code has had until now.
+  const newPlayersOnly = formData.get("newPlayersOnly") !== null;
 
   if (!/^[A-Z0-9-]{3,32}$/.test(code))
     fail("Codes are 3–32 characters: letters, numbers and dashes.");
@@ -26,9 +29,10 @@ export async function createDropinCode(formData: FormData) {
   if (await findDropinCode(code)) fail(`${code} already exists.`);
 
   await exec(
-    `INSERT INTO dtl_dropin_codes (code, freeNights, usesRemaining, totalUses, expiresAt, note)
-     VALUES (?,?,?,?,?,?)`,
-    [code, freeNights, totalUses, totalUses, expiresAt, note]
+    `INSERT INTO dtl_dropin_codes
+       (code, freeNights, usesRemaining, totalUses, expiresAt, note, newPlayersOnly)
+     VALUES (?,?,?,?,?,?,?)`,
+    [code, freeNights, totalUses, totalUses, expiresAt, note, newPlayersOnly ? 1 : 0]
   );
   revalidatePath("/admin/codes");
   redirect("/admin/codes");

@@ -27,6 +27,13 @@ export type SecurityEventName =
   | "export.registrations"
   | "code.throttled"
   | "registration.throttled"
+  // A private group's location was asked for with the wrong link, or with none.
+  // Worth a line because the alternative reading of a run of these is that an
+  // ambassador's link has leaked and wants rotating.
+  | "gate.rejected"
+  // An ambassador moved a booking's payment state. They are volunteers, not
+  // staff, and this is the only thing they can change about a member's record.
+  | "ambassador.payment_marked"
   | "webhook.bad_signature";
 
 export interface SecurityEventContext {

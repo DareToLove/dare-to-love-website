@@ -8,6 +8,7 @@ import type { VendorStatus } from "./db/types";
 import { RATE_LIMITS, clientIp } from "./rate-limit";
 import { hitRateLimit } from "./queries/rate-limit";
 import { recordSecurityEvent } from "./queries/security-events";
+import { isAmbassadorFor, linkAmbassadorAccount } from "./queries/ambassadors";
 import { homePathFor, isRole, loginPathFor, ROLES, type Role } from "./roles";
 import { isCodeShaped, normalizeCode } from "./player-signin";
 import { authenticationMethodsAllowRole } from "./auth-method";
@@ -211,6 +212,51 @@ export async function requireVendor(): Promise<SignedInVendor> {
     businessName: row?.business_name ?? null,
     status: row?.status ?? "pending",
   };
+}
+
+/* ------------------------------------------------------------------------- *
+ * Ambassador sign-in
+ *
+ * An ambassador arranges a court for a private group. Their account is made by
+ * an administrator, like staff and partners, because of what it can do: mark a
+ * member's booking paid on the session they run.
+ *
+ * "On the session they run" is the whole security question here, and
+ * `requireAmbassadorFor` is the only place it is answered. Any action that
+ * takes a session id from a form and does not go through it is a hole.
+ * ------------------------------------------------------------------------- */
+
+export interface SignedInAmbassador {
+  userId: string;
+  email: string | null;
+}
+
+/**
+ * The signed-in ambassador, with their account attached to whatever an
+ * administrator assigned to their address.
+ *
+ * The linking happens here rather than at account creation because of the order
+ * the club works in: Lillian names an ambassador for a location long before
+ * that person has signed in for the first time. The assignment waits on the
+ * address; this is where the two meet.
+ */
+export async function requireAmbassador(): Promise<SignedInAmbassador> {
+  const { userId, email } = await requireRole("ambassador");
+  if (email) await linkAmbassadorAccount(userId, email);
+  return { userId, email };
+}
+
+/**
+ * The same, refused unless they actually run this session.
+ *
+ * Sends them back to their own list rather than showing an error: the only way
+ * to arrive here is a session id that is not theirs, which is either a stale
+ * link or somebody trying it on, and neither deserves an explanation.
+ */
+export async function requireAmbassadorFor(sessionId: string): Promise<SignedInAmbassador> {
+  const ambassador = await requireAmbassador();
+  if (!(await isAmbassadorFor(ambassador.userId, sessionId))) redirect("/ambassador");
+  return ambassador;
 }
 
 /* ------------------------------------------------------------------------- *

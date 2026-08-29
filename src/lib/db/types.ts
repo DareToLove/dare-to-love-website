@@ -144,6 +144,12 @@ export interface DropinCode {
    */
   kind: "dropin" | "dink_and_dash";
   free_nights: number;
+  /**
+   * The bundler perk: redeemable only by somebody the club has never
+   * registered, checked by address and by name at the moment it is used. See
+   * 0032_dropin_codes_new_players_only.sql.
+   */
+  new_players_only: boolean;
   uses_remaining: number;
   total_uses: number;
   expires_at: string | null;
@@ -248,4 +254,96 @@ export interface VendorPost {
   link_url: string | null;
   status: VendorPostStatus;
   created_at: string;
+}
+
+/**
+ * A session that only a private group may register for - see
+ * 0030_ambassadors_gated_sessions.sql.
+ *
+ * The presence of the row is the gate. A session with no row here is public, so
+ * every query written before this table existed still means what it did, and
+ * callers must read "no row" as "open to anyone" rather than as a missing
+ * record to repair.
+ */
+export interface SessionAccess {
+  id: string;
+  session_id: string;
+  /** The secret in the ambassador's link. Rotating it revokes every old link. */
+  token: string;
+  /** Also require a signed-in player account. Off unless the ambassador asks. */
+  require_sign_in: boolean;
+  /** Also require the email to be in `SessionAllowlistEntry`. Off by default. */
+  require_allowlist: boolean;
+  /** What the ambassador calls the group. Shown to them and to staff, never publicly. */
+  label: string;
+  created_at: string;
+}
+
+/**
+ * One address allowed past a gate, consulted only when the session's
+ * `require_allowlist` is on. Email is the club's member key, so a household
+ * sharing one inbox is admitted as a household.
+ */
+export interface SessionAllowlistEntry {
+  id: string;
+  session_id: string;
+  email: string;
+  created_at: string;
+}
+
+/**
+ * The person who arranges a court for a private group - the club's own word for
+ * the role.
+ *
+ * Held per session, not per session date, which is what separates it from
+ * `Coach`: a coach is assigned to a night, an ambassador holds the location for
+ * the season. `user_id` is null until they first sign in, the same lazy link
+ * `Vendor` uses, so staff can name an ambassador before that person has an
+ * account.
+ */
+export interface SessionAmbassador {
+  id: string;
+  session_id: string;
+  email: string;
+  name: string;
+  user_id: string | null;
+  created_at: string;
+}
+
+export type RsvpResponse = "in" | "out";
+
+/**
+ * A player saying whether they are coming on one night.
+ *
+ * Nothing else in the schema can answer that: a season holder is registered for
+ * every night inside their window, so bookings give the roster and not the
+ * turnout. Stored against the registration rather than the email because a
+ * household books several people on one address and each is their own row.
+ *
+ * An absent row means they have not answered, which is not the same as `out`.
+ */
+export interface NightRsvp {
+  id: string;
+  session_date_id: string;
+  registration_id: string;
+  response: RsvpResponse;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Who actually turned up, marked on the night by an ambassador or by staff.
+ *
+ * Deliberately separate from `NightRsvp`: the no-show is the difference between
+ * the two, and it is the half the club cares about. No row means nobody marked
+ * this person at all - never render that as an absence.
+ */
+export interface AttendanceMark {
+  id: string;
+  session_date_id: string;
+  registration_id: string;
+  present: boolean;
+  /** Supabase user id of whoever ticked it; two roles can write here. */
+  marked_by: string;
+  marked_at: string;
 }
