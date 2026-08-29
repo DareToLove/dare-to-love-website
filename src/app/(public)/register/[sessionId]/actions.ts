@@ -7,7 +7,11 @@ import { HOLD_COOKIE, HOLD_MINUTES } from "@/lib/holds";
 import { acquireHold, newHoldToken, releaseHold } from "@/lib/queries/holds";
 import { getStripe } from "@/lib/stripe";
 import { cardFeeCents, hstCents } from "@/lib/tax";
-import { validateRegistrationInput, type RegistrationInput } from "@/lib/registration-validate";
+import {
+  validateRegistrationInput,
+  type RegistrationInput,
+  type RegistrationProblem,
+} from "@/lib/registration-validate";
 import { insertRegistration, sendRegistrationEmails } from "@/lib/queries/registrations";
 import { resolveDropinCode } from "@/lib/queries/dropin-codes";
 import { resolvePromoCode } from "@/lib/queries/promo-codes";
@@ -23,6 +27,8 @@ import {
 } from "@/lib/rate-limit";
 import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { recordSecurityEvent, type SecurityEventName } from "@/lib/queries/security-events";
+import { assertGateAllows } from "@/lib/queries/session-access";
+import { isGateToken } from "@/lib/session-gate";
 
 /**
  * The throttle message for whoever is calling, or null if they may proceed.
@@ -53,15 +59,21 @@ export type CodeCheckResult =
  * the price recomputed server-side at submit, so a code that runs out between
  * the two still can't be double-spent.
  *
- * `email` is whatever is in the form so far, so a birthday code sent to someone
- * else is caught here rather than at the very end. Empty is fine: the binding is
- * enforced again at submit, when the address is required.
+ * `email` and `person` are whatever is in the form so far, so a birthday code
+ * sent to someone else - or a bundler's gift being spent on somebody the club
+ * already knows - is caught here rather than at the very end. Empty is fine:
+ * both bindings are enforced again at submit, when the fields are required.
  */
-export async function checkDropinCode(raw: string, email: string): Promise<CodeCheckResult> {
+export async function checkDropinCode(
+  raw: string,
+  email: string,
+  person: { firstName: string; lastName: string } | null = null
+): Promise<CodeCheckResult> {
   const wait = await throttled(RATE_LIMITS.codeCheck, "code.throttled");
   if (wait) return { ok: false, error: wait };
 
-  const resolved = await resolveDropinCode(raw, todayToronto(), email.trim() || null);
+  const named = person && person.firstName.trim() && person.lastName.trim() ? person : null;
+  const resolved = await resolveDropinCode(raw, todayToronto(), email.trim() || null, named);
   if (!resolved.ok) return resolved;
   return { ok: true, code: resolved.code.code, freeNights: resolved.code.free_nights };
 }
@@ -187,7 +199,16 @@ export type SubmitResult =
   | { ok: true; mode: "etransfer"; confirmationToken: string }
   | { ok: true; mode: "free"; confirmationToken: string }
   | { ok: true; mode: "stripe"; checkoutUrl: string }
-  | { ok: false; error: string };
+  | {
+      ok: false;
+      error: string;
+      /**
+       * Every question the form still has to fix, when the refusal came from
+       * validation. Absent for every other refusal - a full session, a closed
+       * gate, a spent code - because those name no field the player can edit.
+       */
+      problems?: RegistrationProblem[];
+    };
 
 export async function submitRegistration(input: RegistrationInput): Promise<SubmitResult> {
   const wait = await throttled(RATE_LIMITS.registration, "registration.throttled");
@@ -205,19 +226,54 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
     return { ok: false, error: "That package is not currently on sale." };
   }
 
+  /**
+   * The gate on a private group's location, checked here and not trusted from
+   * the page: this action is reachable without ever loading that page.
+   *
+   * The allow list can only be enforced at this moment, because the address it
+   * is about is the one being submitted right now - a page render does not know
+   * it. Junk tokens are dropped before the query rather than looked up.
+   */
+  const gate = await assertGateAllows(input.sessionId, {
+    presented: isGateToken(input.gateToken) ? input.gateToken : null,
+    email: input.email,
+  });
+  if (!gate.allowed) {
+    await recordSecurityEvent("gate.rejected", {
+      ip: clientIp(await headers()),
+      actorEmail: input.email,
+      detail: `submit to session ${input.sessionId}`,
+    });
+    return {
+      ok: false,
+      error:
+        "This court is booked by a private group. Please use the sign-up link your organiser sent you.",
+    };
+  }
+
   // The page hides the form for a closed session, but the action is a public
   // endpoint - a stale tab or a replayed request must not slip past it. Staff
   // can still add people to a full session from the admin dashboard.
+  //
+  // A gated session is the exception, and the whole reason the gate exists: it
+  // is marked full precisely so the public cannot book it, while the group who
+  // arranged the court still must. Holding the link is what separates the two,
+  // and `gate.allowed` above is what proved it.
   const sessionStatus = await one<{ status: string }>(
     `SELECT status FROM dtl_sessions WHERE id = ?`,
     [input.sessionId]
   );
-  if (sessionStatus?.status === "full") {
+  if (sessionStatus?.status === "full" && !gate.gated) {
     return { ok: false, error: "This session is full for the season. Please choose another night." };
   }
 
-  const invalid = validateRegistrationInput(input, priceOption.kind, todayToronto());
-  if (invalid) return { ok: false, error: invalid };
+  const problems = validateRegistrationInput(input, priceOption.kind, todayToronto());
+  if (problems.length > 0) {
+    // `error` stays the first message, so every caller that only knows how to
+    // show one line keeps working; `problems` is what lets the form mark the
+    // boxes themselves.
+    return { ok: false, error: problems[0].message, problems };
+  }
 
   // An expired hold is not fatal: the capacity check below simply runs against
   // whatever is genuinely free, so someone who took eleven minutes still gets in
@@ -228,6 +284,8 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
     method: input.paymentMethod,
     status: "pending_payment",
     holdToken,
+    // Proved above by `assertGateAllows`, never taken from the form.
+    throughGate: gate.gated,
   });
   if (!inserted.ok) return inserted;
   const { registration } = inserted;
@@ -297,7 +355,12 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
       // this the webhook cannot tell which registration was refunded.
       payment_intent_data: { metadata: { registration_id: registration.id } },
       success_url: `${site}/register/confirmed/${inserted.confirmationToken}`,
-      cancel_url: `${site}/register/${input.sessionId}?cancelled=1`,
+      // The gate token rides along, or a private group's member who backs out
+      // of the card page lands back on the notice telling them to ask their
+      // organiser for a link they are already holding.
+      cancel_url: `${site}/register/${input.sessionId}?cancelled=1${
+        isGateToken(input.gateToken) ? `&k=${input.gateToken}` : ""
+      }`,
     });
 
     await exec(`UPDATE dtl_registrations SET stripeCheckoutId = ? WHERE id = ?`, [

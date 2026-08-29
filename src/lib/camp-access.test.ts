@@ -43,12 +43,12 @@ describe("isValidAccessCode", () => {
 
 describe("lockInCode", () => {
   it("uses the environment code when one is set", () => {
-    expect(lockInCode({ CAMP_LOCK_IN_CODE: " camp27 " } as NodeJS.ProcessEnv)).toBe("CAMP27");
+    expect(lockInCode({ CAMP_LOCK_IN_CODE: " camp27 " })).toBe("CAMP27");
   });
 
   it("falls back to the built-in code rather than locking everyone out", () => {
-    expect(lockInCode({} as NodeJS.ProcessEnv)).toBe(DEFAULT_LOCK_IN_CODE);
-    expect(lockInCode({ CAMP_LOCK_IN_CODE: "   " } as NodeJS.ProcessEnv)).toBe(
+    expect(lockInCode({})).toBe(DEFAULT_LOCK_IN_CODE);
+    expect(lockInCode({ CAMP_LOCK_IN_CODE: "   " })).toBe(
       DEFAULT_LOCK_IN_CODE
     );
   });

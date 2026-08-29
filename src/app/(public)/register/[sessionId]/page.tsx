@@ -19,6 +19,13 @@ import { pklFailureMessage, prefillDefaultsFrom, type PklPrefillDefaults } from 
 import { exchangePklToken, pklPrefillConfigured } from "@/lib/pkl-prefill-server";
 import { PklPrefillButton } from "@/components/PklPrefillButton";
 import { WhoIsComing, type AttendeeNight } from "@/components/WhoIsComing";
+import { PrivateSessionNotice } from "@/components/PrivateSessionNotice";
+import { verdictForVisitor } from "@/lib/queries/session-access";
+import { isGateToken } from "@/lib/session-gate";
+import { isBookableBy } from "@/lib/session-date-status";
+import { recordSecurityEvent } from "@/lib/queries/security-events";
+import { clientIp } from "@/lib/rate-limit";
+import { headers } from "next/headers";
 import { getAttendeesByDate } from "@/lib/queries/session-attendees";
 import { publicAttendees } from "@/lib/roster-privacy";
 import { formatDateLong } from "@/lib/dates";
@@ -33,13 +40,20 @@ export default async function RegisterPage({
   searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ cancelled?: string; pklToken?: string; dtl?: string }>;
+  searchParams: Promise<{
+    cancelled?: string;
+    pklToken?: string;
+    dtl?: string;
+    date?: string;
+    /** The private group's access token, from the link their ambassador sent. */
+    k?: string;
+  }>;
 }) {
   const { sessionId } = await params;
   // Stripe's cancel_url, for someone who backed out of the hosted checkout.
   // `pklToken` and `dtl` are the drop-in pre-fill handoff coming back from
   // PKLball+ - see the exchange below.
-  const { cancelled, pklToken, dtl } = await searchParams;
+  const { cancelled, pklToken, dtl, date, k } = await searchParams;
 
   const session = await one<{
     weekday: number;
@@ -110,9 +124,52 @@ export default async function RegisterPage({
     held
   );
 
+  // A signed-in player gets the household picker and a prefilled form; a guest
+  // gets exactly the page they always got. Sign-in is an offer, never a gate,
+  // so nothing below is allowed to fail the render for somebody signed out.
+  const player = await currentPlayer();
+  const people = player ? await getPeopleForEmail(player.email) : [];
+
+  /**
+   * The gate on a private group's location.
+   *
+   * Sessions taken over by one group used to be marked `full`, which reads
+   * correctly to the public and wrongly to the group: `full` does not know who
+   * is asking, so the people who arranged the court could not register either.
+   * A gated session shows the form to whoever holds the link and the notice to
+   * everybody else. A session with no gate is untouched by any of this.
+   *
+   * Shaped tokens only reach the query; junk in the query string is dropped at
+   * the edge rather than becoming a database round trip anyone can ask for.
+   */
+  const presented = isGateToken(k) ? k : null;
+  const { verdict, access } = await verdictForVisitor(sessionId, {
+    presented,
+    email: player?.email ?? null,
+  });
+  // Past the gate, and only then, the nights the club closed to the public open
+  // up. Read once here so the tiles and the form agree on it.
+  const throughGate = verdict === "open" && access !== null;
+
+  // Logged only when a token was actually presented and did not match. Logging
+  // every visit with no token at all would let one crawler on a public URL write
+  // unbounded rows into dtl_security_events, and page reads are outside the
+  // proxy's rate limit - so the cheap signal would drown the one worth having.
+  // A wrong token is that one: somebody had a link, and it is stale or leaked.
+  if (verdict !== "open" && presented) {
+    await recordSecurityEvent("gate.rejected", {
+      ip: clientIp(await headers()),
+      actorEmail: player?.email ?? null,
+      detail: `session ${sessionId}: ${verdict}`,
+    });
+  }
+
   const dateTiles: DateTile[] = dates.map((d) => {
     const left = spotsByDate.get(d.id) ?? 0;
-    const available = d.status === "available" && left > 0;
+    // `throughGate` opens nights the club marked full, because on a private
+    // group's court "full" was how it said "not for the public" - see
+    // isBookableBy. Capacity is unaffected: `left` still has to be above zero.
+    const available = isBookableBy(d.status, throughGate) && left > 0;
     return {
       id: d.id,
       date: d.play_date,
@@ -140,11 +197,6 @@ export default async function RegisterPage({
   const kindOrder = { season: 0, session: 1, dropin: 2 } as const;
   prices.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.amount_cents - b.amount_cents);
 
-  // A signed-in player gets the household picker and a prefilled form; a guest
-  // gets exactly the page they always got. Sign-in is an offer, never a gate,
-  // so nothing below is allowed to fail the render for somebody signed out.
-  const player = await currentPlayer();
-  const people = player ? await getPeopleForEmail(player.email) : [];
 
   // The PKLball+ drop-in pre-fill handoff.
   //
@@ -207,6 +259,16 @@ export default async function RegisterPage({
       console.warn("attendee list unavailable", String(error));
     }
   }
+
+  // Arriving from a court on the season calendar, where `?date=` says which
+  // night they tapped. That night starts picked and the drop-in price starts
+  // chosen, because picking a single night off a calendar is what buying a
+  // drop-in is. A night that has since filled or been cancelled preselects
+  // nothing rather than putting an unbookable night in their basket, and a
+  // session that sells no drop-in is left exactly as it was.
+  const wantedTile = date ? dateTiles.find((t) => t.date === date) : undefined;
+  const dropinPrice = prices.find((p) => p.kind === "dropin");
+  const preselectNight = Boolean(wantedTile?.available && dropinPrice);
 
   const nextAvailable = dateTiles.find((t) => t.available);
   const court: CourtInfo = {
@@ -271,7 +333,14 @@ export default async function RegisterPage({
         {/* A session the club has closed still shows its schedule and details,
             so someone sent the link can see what they missed and pick another
             night, rather than hitting a dead page. */}
-        {session.status === "full" ? (
+        {verdict !== "open" ? (
+          <PrivateSessionNotice verdict={verdict} label={access?.label} />
+        ) : /* A gated session is full to the public on purpose - that is how the
+               club marked it before there was a gate. Somebody holding the
+               group's link is not the public, so the closed notice would be a
+               dead end for exactly the people it is meant to let in. Capacity
+               still applies: `dateTiles` decides whether a night has room. */
+        session.status === "full" && !access ? (
           <p className="rounded-xl border-2 border-brand bg-brand-tint p-6 text-xl">
             <strong>This session is full for the season.</strong> No further spots are
             available here. Please <a className="underline" href="/pickleball">choose another
@@ -282,8 +351,11 @@ export default async function RegisterPage({
             sessionId={sessionId}
             prices={prices}
             dates={dateTiles}
+            initialDates={preselectNight ? [wantedTile!.id] : []}
+            initialPriceId={preselectNight ? dropinPrice!.id : undefined}
             court={court}
             unit={bookingUnitLabel(session.program_slug)}
+            gateToken={presented}
             accountEmail={player?.email ?? null}
             people={people}
             pklDefaults={pklDefaults}

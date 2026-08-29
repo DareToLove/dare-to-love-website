@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   bookableDates,
+  dayStatus,
   defaultMonthKey,
   groupNightsByMonth,
   monthKeyOf,
   nightStatusLabel,
+  nightsByDate,
   nightsOnDate,
   seasonRange,
   type ScheduleNight,
@@ -166,5 +168,60 @@ describe("bookableDates", () => {
 
   it("drops dates already past", () => {
     expect(bookableDates(nights, "2026-10-01")).toEqual(["2026-10-05"]);
+  });
+});
+
+describe("nightsByDate", () => {
+  it("keys every night by its date, courts in name order", () => {
+    const map = nightsByDate([
+      night("2026-09-10", { locationName: "St. Marcellinus" }),
+      night("2026-09-03"),
+      night("2026-09-10", { locationName: "Ascension" }),
+    ]);
+    expect([...map.keys()].sort()).toEqual(["2026-09-03", "2026-09-10"]);
+    expect(map.get("2026-09-10")!.map((n) => n.locationName)).toEqual([
+      "Ascension",
+      "St. Marcellinus",
+    ]);
+  });
+
+  it("has no entry for a day nothing is scheduled on", () => {
+    expect(nightsByDate([night("2026-09-03")]).get("2026-09-04")).toBeUndefined();
+  });
+});
+
+describe("dayStatus", () => {
+  it("is null for an empty day", () => {
+    expect(dayStatus([])).toBeNull();
+  });
+
+  it("reads as playing while any court on that day still is", () => {
+    // Four courts run on a Thursday. Colouring the square as cancelled because
+    // one of them is off would tell a player the night is off when three
+    // courts are playing.
+    expect(
+      dayStatus([
+        night("2026-09-10", { status: "cancelled" }),
+        night("2026-09-10", { status: "available" }),
+      ]),
+    ).toBe("available");
+  });
+
+  it("prefers full over cancelled when nothing is bookable", () => {
+    expect(
+      dayStatus([
+        night("2026-09-10", { status: "cancelled" }),
+        night("2026-09-10", { status: "full" }),
+      ]),
+    ).toBe("full");
+  });
+
+  it("is cancelled only when every court that day is off", () => {
+    expect(
+      dayStatus([
+        night("2026-09-10", { status: "cancelled" }),
+        night("2026-09-10", { status: "cancelled", locationName: "Ascension" }),
+      ]),
+    ).toBe("cancelled");
   });
 });

@@ -49,3 +49,8 @@ next-env.d.ts
 scripts/data/*
 !scripts/data/schedule-2026-27.ts
 !scripts/data/schedule-2026-27.test.ts
+
+# Impeccable: the critique snapshots are worth keeping, the live-server
+# runtime file is not - it holds a pid, a port and a session token.
+/.impeccable/live/
+/test-results/

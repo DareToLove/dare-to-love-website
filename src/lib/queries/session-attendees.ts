@@ -1,6 +1,7 @@
 import "server-only";
 import { q, one, exec } from "@/lib/db/mysql";
 import { normalizeEmail } from "@/lib/member-key";
+import { bookingCoversNight } from "@/lib/booking-dates";
 import type { AttendeeRowLike } from "@/lib/roster-privacy";
 
 /**
@@ -18,7 +19,9 @@ import type { AttendeeRowLike } from "@/lib/roster-privacy";
  * by the nights they picked, season and session holders by whether their
  * window covers the date, and `status <> 'cancelled'` throughout. It has to be:
  * a list of names that disagreed with the spots-left number on the same page
- * would just look broken.
+ * would just look broken. The rule itself is in src/lib/booking-dates.ts so
+ * that this query, the ambassador's night roster and the capacity arithmetic
+ * cannot drift apart.
  */
 
 interface AttendeeReg {
@@ -77,15 +80,8 @@ export async function getAttendeesByDate(
       last_name: r.last_name,
       hidden: Number(r.hidden) ? 1 : 0,
     };
-    if (r.kind === "dropin") {
-      const ids = r.date_ids ? r.date_ids.split(",") : [];
-      for (const id of ids) out.get(id)?.push(row);
-    } else {
-      for (const d of dates) {
-        const startsOk = !r.window_start || r.window_start <= d.play_date;
-        const endsOk = !r.window_end || r.window_end >= d.play_date;
-        if (startsOk && endsOk) out.get(d.id)!.push(row);
-      }
+    for (const d of dates) {
+      if (bookingCoversNight(r, d)) out.get(d.id)!.push(row);
     }
   }
 

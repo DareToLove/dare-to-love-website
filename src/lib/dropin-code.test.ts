@@ -7,6 +7,7 @@ const good = {
   expires_at: "2026-09-30",
   free_nights: 1,
   issued_to_email: null,
+  new_players_only: false,
 };
 
 describe("newBirthdayCode", () => {
@@ -58,6 +59,40 @@ describe("describeCodeError", () => {
 
     it("leaves club-wide codes open to anyone", () => {
       expect(describeCodeError(good, "2026-08-01", "someone@else.com")).toBeNull();
+    });
+  });
+
+  describe("codes for new players only", () => {
+    const perk = { ...good, new_players_only: true };
+
+    it("lets somebody the club has never seen redeem it", () => {
+      expect(describeCodeError(perk, "2026-08-01", "new@example.com", false)).toBeNull();
+    });
+
+    it("refuses a player the club already has on file", () => {
+      expect(describeCodeError(perk, "2026-08-01", "rita@example.com", true)).toMatch(
+        /new to the club/
+      );
+    });
+
+    it("points a refused player at the club rather than accusing them", () => {
+      // The name half of the check has false positives - two unrelated people
+      // share a name - so the sentence has to leave a real new player somewhere
+      // to go instead of telling them they have already used it.
+      const message = describeCodeError(perk, "2026-08-01", "john@example.com", true)!;
+      expect(message).toMatch(/get in touch/i);
+      expect(message).not.toMatch(/already used|again/i);
+    });
+
+    it("holds off while it is not yet known who is registering", () => {
+      // The code box sits above the name fields. Unknown is allowed through and
+      // checked again at submit, exactly as the birthday-code rule does.
+      expect(describeCodeError(perk, "2026-08-01", null, null)).toBeNull();
+      expect(describeCodeError(perk, "2026-08-01", "new@example.com", null)).toBeNull();
+    });
+
+    it("leaves ordinary codes alone for a returning player", () => {
+      expect(describeCodeError(good, "2026-08-01", "rita@example.com", true)).toBeNull();
     });
   });
 });

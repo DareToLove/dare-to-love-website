@@ -1,0 +1,350 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireAmbassadorFor } from "@/lib/auth";
+import { getAmbassadorSessions } from "@/lib/queries/ambassadors";
+import { getAllowlist, getSessionAccess } from "@/lib/queries/session-access";
+import { getNightRoster, getSessionNights } from "@/lib/queries/night-roster";
+import {
+  attendanceLabel,
+  expectedLabel,
+  summariseNight,
+  unpaidLabel,
+} from "@/lib/night-summary";
+import { formatTime } from "@/lib/queries/locations";
+import { formatDateLong, todayToronto } from "@/lib/dates";
+import { publicSiteOrigin } from "@/lib/site-url";
+import { Button } from "@/components/Button";
+import {
+  allowEmail,
+  disallowEmail,
+  markAttendance,
+  markPaid,
+  renameGroup,
+  rotateLink,
+  updateRequirements,
+} from "../actions";
+
+export const metadata: Metadata = { title: "Your court | DARE to LOVE Sports Club" };
+export const dynamic = "force-dynamic";
+
+/** How many nights of the season to offer at once. */
+const NIGHTS_SHOWN = 8;
+
+export default async function AmbassadorSessionPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ sessionId: string }>;
+  searchParams: Promise<{ date?: string }>;
+}) {
+  const { sessionId } = await params;
+  const { userId } = await requireAmbassadorFor(sessionId);
+  const { date } = await searchParams;
+  const session = (await getAmbassadorSessions(userId)).find((s) => s.session_id === sessionId);
+  if (!session) notFound();
+
+  const access = await getSessionAccess(sessionId);
+  const allowlist = access?.require_allowlist ? await getAllowlist(sessionId) : [];
+
+  // From today rather than the whole season: an ambassador opens this to run
+  // tonight, and last March is not what they came for.
+  const nights = (await getSessionNights(sessionId, { from: todayToronto() })).slice(
+    0,
+    NIGHTS_SHOWN
+  );
+  const selected = nights.find((n) => n.id === date) ?? nights[0] ?? null;
+  const roster = selected ? await getNightRoster(sessionId, selected) : [];
+  const summary = summariseNight(roster);
+  const attendance = attendanceLabel(summary);
+  const unpaid = unpaidLabel(summary);
+
+  const shareLink = access ? `${publicSiteOrigin()}/register/${sessionId}?k=${access.token}` : null;
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-12">
+      <Link href="/ambassador" className="text-lg underline decoration-2 underline-offset-4">
+        &larr; All your courts
+      </Link>
+      <h1 className="mt-4 font-display text-3xl md:text-4xl uppercase">
+        {session.location_name}
+      </h1>
+      <p className="mt-1 text-lg">
+        {formatTime(session.start_time)}&ndash;{formatTime(session.end_time)} &middot;{" "}
+        {session.location_address}
+      </p>
+
+      {/* ------------------------------------------------------------------ *
+          The night
+          ------------------------------------------------------------------ */}
+      <section className="mt-10">
+        <h2 className="font-display text-2xl uppercase">Who is coming</h2>
+
+        {nights.length === 0 ? (
+          <p className="mt-4 rounded-xl border-2 border-ink bg-court p-6 text-lg">
+            No nights left in this season.
+          </p>
+        ) : (
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {nights.map((n) => (
+                <Link
+                  key={n.id}
+                  href={`/ambassador/${sessionId}?date=${n.id}`}
+                  className={`min-h-12 rounded-xl border-2 border-ink px-4 py-2 text-lg ${
+                    n.id === selected?.id ? "bg-ink text-court font-bold" : ""
+                  }`}
+                >
+                  {formatDateLong(n.play_date)}
+                  {n.status === "cancelled" && " (off)"}
+                </Link>
+              ))}
+            </div>
+
+            {selected && (
+              <div className="mt-6 rounded-xl border-2 border-ink p-6">
+                <h3 className="font-display text-xl uppercase">
+                  {formatDateLong(selected.play_date)}
+                  {selected.start_time && selected.end_time && (
+                    <> &middot; {formatTime(selected.start_time)}&ndash;{formatTime(selected.end_time)}</>
+                  )}
+                </h3>
+                <p className="mt-2 text-lg">{expectedLabel(summary)}</p>
+                {/* Null until somebody has actually been ticked - before that,
+                    "0 turned up" and "nobody has marked anyone" look the same
+                    and mean opposite things. */}
+                {attendance && <p className="mt-1 text-lg">{attendance}</p>}
+                {unpaid && <p className="mt-1 text-lg font-bold text-brand">{unpaid}</p>}
+
+                {roster.length === 0 ? (
+                  <p className="mt-4 text-lg">Nobody is booked for this night yet.</p>
+                ) : (
+                  <ul className="mt-4 divide-y-2 divide-ink">
+                    {roster.map((entry) => (
+                      <li
+                        key={entry.registration_id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      >
+                        <div>
+                          <p className="text-lg font-bold">
+                            {entry.first_name} {entry.last_name}
+                          </p>
+                          <p className="text-lg">
+                            {entry.rsvp === "in"
+                              ? "Said they are coming"
+                              : entry.rsvp === "out"
+                                ? "Said they cannot make it"
+                                : "Has not answered"}
+                            {entry.status === "pending_payment" && " · still to pay"}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <form action={markAttendance}>
+                            <input type="hidden" name="sessionId" value={sessionId} />
+                            <input type="hidden" name="dateId" value={selected.id} />
+                            <input
+                              type="hidden"
+                              name="registrationId"
+                              value={entry.registration_id}
+                            />
+                            <input
+                              type="hidden"
+                              name="mark"
+                              value={entry.present === true ? "clear" : "present"}
+                            />
+                            <Button type="submit" variant={entry.present === true ? "dark" : "outline"}>
+                              {entry.present === true ? "Here ✓" : "Mark here"}
+                            </Button>
+                          </form>
+
+                          <form action={markAttendance}>
+                            <input type="hidden" name="sessionId" value={sessionId} />
+                            <input type="hidden" name="dateId" value={selected.id} />
+                            <input
+                              type="hidden"
+                              name="registrationId"
+                              value={entry.registration_id}
+                            />
+                            <input
+                              type="hidden"
+                              name="mark"
+                              value={entry.present === false ? "clear" : "absent"}
+                            />
+                            <Button type="submit" variant={entry.present === false ? "dark" : "outline"}>
+                              {entry.present === false ? "Away ✓" : "Mark away"}
+                            </Button>
+                          </form>
+
+                          {/* Undo is offered only for a mark this side made.
+                              A Stripe payment or an e-transfer the office
+                              reconciled is refused by the action, so showing
+                              the button would be a control that does nothing. */}
+                          {(entry.status !== "paid" || entry.payment_method === "manual") && (
+                            <form action={markPaid}>
+                              <input type="hidden" name="sessionId" value={sessionId} />
+                              <input type="hidden" name="dateId" value={selected.id} />
+                              <input
+                                type="hidden"
+                                name="registrationId"
+                                value={entry.registration_id}
+                              />
+                              <input
+                                type="hidden"
+                                name="paid"
+                                value={entry.status === "paid" ? "0" : "1"}
+                              />
+                              <Button type="submit" variant="outline">
+                                {entry.status === "paid" ? "Undo paid" : "Mark paid"}
+                              </Button>
+                            </form>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* ------------------------------------------------------------------ *
+          The link and who may use it
+          ------------------------------------------------------------------ */}
+      {access ? (
+        <>
+          <section className="mt-12">
+            <h2 className="font-display text-2xl uppercase">Your sign-up link</h2>
+            <p className="mt-2 text-lg">
+              Send this to your group. It opens the normal sign-up page for this court, which
+              nobody else can reach.
+            </p>
+            {/* Selectable text rather than a copy button: this has to work on
+                whatever phone an organiser is holding, and a long-press copy
+                works everywhere a clipboard API might not. */}
+            <p className="mt-4 break-all rounded-xl border-2 border-ink bg-court p-4 text-lg">
+              {shareLink}
+            </p>
+
+            <form action={rotateLink} className="mt-4">
+              <input type="hidden" name="sessionId" value={sessionId} />
+              <Button type="submit" variant="outline">
+                Replace this link
+              </Button>
+              <span className="ml-3 text-lg">
+                Use it if the link has gone somewhere it should not have. The old one stops
+                working straight away, so everyone in your group needs the new one.
+              </span>
+            </form>
+
+            <form action={renameGroup} className="mt-6 flex flex-wrap items-end gap-3">
+              <input type="hidden" name="sessionId" value={sessionId} />
+              <div>
+                <label htmlFor="label" className="block font-bold text-lg mb-1">
+                  Your group&rsquo;s name
+                </label>
+                <input
+                  id="label"
+                  name="label"
+                  defaultValue={access.label}
+                  maxLength={200}
+                  className="min-h-12 border-2 border-ink px-4 text-lg"
+                />
+              </div>
+              <Button type="submit" variant="outline">Save name</Button>
+            </form>
+          </section>
+
+          <section className="mt-12">
+            <h2 className="font-display text-2xl uppercase">Extra checks</h2>
+            <p className="mt-2 text-lg">
+              Off by default. The link on its own is enough for most groups.
+            </p>
+            <form action={updateRequirements} className="mt-4 space-y-3">
+              <input type="hidden" name="sessionId" value={sessionId} />
+              <label className="flex items-start gap-3 text-lg">
+                <input
+                  type="checkbox"
+                  name="requireSignIn"
+                  defaultChecked={access.require_sign_in}
+                  className="mt-1 h-6 w-6"
+                />
+                <span>
+                  Players must sign in to a club account before signing up.
+                </span>
+              </label>
+              <label className="flex items-start gap-3 text-lg">
+                <input
+                  type="checkbox"
+                  name="requireAllowlist"
+                  defaultChecked={access.require_allowlist}
+                  className="mt-1 h-6 w-6"
+                />
+                <span>
+                  Only the email addresses on my list below can sign up.
+                </span>
+              </label>
+              <Button type="submit" variant="outline">Save</Button>
+            </form>
+
+            {access.require_allowlist && (
+              <div className="mt-8">
+                <h3 className="font-display text-xl uppercase">Your list</h3>
+                <form action={allowEmail} className="mt-3 flex flex-wrap items-end gap-3">
+                  <input type="hidden" name="sessionId" value={sessionId} />
+                  <div>
+                    <label htmlFor="email" className="block font-bold text-lg mb-1">
+                      Add an address
+                    </label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      required
+                      className="min-h-12 border-2 border-ink px-4 text-lg"
+                    />
+                  </div>
+                  <Button type="submit" variant="outline">Add</Button>
+                </form>
+
+                {allowlist.length === 0 ? (
+                  // A live warning, not a note: this combination locks the
+                  // whole group out, and the person who can fix it is reading
+                  // this sentence.
+                  <p className="mt-4 rounded-xl border-2 border-brand bg-brand-tint p-4 text-lg">
+                    <strong>Nobody is on the list yet.</strong> While this check is on and the
+                    list is empty, nobody can sign up - not even with the link.
+                  </p>
+                ) : (
+                  <ul className="mt-4 divide-y-2 divide-ink">
+                    {allowlist.map((email) => (
+                      <li key={email} className="flex items-center justify-between gap-3 py-3">
+                        <span className="text-lg break-all">{email}</span>
+                        <form action={disallowEmail}>
+                          <input type="hidden" name="sessionId" value={sessionId} />
+                          <input type="hidden" name="email" value={email} />
+                          <Button type="submit" variant="outline">Remove</Button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <section className="mt-12">
+          <h2 className="font-display text-2xl uppercase">Your sign-up link</h2>
+          <p className="mt-2 rounded-xl border-2 border-ink bg-court p-6 text-lg">
+            This court is open to everyone, so there is no private link for it. If your group has
+            taken the whole court, ask the club office to make it private and a link will appear
+            here.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+// PARTNERS PAGE OFF - Link was only used by the partner-application line below.
+// import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
 
@@ -74,13 +75,14 @@ export default function WhoWeArePage() {
           </div>
           <Button href="/contact" variant="dark" size="lg">Connect with us</Button>
         </div>
+        {/* PARTNERS PAGE OFF - applications are closed for now:
         <p className="mx-auto mt-6 max-w-6xl text-lg">
           Interested in becoming a partner?{" "}
           <Link href="/partners/join" className="font-bold underline decoration-2 underline-offset-4">
             Join our application
           </Link>{" "}
           and back community sport in Peel Region.
-        </p>
+        </p> */}
       </section>
     </>
   );

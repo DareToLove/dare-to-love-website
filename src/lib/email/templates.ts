@@ -71,8 +71,8 @@ const membershipBlock = (m: MembershipOffer) => {
 
   return `
   <div style="margin-top: 24px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
-    <p style="margin: 0 0 12px;"><strong>Your registration includes a free PKLball+ membership</strong>
-    &mdash; no charge, good through ${esc(m.endLabel)}.</p>
+    <p style="margin: 0 0 12px;"><strong>Your registration includes a free PKLball+ membership</strong>,
+    no charge, good through ${esc(m.endLabel)}.</p>
     <p style="margin: 0 0 12px;">Your member code:<br/>
       <span style="font-size: 26px; font-weight: bold; letter-spacing: 2px;">${esc(m.code)}</span>
     </p>
@@ -81,7 +81,7 @@ const membershipBlock = (m: MembershipOffer) => {
       and sign in (or create an account) with <strong>${esc(m.email)}</strong>.</p>
     <p style="margin: 0 0 12px;">${appLine}</p>
     <p style="margin: 0; color: #555;">Your membership is attached to that email address, so it
-    turns on by itself once you confirm it. Keep the code handy &mdash; quote it if you ever need
+    turns on by itself once you confirm it. Keep the code handy, and quote it if you ever need
     us to look your membership up.</p>
   </div>`;
 };

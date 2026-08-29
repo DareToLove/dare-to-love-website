@@ -1,3 +1,4 @@
+import { MONTH_NAMES, daysInMonth } from "./dob";
 import { normalizeName } from "./member-key";
 
 /**
@@ -148,5 +149,156 @@ export function prefillFrom(person: Person): PlayerPrefill {
     emergencyName: person.emergencyName ?? "",
     emergencyPhone: person.emergencyPhone ?? "",
     emergencyRelationship: person.emergencyRelationship ?? "",
+  };
+}
+
+/**
+ * Defaults from somewhere other than a booking taken here - today that is only
+ * PKLball+. Declared structurally rather than importing `PklPrefillDefaults`,
+ * because src/lib/pkl-prefill.ts already imports `splitName` from this file and
+ * naming its type here would close the circle.
+ */
+export type PrefillDefaults = Partial<PlayerPrefill> & { email?: string };
+
+/** The form's opening values, and which person in the household they came from. */
+export interface InitialPrefill extends PlayerPrefill {
+  email: string;
+  /** The chosen person's `nameKey`, or null when nothing was matched. */
+  bookingFor: string | null;
+}
+
+/** The first of these that holds something, or an empty string. */
+function firstOf(...values: readonly (string | null | undefined)[]): string {
+  for (const value of values) {
+    if (value && value.trim()) return value;
+  }
+  return "";
+}
+
+/**
+ * What the registration form holds the moment it opens.
+ *
+ * A signed-in player used to arrive at a blank form with their own name sitting
+ * on a button they had to press first. Pressing it is the thing they came here
+ * to avoid, so the newest person on the address is chosen for them and the form
+ * opens filled. The household picker stays on screen when there is more than one
+ * person, so a parent booking for a child is one tap away, not one tap behind.
+ *
+ * Their last booking here wins every field it can answer: it is what they typed
+ * on this form, and PKLball+ holds another club's copy which may be older. The
+ * PKLball+ defaults fill only what the booking leaves empty.
+ *
+ * There is no health field here, deliberately. See the note at the top of this
+ * file - it is the same rule, and the same test enforces it.
+ */
+export function initialPrefill({
+  people = [],
+  defaults = null,
+  accountEmail = null,
+}: {
+  people?: readonly Person[];
+  defaults?: PrefillDefaults | null;
+  accountEmail?: string | null;
+}): InitialPrefill {
+  const person = people[0] ?? null;
+  const past = person ? prefillFrom(person) : null;
+
+  return {
+    bookingFor: person?.nameKey ?? null,
+    firstName: firstOf(past?.firstName, defaults?.firstName),
+    lastName: firstOf(past?.lastName, defaults?.lastName),
+    // The address the player signed in with is not among the past booking's
+    // fields - it is the key those bookings were found by - so this keeps the
+    // precedence the form has always used.
+    email: firstOf(defaults?.email, accountEmail),
+    phone: firstOf(past?.phone, defaults?.phone),
+    dob: firstOf(past?.dob, defaults?.dob),
+    skillLevel: firstOf(past?.skillLevel, defaults?.skillLevel),
+    city: firstOf(past?.city, defaults?.city),
+    emergencyName: firstOf(past?.emergencyName, defaults?.emergencyName),
+    emergencyPhone: firstOf(past?.emergencyPhone, defaults?.emergencyPhone),
+    emergencyRelationship: firstOf(past?.emergencyRelationship, defaults?.emergencyRelationship),
+  };
+}
+
+/** Digits only, so "(905) 555-0100" and "9055550100" compare equal. */
+const digitsOnly = (s: string) => s.replace(/\D/g, "");
+
+/** YYYY-MM-DD that is also a real calendar date. Null when it is neither. */
+function dobParts(dob: string): { year: number; month: number; day: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob.trim());
+  if (!m) return null;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (month < 1 || month > 12) return null;
+  if (day < 1 || day > daysInMonth(year, month)) return null;
+  return { year, month, day };
+}
+
+/**
+ * Whether the opening form already answers everything registration will ask,
+ * and can therefore be folded down to a summary line.
+ *
+ * The checks mirror `validateRegistrationInput`'s questions about the player -
+ * not the booking, which the summary never covers. Anything short of a full
+ * answer leaves the fields on screen: a collapsed card over an empty required
+ * box means the player pays, is refused, and cannot see the field the message
+ * is about.
+ *
+ * Deliberately no "is this date of birth old enough for today" check. The form
+ * renders on the server and again in the browser, and a rule that consults the
+ * clock would decide differently in the two places and tear the page. A date
+ * that is real but too young is caught at submit, with the field visible,
+ * because that path re-opens the section.
+ */
+export function prefillIsComplete(p: InitialPrefill): boolean {
+  if (!p.firstName.trim() || !p.lastName.trim()) return false;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) return false;
+  if (digitsOnly(p.phone).length < 10) return false;
+  if (!dobParts(p.dob)) return false;
+  if (!p.skillLevel.trim()) return false;
+  if (!p.emergencyName.trim()) return false;
+  if (digitsOnly(p.emergencyPhone).length < 10) return false;
+  if (!p.emergencyRelationship.trim()) return false;
+  // A contact reachable only on the phone in the player's own pocket is no
+  // contact at all, and the form refuses it. Folding it out of sight would hide
+  // the refusal rather than the field.
+  if (digitsOnly(p.emergencyPhone) === digitsOnly(p.phone)) return false;
+  return true;
+}
+
+/**
+ * The filled-in form, said back in two lines.
+ *
+ * Shown in place of fifteen boxes a returning player has already answered.
+ * Every value is there to be checked at a glance - a phone number that changed
+ * over the summer is the thing this card exists to catch - so nothing is
+ * abbreviated and nothing is hidden behind a tooltip.
+ *
+ * The date of birth is spelled out from `MONTH_NAMES` rather than through the
+ * browser's locale, so the server's render and the browser's agree.
+ */
+export function summaryLines(p: InitialPrefill): { person: string; emergency: string | null } {
+  const parts = dobParts(p.dob);
+  const born = parts ? `born ${parts.day} ${MONTH_NAMES[parts.month - 1]} ${parts.year}` : "";
+
+  const person = [
+    `${p.firstName} ${p.lastName}`.trim(),
+    p.email.trim(),
+    p.phone.trim(),
+    p.city.trim(),
+    born,
+  ].filter(Boolean);
+
+  // A relationship with nobody attached to it is not a contact - an older
+  // booking can carry "Spouse" and no name - so the name anchors the line.
+  const emergency = p.emergencyName.trim()
+    ? [p.emergencyName.trim(), p.emergencyPhone.trim(), p.emergencyRelationship.trim()].filter(
+        Boolean
+      )
+    : [];
+
+  return {
+    person: person.join(" · "),
+    emergency: emergency.length ? emergency.join(" · ") : null,
   };
 }

@@ -1,5 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { datesInScope, isBookable, isHappening, statusLabel } from "./session-date-status";
+import {
+  datesInScope,
+  isBookable,
+  isBookableBy,
+  isHappening,
+  statusLabel,
+} from "./session-date-status";
+
+describe("isBookableBy", () => {
+  it("opens a full night for somebody through a private group's gate", () => {
+    // The reason the gate exists: these courts were marked full so the public
+    // could not book them, which locked out the group who arranged them.
+    expect(isBookableBy("full", true)).toBe(true);
+    expect(isBookableBy("full", false)).toBe(false);
+  });
+
+  it("keeps a cancelled night shut to everyone", () => {
+    // A cancelled game is off. No link changes that, and opening it would sell
+    // somebody a night that will not happen.
+    expect(isBookableBy("cancelled", true)).toBe(false);
+    expect(isBookableBy("cancelled", false)).toBe(false);
+  });
+
+  it("leaves an available night available either way", () => {
+    expect(isBookableBy("available", true)).toBe(true);
+    expect(isBookableBy("available", false)).toBe(true);
+  });
+
+  it("refuses a status it has never heard of, gate or no gate", () => {
+    expect(isBookableBy("archived", true)).toBe(false);
+    expect(isBookableBy("archived", false)).toBe(false);
+  });
+});
 
 describe("isBookable", () => {
   it("is true only for an open night", () => {

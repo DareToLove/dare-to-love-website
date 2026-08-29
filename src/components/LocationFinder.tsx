@@ -47,7 +47,12 @@ export function LocationFinder({
   const [day, setDay] = useState<string>(ALL_DAYS);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("soonest");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  // Closed to start. Most people arrive knowing the city they play in and
+  // type it, or they scroll the list; opening on two rows of pills pushes the
+  // courts themselves below the fold on a phone for a filter most visitors
+  // never touch. The button says how many are set, so a filter left on is
+  // never invisible.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);

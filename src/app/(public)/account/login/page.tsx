@@ -76,7 +76,7 @@ export default async function PlayerLoginPage({
       <div className="mt-10 border-t-2 border-ink pt-8">
         <h2 className="font-display text-2xl uppercase">New here or need a new password?</h2>
         <p className="mt-2 text-lg text-ink/70">
-          Sign up with your email. We will send one {CODE_LENGTH}-digit code—never a link.
+          Sign up with your email. We will send one {CODE_LENGTH}-digit code, never a link.
         </p>
         <Button href="/account/signup" size="lg" variant="outline" className="mt-5 w-full">
           Sign up with email code

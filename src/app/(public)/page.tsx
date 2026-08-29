@@ -237,6 +237,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* PARTNERS PAGE OFF - partner CTA hidden while /partners and /partners/join are down.
       <section className="border-t-2 border-ink bg-brand-tint px-5 py-20 sm:px-8">
         <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[1.15fr_0.85fr] md:items-center">
           <div>
@@ -260,7 +261,7 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
-      </section>
+      </section> */}
 
       <section className="px-5 py-20 sm:px-8">
         <div className="mx-auto max-w-6xl rounded-2xl border-2 border-ink bg-sun px-6 py-12 text-ink sm:px-10 md:flex md:items-center md:justify-between md:gap-10">

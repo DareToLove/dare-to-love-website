@@ -25,6 +25,12 @@ export interface RedeemableCode {
   free_nights: number;
   /** Set on birthday codes: the one address allowed to redeem it. */
   issued_to_email: string | null;
+  /**
+   * Set on the bundler perk: only somebody the club has never registered may
+   * redeem it. The gift is meant to bring a new player in, not to give a
+   * returning one a free night.
+   */
+  new_players_only: boolean;
 }
 
 /**
@@ -35,11 +41,19 @@ export interface RedeemableCode {
  * person, so a forwarded one is refused; pass null when the address isn't known
  * yet (the code box sits above the email field) and check again at submit.
  * Club-wide promo codes carry no `issued_to_email` and are open to anyone.
+ *
+ * `isReturningPlayer` answers whether the club has this person on file already,
+ * by address or by name - a question only the database can answer, which is why
+ * it arrives as an argument rather than being looked up here. Null means it has
+ * not been asked yet, and is allowed through for the same reason a null `email`
+ * is: the code box sits above the fields that would answer it, and submit
+ * checks again.
  */
 export function describeCodeError(
   code: RedeemableCode | null,
   today: string,
-  email: string | null = null
+  email: string | null = null,
+  isReturningPlayer: boolean | null = null
 ): string | null {
   if (!code) return "We don't recognize that code.";
   if (!code.active) return "That code is no longer active.";
@@ -48,6 +62,12 @@ export function describeCodeError(
   if (code.free_nights < 1) return "That code doesn't cover any nights.";
   if (code.issued_to_email && email && !sameEmail(code.issued_to_email, email))
     return "That code was sent to a different email address.";
+  // Worded to point somewhere rather than to accuse. The name half of this
+  // check has false positives - two unrelated people share a name often enough
+  // to matter - so a genuinely new player who trips it needs a way through, and
+  // "you have already used this" would be both wrong and unanswerable.
+  if (code.new_players_only && isReturningPlayer)
+    return "That code is for players new to the club. Please get in touch and we will sort it out.";
   return null;
 }
 

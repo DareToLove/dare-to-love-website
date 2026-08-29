@@ -26,7 +26,15 @@ import {
 } from "@/app/(public)/register/[sessionId]/actions";
 import { SeatHoldBanner } from "./SeatHoldBanner";
 import { computeAmountCents } from "@/lib/pricing";
-import { prefillFrom, type Person } from "@/lib/player-prefill";
+import type { RegistrationField, RegistrationProblem } from "@/lib/registration-validate";
+import {
+  initialPrefill,
+  prefillFrom,
+  prefillIsComplete,
+  summaryLines,
+  type InitialPrefill,
+  type Person,
+} from "@/lib/player-prefill";
 import type { PklPrefillDefaults } from "@/lib/pkl-prefill";
 
 export interface PriceChoice {
@@ -53,6 +61,52 @@ export interface DateTile {
   dinkAndDash: boolean;
 }
 
+/**
+ * The fields the summary card folds out of sight. A problem against any of
+ * them has to unfold that card before the player is told about it.
+ */
+const DETAIL_FIELDS: RegistrationField[] = [
+  "firstName",
+  "lastName",
+  "email",
+  "phone",
+  "dob",
+  "skillLevel",
+  "city",
+  "heardAbout",
+  "emergencyName",
+  "emergencyPhone",
+  "emergencyRelationship",
+];
+
+/**
+ * What the summary calls each control, and where its link lands. Anchors point
+ * at the wrapper rather than the input, so a label stays on screen above the
+ * box the player was sent to fix.
+ */
+const FIELD_ANCHORS: Record<RegistrationField, { label: string; href: string }> = {
+  priceOption: { label: "Package", href: "#package" },
+  selectedDates: { label: "Which nights", href: "#package" },
+  firstName: { label: "First name", href: "#field-firstName" },
+  lastName: { label: "Last name", href: "#field-lastName" },
+  email: { label: "Email", href: "#field-email" },
+  phone: { label: "Phone", href: "#field-phone" },
+  dob: { label: "Date of birth", href: "#field-dob" },
+  skillLevel: { label: "Skill level", href: "#field-skillLevel" },
+  city: { label: "City", href: "#field-city" },
+  heardAbout: { label: "How you heard about us", href: "#field-heardAbout" },
+  emergencyName: { label: "Emergency contact name", href: "#field-emergencyName" },
+  emergencyPhone: { label: "Emergency contact phone", href: "#field-emergencyPhone" },
+  emergencyRelationship: {
+    label: "How your contact is related to you",
+    href: "#field-emergencyRelationship",
+  },
+  allergies: { label: "Allergies", href: "#field-allergies" },
+  medicalNotes: { label: "Medical note", href: "#field-medicalNotes" },
+  waiver: { label: "Waiver", href: "#field-waiver" },
+  paymentMethod: { label: "How you'd like to pay", href: "#payment" },
+};
+
 export function RegistrationForm({
   sessionId,
   prices,
@@ -62,6 +116,9 @@ export function RegistrationForm({
   accountEmail = null,
   people = [],
   pklDefaults = null,
+  initialDates = [],
+  initialPriceId,
+  gateToken = null,
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -81,6 +138,12 @@ export function RegistrationForm({
    */
   people?: Person[];
   /**
+   * The private group's access token, when this session belongs to one. Passed
+   * back with the submission so the action can check it, and so a card payment
+   * that gets cancelled returns to a page that still opens.
+   */
+  gateToken?: string | null;
+  /**
    * Details a returning PKLball+ member brought across, already exchanged
    * server-side. These are defaults, not fixed values - a phone number or an
    * emergency contact may have changed since they last updated PKLball+, and
@@ -88,22 +151,37 @@ export function RegistrationForm({
    * is ever among them; see src/lib/pkl-prefill.ts.
    */
   pklDefaults?: PklPrefillDefaults | null;
+  /**
+   * Nights already picked when the form opens - the one a player tapped on the
+   * season calendar. Only a selection: no seat is held until they touch the
+   * form themselves, so a page opened and abandoned costs nobody a spot.
+   */
+  initialDates?: string[];
+  /** The package to open on, when the link that got here implies one. */
+  initialPriceId?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const [priceId, setPriceId] = useState(prices[0]?.id ?? "");
-  const [selectedDates, setSelectedDates] = useState<string[]>([]);
-  const [firstName, setFirstName] = useState(pklDefaults?.firstName ?? "");
-  const [lastName, setLastName] = useState(pklDefaults?.lastName ?? "");
-  const [email, setEmail] = useState(pklDefaults?.email || accountEmail || "");
-  const [phone, setPhone] = useState(pklDefaults?.phone ?? "");
-  const [dob, setDob] = useState(pklDefaults?.dob ?? "");
-  const [skillLevel, setSkillLevel] = useState(pklDefaults?.skillLevel ?? "");
-  const [city, setCity] = useState(pklDefaults?.city ?? "");
-  const [emergencyName, setEmergencyName] = useState(pklDefaults?.emergencyName ?? "");
-  const [emergencyPhone, setEmergencyPhone] = useState(pklDefaults?.emergencyPhone ?? "");
-  const [emergencyRelationship, setEmergencyRelationship] = useState("");
+  // What the form opens holding. The newest person who has booked on this
+  // address fills it in before the player touches anything, and PKLball+
+  // covers whatever that booking left blank. Read once, as the starting value
+  // of ordinary inputs: nothing below is fixed, and what they submit is what
+  // is stored.
+  const opening = initialPrefill({ people, defaults: pklDefaults, accountEmail });
+
+  const [priceId, setPriceId] = useState(initialPriceId ?? prices[0]?.id ?? "");
+  const [selectedDates, setSelectedDates] = useState<string[]>(initialDates);
+  const [firstName, setFirstName] = useState(opening.firstName);
+  const [lastName, setLastName] = useState(opening.lastName);
+  const [email, setEmail] = useState(opening.email);
+  const [phone, setPhone] = useState(opening.phone);
+  const [dob, setDob] = useState(opening.dob);
+  const [skillLevel, setSkillLevel] = useState(opening.skillLevel);
+  const [city, setCity] = useState(opening.city);
+  const [emergencyName, setEmergencyName] = useState(opening.emergencyName);
+  const [emergencyPhone, setEmergencyPhone] = useState(opening.emergencyPhone);
+  const [emergencyRelationship, setEmergencyRelationship] = useState(opening.emergencyRelationship);
   // Health is never prefilled - not from a past booking here, and not from
   // PKLball+, which does send a medical note. Both are asked fresh every time
   // so a coach reads what the player affirmed for this booking. Do not seed
@@ -113,6 +191,16 @@ export function RegistrationForm({
   const [heardAbout, setHeardAbout] = useState("");
   const [waiver, setWaiver] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Every question the submission came back unhappy about, not just the first.
+   *
+   * The form used to show one message at a time in section 5, which made the
+   * player submit, scroll, fix one box and submit again - up to nine times on
+   * an empty form. Holding them all lets each box carry its own message and
+   * lets the summary link straight to it.
+   */
+  const [problems, setProblems] = useState<RegistrationProblem[]>([]);
+  const problemSummary = useRef<HTMLDivElement | null>(null);
   const [codeInput, setCodeInput] = useState("");
   const [appliedCode, setAppliedCode] = useState<{ code: string; freeNights: number } | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -138,9 +226,23 @@ export function RegistrationForm({
   const [holdError, setHoldError] = useState<string | null>(null);
   const [holdPending, startHoldTransition] = useTransition();
   const heldKeyRef = useRef<string | null>(null);
-  // Which person in the household this booking is for. Null until they choose,
-  // so nothing is filled in behind their back.
-  const [bookingFor, setBookingFor] = useState<string | null>(null);
+  // Which person in the household this booking is for. Starts on whoever
+  // booked most recently on this address, and is null only for a guest.
+  const [bookingFor, setBookingFor] = useState<string | null>(opening.bookingFor);
+  /**
+   * Whether the fifteen boxes are on screen, or the one-line summary is.
+   *
+   * A returning player whose last booking answered everything the form asks
+   * gets the summary, and their next booking is pick a night, tick the waiver,
+   * pay. Anyone else - a guest, or a booking with no date of birth on it -
+   * gets the boxes. Never collapsed over an unanswered required field: they
+   * would pay, be refused, and not be able to see the box the message names.
+   */
+  const [detailsOpen, setDetailsOpen] = useState(() => !prefillIsComplete(opening));
+  // The two health questions, folded away while they are empty. They are still
+  // asked fresh at every booking and still start blank - only the scrolling is
+  // saved, never the answer.
+  const [healthOpen, setHealthOpen] = useState(() => !prefillIsComplete(opening));
 
   /**
    * Fills the form from what this person told us on their last booking.
@@ -153,6 +255,9 @@ export function RegistrationForm({
   function choosePerson(person: Person) {
     const filled = prefillFrom(person);
     setBookingFor(person.nameKey);
+    // Their details fold away again if this person's last booking answered
+    // everything, and stay on screen if it did not.
+    setDetailsOpen(!prefillIsComplete({ ...filled, email, bookingFor: person.nameKey }));
     setFirstName(filled.firstName);
     setLastName(filled.lastName);
     setPhone(filled.phone);
@@ -162,12 +267,30 @@ export function RegistrationForm({
     setEmergencyName(filled.emergencyName);
     setEmergencyPhone(filled.emergencyPhone);
     setEmergencyRelationship(filled.emergencyRelationship);
+    clearHealth(false);
     setCommitted(true);
+  }
+
+  /**
+   * Empties the two health boxes, and folds them away again.
+   *
+   * Called whenever the booking changes person. A parent who typed their own
+   * inhaler note and then tapped their daughter's name would otherwise send
+   * that note to the coach against the daughter's name, and the coach has no
+   * way to know it is not hers. The file-level rule is that a stale note is
+   * worse than an empty one because it is believed; a note belonging to
+   * somebody else is worse again.
+   */
+  function clearHealth(leaveOpen: boolean) {
+    setAllergies("");
+    setMedicalNotes("");
+    setHealthOpen(leaveOpen);
   }
 
   /** "Someone else" leaves the form blank - exactly the guest experience. */
   function chooseSomeoneElse() {
     setBookingFor("");
+    setDetailsOpen(true);
     setFirstName("");
     setLastName("");
     setPhone("");
@@ -177,7 +300,52 @@ export function RegistrationForm({
     setEmergencyName("");
     setEmergencyPhone("");
     setEmergencyRelationship("");
+    // Open, because "someone else" is the guest experience exactly.
+    clearHealth(true);
   }
+
+  // Everything the form currently holds about the player, for the summary the
+  // collapsed card shows. Built from the live state rather than from `opening`,
+  // so it stays true after an edit.
+  const entered: InitialPrefill = {
+    bookingFor,
+    firstName,
+    lastName,
+    email,
+    phone,
+    dob,
+    skillLevel,
+    city,
+    emergencyName,
+    emergencyPhone,
+    emergencyRelationship,
+  };
+  const summary = summaryLines(entered);
+
+  /** The message against one control, or undefined when it is fine. */
+  const problemFor = (field: RegistrationField) =>
+    problems.find((p) => p.field === field)?.message;
+
+  /**
+   * The wiring that ties a message to its box: `aria-invalid` so a screen
+   * reader announces the box as wrong, and `aria-describedby` so it reads the
+   * message when the box takes focus.
+   */
+  const problemProps = (field: RegistrationField) =>
+    problemFor(field)
+      ? ({ "aria-invalid": true, "aria-describedby": `${field}-error` } as const)
+      : {};
+
+  /** The message itself, under the box it belongs to. */
+  const fieldError = (field: RegistrationField) => {
+    const message = problemFor(field);
+    if (!message) return null;
+    return (
+      <p id={`${field}-error`} className="mt-1 text-lg font-bold text-brand">
+        {message}
+      </p>
+    );
+  };
 
   const price = prices.find((p) => p.id === priceId);
   const isDropin = price?.kind === "dropin";
@@ -218,7 +386,7 @@ export function RegistrationForm({
     const typed = codeInput.trim();
     if (!typed) return;
     startCodeTransition(async () => {
-      const res = await checkDropinCode(typed, email);
+      const res = await checkDropinCode(typed, email, { firstName, lastName });
       if (!res.ok) {
         setAppliedCode(null);
         setCodeError(res.error);
@@ -347,10 +515,11 @@ export function RegistrationForm({
 
   function submit(paymentMethod: "stripe" | "etransfer") {
     setError(null);
-    if (!dob) {
-      setError("Please enter your date of birth.");
-      return;
-    }
+    setProblems([]);
+    // No client-side pre-check for the date of birth here any more. It used to
+    // jump the queue and report itself before every other empty box, which is
+    // exactly the one-at-a-time behaviour this form is trying to stop; the
+    // ordering now lives in validateRegistrationInput alone.
     startTransition(async () => {
       const res = await submitRegistration({
         sessionId,
@@ -371,11 +540,25 @@ export function RegistrationForm({
         medicalNotes: medicalNotes.trim() || null,
         dropinCode: isDropin && appliedCode ? appliedCode.code : null,
         promoCode: appliedPromo ? appliedPromo.code : null,
+        gateToken,
         waiverAccepted: waiver,
         paymentMethod,
       });
       if (!res.ok) {
-        setError(res.error);
+        const found = res.problems ?? [];
+        setProblems(found);
+        // A message about a box nobody can see is a dead end, so anything
+        // folded away opens before the message lands. The details card hides
+        // most of the form's boxes; the health section hides two more.
+        if (found.some((p) => DETAIL_FIELDS.includes(p.field))) setDetailsOpen(true);
+        if (found.some((p) => p.field === "allergies" || p.field === "medicalNotes"))
+          setHealthOpen(true);
+        // Only the bare message when the refusal names no field - a full
+        // session, a closed gate, a code already spent.
+        setError(found.length > 0 ? null : res.error);
+        // Focus the summary rather than the first bad box: it announces how
+        // many answers need attention, and every one of them is a link away.
+        requestAnimationFrame(() => problemSummary.current?.focus());
         return;
       }
       if (res.mode === "stripe") {
@@ -416,7 +599,7 @@ export function RegistrationForm({
       )}
 
       {/* Package */}
-      <fieldset>
+      <fieldset id="package" tabIndex={-1}>
         <legend className="font-display text-2xl uppercase mb-4">1. Choose your package</legend>
         <div className="space-y-3">
           {prices.map((p) => (
@@ -543,7 +726,7 @@ export function RegistrationForm({
             section from that person's last booking. The health questions
             further down are never filled in: they are asked fresh every time,
             on purpose. */}
-        {people.length > 0 && (
+        {people.length > 0 && (detailsOpen || people.length > 1) && (
           <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5">
             <p className={labelCls}>Who is this booking for?</p>
             <div className="mt-2 flex flex-wrap gap-3">
@@ -575,7 +758,7 @@ export function RegistrationForm({
                 + Someone else
               </button>
             </div>
-            {bookingFor && (
+            {bookingFor && detailsOpen && (
               <p aria-live="polite" className="mt-3 text-lg">
                 Filled in from last time. Please check it is still right - you can change
                 anything below.
@@ -584,34 +767,80 @@ export function RegistrationForm({
           </div>
         )}
 
+        {/* The whole of sections 2 and 3, said back in two lines. A player who
+            books a night a month has answered these fifteen questions before,
+            and the club's own worry is that registration is already too long.
+            The values are all spelled out rather than summarised, because the
+            phone number that changed over the summer is exactly what this card
+            exists to catch. */}
+        {!detailsOpen && (
+          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5">
+            <p className={labelCls}>Booking for</p>
+            <p className="mt-1 text-lg">{summary.person}</p>
+            {summary.emergency && (
+              <p className="mt-2 text-lg">
+                <span className="font-bold">In an emergency:</span> {summary.emergency}
+              </p>
+            )}
+            <p className="mt-3 text-lg">
+              Filled in from your last booking. Please check it is still right.
+            </p>
+            <button
+              type="button"
+              onClick={() => setDetailsOpen(true)}
+              className="mt-4 min-h-12 border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-brand-tint"
+            >
+              Change these details
+            </button>
+          </div>
+        )}
+
+        {detailsOpen && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+          <div id="field-firstName">
             <label htmlFor="firstName" className={labelCls}>First name</label>
             <input id="firstName" className={inputCls} value={firstName}
-              onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" />
+              onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name"
+              {...problemProps("firstName")} />
+            {fieldError("firstName")}
           </div>
-          <div>
+          <div id="field-lastName">
             <label htmlFor="lastName" className={labelCls}>Last name</label>
             <input id="lastName" className={inputCls} value={lastName}
-              onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
+              onChange={(e) => setLastName(e.target.value)} autoComplete="family-name"
+              {...problemProps("lastName")} />
+            {fieldError("lastName")}
           </div>
-          <div>
+          <div id="field-email">
             <label htmlFor="email" className={labelCls}>Email</label>
             <input id="email" type="email" className={inputCls} value={email}
-              onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+              onChange={(e) => setEmail(e.target.value)} autoComplete="email"
+              {...problemProps("email")} />
+            {fieldError("email")}
           </div>
-          <div>
+          <div id="field-phone">
             <label htmlFor="phone" className={labelCls}>Phone</label>
             <input id="phone" type="tel" className={inputCls} value={phone}
-              onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
+              onChange={(e) => setPhone(e.target.value)} autoComplete="tel"
+              {...problemProps("phone")} />
+            {fieldError("phone")}
           </div>
-          <DobField value={dob} onChange={setDob} labelCls={labelCls} inputCls={inputCls} />
-          <div>
+          {/* The three fields below own their own inputs, so the message sits
+              under the whole group rather than on one box of it. */}
+          <div id="field-dob">
+            <DobField value={dob} onChange={setDob} labelCls={labelCls} inputCls={inputCls} />
+            {fieldError("dob")}
+          </div>
+          <div id="field-skillLevel">
             <label htmlFor="skillLevel" className={labelCls}>Skill level</label>
             <SkillLevelSelect value={skillLevel} onChange={setSkillLevel} inputCls={inputCls} />
+            {fieldError("skillLevel")}
           </div>
-          <CityField value={city} onChange={setCity} labelCls={labelCls} inputCls={inputCls} />
-          <div>
+          <div id="field-city">
+            <CityField value={city} onChange={setCity} labelCls={labelCls} inputCls={inputCls} />
+            {fieldError("city")}
+          </div>
+          <div id="field-heardAbout">
             <label htmlFor="heardAbout" className={labelCls}>
               How did you hear about us? <span className="font-normal text-ink/60">(optional)</span>
             </label>
@@ -626,8 +855,10 @@ export function RegistrationForm({
                 <option key={o} value={o}>{o}</option>
               ))}
             </select>
+            {fieldError("heardAbout")}
           </div>
         </div>
+        )}
       </fieldset>
 
       {/* Emergency contact */}
@@ -636,14 +867,16 @@ export function RegistrationForm({
           carries is the only place this number will ever be looked up. */}
       <fieldset onFocus={() => setCommitted(true)}>
         <legend className="font-display text-2xl uppercase mb-4">
-          3. Emergency contact and health
+          {detailsOpen ? "3. Emergency contact and health" : "3. Health"}
         </legend>
+        {detailsOpen && (
+        <>
         <p className="text-lg mb-4 text-ink/70">
           Someone we can reach if you get hurt while you&apos;re playing. Please don&apos;t use your
           own number.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+          <div id="field-emergencyName">
             <label htmlFor="emergencyName" className={labelCls}>Contact name</label>
             <input
               id="emergencyName"
@@ -651,9 +884,11 @@ export function RegistrationForm({
               value={emergencyName}
               onChange={(e) => setEmergencyName(e.target.value)}
               autoComplete="off"
+              {...problemProps("emergencyName")}
             />
+            {fieldError("emergencyName")}
           </div>
-          <div>
+          <div id="field-emergencyPhone">
             <label htmlFor="emergencyPhone" className={labelCls}>Contact phone</label>
             <input
               id="emergencyPhone"
@@ -662,9 +897,11 @@ export function RegistrationForm({
               value={emergencyPhone}
               onChange={(e) => setEmergencyPhone(e.target.value)}
               autoComplete="off"
+              {...problemProps("emergencyPhone")}
             />
+            {fieldError("emergencyPhone")}
           </div>
-          <div className="sm:col-span-2 sm:max-w-xs">
+          <div id="field-emergencyRelationship" className="sm:col-span-2 sm:max-w-xs">
             <label htmlFor="emergencyRelationship" className={labelCls}>
               How are they related to you?
             </label>
@@ -675,22 +912,35 @@ export function RegistrationForm({
               placeholder="Spouse, son, neighbour…"
               onChange={(e) => setEmergencyRelationship(e.target.value)}
               autoComplete="off"
+              {...problemProps("emergencyRelationship")}
             />
+            {fieldError("emergencyRelationship")}
           </div>
         </div>
+        </>
+        )}
 
         {/* Health. Two optional questions, not a medical form: the club asked
             for this after a player had a heart attack at a session, and the
             same club's worry is that registration is already too long. Both
             answers go to the coach's roster and nowhere else - never emailed,
             never exported. See 0023_participant_medical.sql. */}
-        <div className="mt-8 border-t-2 border-ink/20 pt-6">
-          <p className="text-lg mb-4 text-ink/70">
-            Anything the coach should know if you need help on the court. Both are optional, and
-            only our staff see them.
+        {/* Folded shut for a returning player, who is here to click and pay and
+            has two empty optional boxes in their way. Folded, never filled: the
+            answers still start blank every time. */}
+        <details
+          open={healthOpen}
+          onToggle={(e) => setHealthOpen(e.currentTarget.open)}
+          className={detailsOpen ? "mt-8 border-t-2 border-ink/20 pt-6" : ""}
+        >
+          <summary className="cursor-pointer text-lg font-bold">
+            Anything the coach should know if you need help on the court?
+          </summary>
+          <p className="text-lg mb-4 mt-3 text-ink/70">
+            Both are optional, and only our staff see them.
           </p>
           <div className="space-y-4">
-            <div>
+            <div id="field-allergies">
               <label htmlFor="allergies" className={labelCls}>
                 Allergies <span className="font-normal text-ink/60">(optional)</span>
               </label>
@@ -702,9 +952,11 @@ export function RegistrationForm({
                 placeholder="Peanuts, bee stings, penicillin…"
                 onChange={(e) => setAllergies(e.target.value)}
                 autoComplete="off"
+                {...problemProps("allergies")}
               />
+              {fieldError("allergies")}
             </div>
-            <div>
+            <div id="field-medicalNotes">
               <label htmlFor="medicalNotes" className={labelCls}>
                 Medical conditions or medications{" "}
                 <span className="font-normal text-ink/60">(optional)</span>
@@ -715,13 +967,15 @@ export function RegistrationForm({
                 value={medicalNotes}
                 maxLength={MEDICAL_NOTES_MAX}
                 rows={3}
-                placeholder="Asthma — inhaler in my bag. Heart condition. Diabetic."
+                placeholder="Asthma, inhaler in my bag. Heart condition. Diabetic."
                 onChange={(e) => setMedicalNotes(e.target.value)}
                 autoComplete="off"
+                {...problemProps("medicalNotes")}
               />
+              {fieldError("medicalNotes")}
             </div>
           </div>
-        </div>
+        </details>
       </fieldset>
 
       {/* Waiver */}
@@ -736,11 +990,14 @@ export function RegistrationForm({
             <p>{REFUND_POLICY_TEXT}</p>
           </div>
         </details>
-        <label className="flex items-start gap-3 text-lg cursor-pointer">
-          <input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)}
-            className="mt-1 h-6 w-6 accent-[#e22b2b]" />
-          <span>I have read the waiver and media consent, and I agree.</span>
-        </label>
+        <div id="field-waiver">
+          <label className="flex items-start gap-3 text-lg cursor-pointer">
+            <input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)}
+              className="mt-1 h-6 w-6 accent-[#e22b2b]" {...problemProps("waiver")} />
+            <span>I have read the waiver and media consent, and I agree.</span>
+          </label>
+          {fieldError("waiver")}
+        </div>
       </fieldset>
 
       {/* Payment */}
@@ -797,6 +1054,36 @@ export function RegistrationForm({
             `Pick your ${unit}(s) above to see the total.`
           )}
         </p>
+        {/* Every unanswered question at once, each one a link to the box it
+            belongs to. The player pressed a button down here, so the list is
+            here rather than at the top of a form seven screens long - and it
+            takes focus, so a screen reader announces the count instead of
+            leaving the message sitting silently in a distant fieldset. */}
+        {problems.length > 0 && (
+          <div
+            ref={problemSummary}
+            tabIndex={-1}
+            role="alert"
+            className="mb-6 border-2 border-brand p-5"
+          >
+            <p className="text-lg font-bold text-brand">
+              {problems.length === 1
+                ? "Please check one answer below."
+                : `Please check ${problems.length} answers below.`}
+            </p>
+            <ul className="mt-3 space-y-2">
+              {problems.map((p) => (
+                <li key={p.field} className="text-lg">
+                  <a href={FIELD_ANCHORS[p.field].href} className="font-bold underline">
+                    {FIELD_ANCHORS[p.field].label}
+                  </a>
+                  {" - "}
+                  {p.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {error && (
           <p role="alert" className="mb-4 border-2 border-brand text-brand font-bold p-4 text-lg">
             {error}

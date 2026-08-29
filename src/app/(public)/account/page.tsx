@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
 import { getBookingsForEmail } from "@/lib/queries/players";
 import { describeBooking } from "@/lib/player-bookings";
-import { formatDateLong, formatTimestampToronto } from "@/lib/dates";
+import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/Button";
 import { signOut } from "@/lib/auth-actions";
-import { setPlayerPassword, setRosterVisibility } from "./actions";
+import { setNightRsvp, setPlayerPassword, setRosterVisibility } from "./actions";
 import { isHiddenFromRosters } from "@/lib/queries/session-attendees";
 import {
   optOutOfMembership,
@@ -16,6 +16,8 @@ import {
 import { describeMembership, membershipEnabled } from "@/lib/membership";
 import { getMembershipForEmail } from "@/lib/queries/membership-subscriptions";
 import { getMembershipPrice } from "@/lib/queries/membership-price";
+import { getUpcomingNightsForEmail } from "@/lib/queries/night-roster";
+import { formatTime } from "@/lib/queries/locations";
 
 export const metadata: Metadata = {
   title: "My bookings | DARE to LOVE Sports Club",
@@ -79,6 +81,27 @@ export default async function AccountPage({
   const { email } = await requireRole("player");
   const { password, membership, roster } = await searchParams;
   const bookings = email ? await getBookingsForEmail(email) : [];
+
+  /**
+   * The nights ahead, so a member can say whether they are coming.
+   *
+   * Nothing else in the club's data answers that. A season holder is registered
+   * for every night of their window, so the booking list says where somebody
+   * plays and never which evening they will actually be at - which is the thing
+   * an organiser setting up courts needs to know.
+   *
+   * Wrapped like the attendee list on the registration page: this is useful, not
+   * essential, and a member must still be able to read their bookings if the
+   * table behind it is missing.
+   */
+  let upcomingNights: Awaited<ReturnType<typeof getUpcomingNightsForEmail>> = [];
+  if (email) {
+    try {
+      upcomingNights = await getUpcomingNightsForEmail(email, { from: todayToronto() });
+    } catch (error) {
+      console.warn("upcoming nights unavailable", String(error));
+    }
+  }
 
   // The membership block is absent entirely until the club has created the
   // Stripe Price - see membershipPriceId(). Off by default is the right way
@@ -179,7 +202,7 @@ export default async function AccountPage({
               <p className="mt-3 text-lg">
                 {price ? (
                   <>
-                    <strong>{price.name}</strong> &mdash; {price.amount}
+                    <strong>{price.name}</strong>: {price.amount}
                     {price.interval ? ` per ${price.interval}` : ""}, billed automatically.
                   </>
                 ) : (
@@ -205,7 +228,7 @@ export default async function AccountPage({
           {shownMembership.canCancel && (
             <form action={optOutOfMembership} className="mt-5">
               <Button type="submit" variant="outline">
-                Opt out &mdash; do not renew
+                Opt out: do not renew
               </Button>
             </form>
           )}
@@ -224,6 +247,58 @@ export default async function AccountPage({
         </p>
       )}
 
+      {upcomingNights.length > 0 && (
+        <section id="nights" className="mt-8 rounded-xl border-2 border-ink p-5">
+          <h2 className="font-display text-2xl uppercase">Your next nights</h2>
+          <p className="mt-3 text-lg">
+            Let the group know whether you are coming. It helps whoever arranges the court set
+            out the right number, and you can change your mind any time.
+          </p>
+          <ul className="mt-5 divide-y-2 divide-ink">
+            {upcomingNights.map((night) => (
+              <li
+                key={`${night.registration_id}-${night.session_date_id}`}
+                className="flex flex-wrap items-center justify-between gap-3 py-4"
+              >
+                <div>
+                  <p className="text-lg font-bold">
+                    {formatDateLong(night.play_date)} &middot; {night.location}
+                  </p>
+                  <p className="text-lg text-ink/70">
+                    {night.start_time && night.end_time
+                      ? `${formatTime(night.start_time)}–${formatTime(night.end_time)} · `
+                      : ""}
+                    for {night.name}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Each button posts the answer it stands for, and posts
+                      "none" when it is already the current answer, so tapping
+                      the same one twice takes the answer back rather than
+                      leaving a member unable to undo a mis-tap. */}
+                  <form action={setNightRsvp}>
+                    <input type="hidden" name="registrationId" value={night.registration_id} />
+                    <input type="hidden" name="dateId" value={night.session_date_id} />
+                    <input type="hidden" name="answer" value={night.rsvp === "in" ? "none" : "in"} />
+                    <Button type="submit" variant={night.rsvp === "in" ? "dark" : "outline"}>
+                      {night.rsvp === "in" ? "Coming ✓" : "I am coming"}
+                    </Button>
+                  </form>
+                  <form action={setNightRsvp}>
+                    <input type="hidden" name="registrationId" value={night.registration_id} />
+                    <input type="hidden" name="dateId" value={night.session_date_id} />
+                    <input type="hidden" name="answer" value={night.rsvp === "out" ? "none" : "out"} />
+                    <Button type="submit" variant={night.rsvp === "out" ? "dark" : "outline"}>
+                      {night.rsvp === "out" ? "Not coming ✓" : "Cannot make it"}
+                    </Button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* The opt-out for the player-facing attendee list. Stated as what other
           members see, not as a setting name, because the question somebody
           actually has is "who can see me". */}
@@ -231,7 +306,7 @@ export default async function AccountPage({
         <h2 className="font-display text-2xl uppercase">Appearing on session pages</h2>
         <p className="mt-3 text-lg">
           So people know who they will be playing with, signed-in club members can see
-          who has booked a night &mdash; shown as a first name and last initial, like
+          who has booked a night, shown as a first name and last initial, like
           &ldquo;Jane D.&rdquo; Never your email address, phone number or anything else,
           and never to anyone who is not signed in.
         </p>

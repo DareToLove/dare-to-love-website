@@ -38,7 +38,11 @@ export function isValidAccessCode(
   return normalizeAccessCode(input) === want;
 }
 
-/** The code this deployment accepts. */
-export function lockInCode(env: NodeJS.ProcessEnv = process.env): string {
+/**
+ * The code this deployment accepts. `Partial` on purpose: the only thing
+ * read here is one variable, and demanding a whole ProcessEnv makes a caller
+ * that passes just that variable a type error.
+ */
+export function lockInCode(env: Partial<NodeJS.ProcessEnv> = process.env): string {
   return normalizeAccessCode(env.CAMP_LOCK_IN_CODE) || DEFAULT_LOCK_IN_CODE;
 }

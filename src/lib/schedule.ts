@@ -127,3 +127,37 @@ export function bookableDates(nights: ScheduleNight[], today: string): string[] 
   }
   return [...seen].sort();
 }
+
+/**
+ * Nights keyed by their date, so drawing a month grid is one lookup per square
+ * rather than a scan of the season for each of 42 cells.
+ */
+export function nightsByDate(nights: ScheduleNight[]): Map<string, ScheduleNight[]> {
+  const byDate = new Map<string, ScheduleNight[]>();
+  for (const night of nights) {
+    const bucket = byDate.get(night.playDate);
+    if (bucket) bucket.push(night);
+    else byDate.set(night.playDate, [night]);
+  }
+  for (const bucket of byDate.values()) {
+    bucket.sort((a, b) => a.locationName.localeCompare(b.locationName));
+  }
+  return byDate;
+}
+
+/**
+ * The single status a calendar square takes when it holds several nights, and
+ * null for a day with none.
+ *
+ * A playable night wins over a full one and a full one over a cancellation, on
+ * purpose: four courts run on a Thursday, and colouring the square red because
+ * one of them is off would tell a player the night is cancelled when three
+ * courts are still playing. The square is the summary; the day view under it
+ * has the truth for each court.
+ */
+export function dayStatus(nights: ScheduleNight[]): NightStatus | null {
+  if (!nights.length) return null;
+  if (nights.some((n) => n.status === "available")) return "available";
+  if (nights.some((n) => n.status === "full")) return "full";
+  return "cancelled";
+}

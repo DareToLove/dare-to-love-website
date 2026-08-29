@@ -52,6 +52,27 @@ describe("tablesReferenced", () => {
     expect(tablesReferenced(sql).map((t) => t.name)).toEqual(["dtl_programs"]);
   });
 
+  it("does not read a column's ON UPDATE clause as a table", () => {
+    // `ON UPDATE CURRENT_TIMESTAMP` is a column default and `ON UPDATE CASCADE`
+    // is a foreign key rule. Neither is a write, and reading the word after
+    // them as a table name refuses migrations 0007, 0019 and 0026 outright -
+    // `npm run migrate --dry-run` on any of them stops before it connects.
+    const sql = `CREATE TABLE IF NOT EXISTS dtl_night_rsvps (
+                   updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                   sessionDateId INT NOT NULL,
+                   CONSTRAINT fk_dtl_rsvp_date FOREIGN KEY (sessionDateId)
+                     REFERENCES dtl_session_dates(id) ON UPDATE CASCADE
+                 )`;
+
+    expect(tablesReferenced(sql).map((t) => t.name)).toEqual(["dtl_night_rsvps"]);
+  });
+
+  it("still finds a real UPDATE target", () => {
+    // The clause above is stripped by name, so an ordinary write is untouched.
+    expect(tablesReferenced("UPDATE dtl_session_access SET token = ?").map((t) => t.name))
+      .toEqual(["dtl_session_access"]);
+  });
+
   it("skips MySQL's own catalogs", () => {
     expect(tablesReferenced("SELECT * FROM information_schema.COLUMNS")).toEqual([]);
   });

@@ -58,6 +58,14 @@ export default async function CodesPage({
             <input id="expiresAt" name="expiresAt" type="date" className={inputCls} />
           </div>
         </div>
+        <label className="mt-4 flex items-start gap-3 text-lg">
+          <input type="checkbox" name="newPlayersOnly" className="mt-1 h-6 w-6" />
+          <span>
+            <strong>New players only.</strong> For the bundler gift codes: only somebody the club
+            has never registered can use it, checked by email and by name. Someone turned away
+            this way is told to get in touch, because two people can share a name.
+          </span>
+        </label>
         <button className="mt-4 min-h-12 px-6 border-2 border-ink bg-brand text-white font-bold text-lg">
           Create code
         </button>
@@ -88,6 +96,7 @@ export default async function CodesPage({
                 <strong>{c.uses_remaining}</strong> of {c.total_uses} uses left · {c.redemptions}{" "}
                 redeemed
                 {c.expires_at && !expired && ` · expires ${c.expires_at}`}
+                {c.new_players_only && " · new players only"}
               </p>
               {(c.note || c.issued_to_email) && (
                 <p className="text-base mt-1 text-ink/70">

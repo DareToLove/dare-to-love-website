@@ -39,6 +39,14 @@ describe("playerSignInMessage", () => {
     expect(message).not.toMatch(/token|otp|invalid|401/i);
   });
 
+  it("tells a staff address which door to use instead of blaming the code", () => {
+    // Reached only after the code itself was accepted. Repeating "check the
+    // code" there is how somebody ends up requesting six codes that all work.
+    const message = playerSignInMessage("staff", undefined);
+    expect(message).toMatch(/staff/i);
+    expect(message).not.toMatch(/check the code/i);
+  });
+
   it("never confirms whether an address is known to the club", () => {
     // The sign-in page must not become a way of asking "does this person play
     // here?", so the failure message is the same either way.
