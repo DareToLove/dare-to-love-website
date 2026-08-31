@@ -17,13 +17,15 @@ export async function GET(req: NextRequest) {
   const from = searchParams.get("from");
   const to = searchParams.get("to");
   const oldestFirst = searchParams.get("sort") === "oldest";
+  const waiverMissing = searchParams.get("waiver") === "missing";
 
   let sql = `SELECT r.firstName AS first_name, r.lastName AS last_name, r.email, r.phone,
                     DATE_FORMAT(r.dob, '%Y-%m-%d') AS dob,
                     r.ageBracket AS age_bracket, r.skillLevel AS skill_level,
                     l.name AS location, po.label AS package, r.amountCents AS amount_cents,
                     r.paymentMethod AS payment_method, r.status, r.etransferRef AS etransfer_ref,
-                    r.createdAt AS created_at
+                    r.createdAt AS created_at,
+                    r.waiverAcceptedAt AS waiver_accepted_at
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
                JOIN dtl_locations l ON l.id = s.locationId
@@ -37,6 +39,10 @@ export async function GET(req: NextRequest) {
   if (session) {
     sql += ` AND r.sessionId = ?`;
     params.push(session);
+  }
+  // The list staff work through when chasing outstanding media consent.
+  if (waiverMissing) {
+    sql += ` AND r.waiverAcceptedAt IS NULL AND r.status <> 'cancelled'`;
   }
   if (search) {
     sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?)`;
@@ -66,7 +72,7 @@ export async function GET(req: NextRequest) {
   const header = [
     "first_name", "last_name", "email", "phone", "dob", "age_bracket", "skill_level",
     "location", "package", "amount", "method", "status", "ref", "created_at",
-    "registered_toronto",
+    "registered_toronto", "waiver_accepted_toronto",
   ];
   const rows = regs.map((r) =>
     [
@@ -75,6 +81,7 @@ export async function GET(req: NextRequest) {
       (Number(r.amount_cents) / 100).toFixed(2), r.payment_method, r.status,
       r.etransfer_ref ?? "", r.created_at,
       r.created_at ? formatTimestampToronto(String(r.created_at)) : "",
+      r.waiver_accepted_at ? formatTimestampToronto(String(r.waiver_accepted_at)) : "not on file",
     ].map(csvCell).join(",")
   );
   const csv = [header.join(","), ...rows].join("\r\n");
@@ -96,6 +103,7 @@ export async function GET(req: NextRequest) {
       session ? `session=${session}` : null,
       from ? `from=${from}` : null,
       to ? `to=${to}` : null,
+      waiverMissing ? "waiver=missing" : null,
       search ? "filtered by search" : null,
     ]
       .filter(Boolean)

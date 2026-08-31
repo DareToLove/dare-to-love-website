@@ -71,8 +71,8 @@ export function MemberRow({ member, age }: { member: MemberSummary; age: number 
             <span className="block text-base text-ink/60">{member.cancelled} cancelled</span>
           )}
         </td>
-        <td className={cell}>{formatMoney(member.paid_cents)}</td>
-        <td className={`${cell} ${member.owing_cents > 0 ? "text-brand font-bold" : ""}`}>
+        <td className={`${cell} tabular-nums`}>{formatMoney(member.paid_cents)}</td>
+        <td className={`${cell} tabular-nums ${member.owing_cents > 0 ? "text-brand font-bold" : ""}`}>
           {formatMoney(member.owing_cents)}
         </td>
         <td className={`${cell} text-base`}>{formatTimestampToronto(member.last_registered)}</td>

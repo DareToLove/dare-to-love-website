@@ -60,7 +60,7 @@ export default async function SummerCampPage() {
           <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
             <div>
               <p className="eyebrow text-brand">A full day of possibility</p>
-              <h2 className="mt-3 font-display text-4xl uppercase leading-none">Move, make, explore, belong</h2>
+              <h2 className="mt-3 font-display text-4xl uppercase leading-[1.05]">Move, make, explore, belong</h2>
             </div>
             <div className="max-w-2xl space-y-4 text-xl">
               <p>Our goal is to promote biblical principles, family values, and a relationship with God through sports, while improving your child&apos;s athletic abilities and confidence to succeed and progress.</p>

@@ -1,10 +1,18 @@
-import type { Metadata } from "next";
 // PARTNERS PAGE OFF - Link was only used by the partner-application line below.
 // import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Who We Are | DARE to LOVE Sports Club" };
+export const metadata = pageMetadata({
+  title: "Who We Are",
+  description:
+    "A non-profit community sports club in Peel Region since 1999, built on Discipline, Attitude, Respect and Effort.",
+  path: "/who-we-are",
+  image: "/og/who-we-are.jpg",
+  imageAlt: "The DARE to LOVE Sports Club team together",
+});
 
 const MILESTONES = [
   { year: "1999", text: "Founded as Corporate Sports Inc., promoting team spirit and wellness through sports." },
@@ -18,6 +26,7 @@ const MILESTONES = [
 export default function WhoWeArePage() {
   return (
     <>
+      <Breadcrumbs trail={[{ name: "Who We Are", href: "/who-we-are" }]} />
       <PageHero
         eyebrow="Community first · Since 1999"
         title="Sport with purpose"
@@ -29,7 +38,7 @@ export default function WhoWeArePage() {
         <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[0.85fr_1.15fr]">
           <div>
             <p className="eyebrow text-brand">Who we are</p>
-            <h2 className="mt-3 font-display text-4xl uppercase leading-none md:text-5xl">A non-profit built on purpose</h2>
+            <h2 className="mt-3 font-display text-4xl uppercase leading-[1.05] md:text-5xl">A non-profit built on purpose</h2>
           </div>
           <div className="max-w-2xl space-y-5 text-xl">
             <p>
@@ -46,7 +55,7 @@ export default function WhoWeArePage() {
         </div>
         <div className="mx-auto mt-12 max-w-6xl rounded-2xl border-2 border-black bg-sun p-7 md:p-10">
           <p className="eyebrow text-ink/70">Our mission</p>
-          <p className="mt-4 max-w-4xl font-display text-2xl uppercase leading-tight md:text-3xl">
+          <p className="mt-4 max-w-4xl font-display text-2xl leading-tight md:text-3xl">
             To instill virtues and values in youth and adults through engaging sports programs,
             fostering personal growth, community involvement, and a deeper relationship with God.
           </p>

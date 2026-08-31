@@ -2,9 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { requireRole, requestActor } from "@/lib/auth";
+import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { exec } from "@/lib/db/mysql";
-import { insertRegistration, markRegistrationPaid } from "@/lib/queries/registrations";
+import {
+  insertRegistration,
+  markRegistrationPaid,
+  recordWaiverAcceptance,
+} from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
 import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
 import { releasePromoForRegistration } from "@/lib/queries/promo-codes";
@@ -30,6 +35,35 @@ export async function checkCardPayment(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("registrationId"));
   await reconcileStripePayment(id);
+  revalidatePath("/admin/registrations");
+}
+
+/**
+ * Marks a registrant's waiver and media consent as received.
+ *
+ * The counterpart to the "not on file" column and the banner above the list.
+ * Without it that count could only ever go up: every CSV-imported registrant
+ * is missing an acceptance by design (see migration 0034), and nothing in the
+ * product could record the one Lillian collects by email or at the door.
+ *
+ * Audited. Staff are attesting to something that happened off the site, on
+ * behalf of somebody else, and the only thing anyone can check afterwards is
+ * who said so and when.
+ */
+export async function recordWaiverAccepted(formData: FormData) {
+  const { userId, email } = await requireRole("admin");
+  const id = String(formData.get("registrationId"));
+  const changed = await recordWaiverAcceptance(id);
+  const actor = await requestActor();
+  await recordSecurityEvent("waiver.recorded", {
+    actorUserId: userId,
+    actorEmail: email,
+    ip: actor.ip,
+    userAgent: actor.userAgent,
+    // "no change" means it was already on file - a double click or two staff
+    // working the same list, not a failure.
+    detail: `registration ${id}${changed ? "" : " (already on file, no change)"}`,
+  });
   revalidatePath("/admin/registrations");
 }
 
@@ -79,7 +113,13 @@ export async function createManualRegistration(formData: FormData) {
       waiverAccepted: true, // collected verbally for phone registrations
       paymentMethod: "etransfer",
     },
-    { method: "manual", status: paid ? "paid" : "pending_payment" }
+    {
+      method: "manual",
+      status: paid ? "paid" : "pending_payment",
+      // Staff read the waiver out and took the answer on the phone, so this is
+      // a real acceptance with a real time on it.
+      waiverOnFile: true,
+    }
   );
 
   if (!result.ok) {

@@ -34,6 +34,11 @@ export type SecurityEventName =
   // An ambassador moved a booking's payment state. They are volunteers, not
   // staff, and this is the only thing they can change about a member's record.
   | "ambassador.payment_marked"
+  // Staff recorded a waiver and media consent on somebody else's behalf. The
+  // acceptance itself happened off the site - on paper, by email, at the door -
+  // so the row in dtl_registrations is a staff attestation, and who made it is
+  // the only thing that can be checked afterwards.
+  | "waiver.recorded"
   | "webhook.bad_signature";
 
 export interface SecurityEventContext {

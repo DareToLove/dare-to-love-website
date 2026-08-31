@@ -1,10 +1,29 @@
-import type { Metadata } from "next";
-// PARTNERS PAGE OFF - Link was only used by the partner-application line below.
-// import Link from "next/link";
+import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { Icon } from "@/components/Icon";
+import { JsonLd } from "@/components/JsonLd";
+import { FaqSection } from "@/components/FaqSection";
+import { ContactForm } from "@/components/ContactForm";
+import { TOP_FAQS } from "@/lib/faq";
+import {
+  CITIES,
+  CLUB_EMAIL,
+  CLUB_SMS,
+  CLUB_SMS_E164,
+  RESPONSE_TIME,
+  clubSchema,
+  pageMetadata,
+} from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Contact Us | DARE to LOVE Sports Club" };
+export const metadata = pageMetadata({
+  title: "Contact Us",
+  description: `Ask the club a question about pickleball, basketball, registration or payment. We reply within ${RESPONSE_TIME} by email, or text ${CLUB_SMS}.`,
+  path: "/contact",
+  image: "/og/contact.jpg",
+  imageAlt: "Members of the DARE to LOVE Sports Club community together",
+});
 
 const SOCIALS = [
   {
@@ -24,34 +43,108 @@ const SOCIALS = [
   },
 ];
 
+/**
+ * A Google Maps search for the club's gyms in one city.
+ *
+ * A search rather than a pin: the club plays in several school gyms per city
+ * and has no single address to drop a marker on, so the honest link is the one
+ * that shows the area. Exact directions live on each court card, where the
+ * venue is actually known.
+ */
+const cityMapUrl = (city: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${city}, Ontario`)}`;
+
 export default function ContactPage() {
   return (
     <>
+      {/* Club only. The four questions below are also on /faq, and that page
+          owns their FAQPage graph - two pages claiming the same Question nodes
+          compete for the one rich result and Google picks neither. */}
+      <JsonLd data={clubSchema()} />
+      <Breadcrumbs trail={[{ name: "Contact Us", href: "/contact" }]} />
       <PageHero
         eyebrow="Questions are welcome"
-        title="Let’s talk sports"
-        intro="Need help choosing a program, finding a court, or completing a registration? Reach out and we’ll point you in the right direction."
+        title="Let&rsquo;s talk sports"
+        intro={`Need help choosing a program, finding a court, or completing a registration? Send us a note and we'll reply within ${RESPONSE_TIME}.`}
         image="/images/pickleball-friends.jpg"
         imageAlt="People enjoying a game of pickleball on an outdoor court"
       />
-      <section className="court-grid px-5 py-16 sm:px-8 md:py-20">
-        <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2">
-          <div className="rounded-2xl border-2 border-black bg-sun p-7 md:p-9">
-            <p className="eyebrow">Best for details</p>
-            <h2 className="mt-3 font-display text-3xl uppercase">Send an email</h2>
-            <p className="mt-4 text-lg">Tell us which program or location you’re asking about and we’ll get back to you.</p>
-            <div className="mt-7"><Button href="mailto:daretolovesportsclub@yahoo.com" variant="dark" size="lg">Email the club</Button></div>
+
+      <section id="ask" className="court-grid px-5 py-16 sm:px-8 md:py-20">
+        <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="rounded-2xl border-2 border-ink bg-white p-7 md:p-9">
+            <p className="eyebrow text-brand">Send a message</p>
+            <h2 className="mt-3 font-display text-3xl uppercase">Ask us anything</h2>
+            <p className="mt-4 flex items-start gap-2 text-lg">
+              <Icon name="check" className="mt-1 h-6 w-6 shrink-0 text-go" aria-hidden="true" />
+              <span>
+                <strong>We reply within {RESPONSE_TIME}.</strong> You&rsquo;ll get an email
+                confirming it arrived, straight away.
+              </span>
+            </p>
+
+            <ContactForm />
           </div>
-          <div className="rounded-2xl border-2 border-ink bg-brand-tint p-7 md:p-9">
-            <p className="eyebrow">Best for a quick question</p>
-            <h2 className="mt-3 font-display text-3xl uppercase">Send a text</h2>
-            <p className="mt-4 text-lg">Text <strong>416-712-9992</strong>. This number receives text messages only.</p>
-            <div className="mt-7"><Button href="sms:4167129992" variant="dark" size="lg">Text 416-712-9992</Button></div>
-          </div>
-          <div className="rounded-2xl border-2 border-ink bg-white p-7 md:col-span-2 md:p-9">
-            <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
-              <div><p className="eyebrow text-brand">Follow the action</p><h2 className="mt-2 font-display text-3xl uppercase">Keep up with the club</h2></div>
-              <ul className="flex flex-wrap gap-3">
+
+          <div className="space-y-6">
+            <div className="rounded-2xl border-2 border-black bg-sun p-7">
+              <p className="eyebrow">Best for a quick question</p>
+              <h2 className="mt-3 font-display text-2xl uppercase">Send a text</h2>
+              <p className="mt-4 text-lg">
+                Text <strong>{CLUB_SMS}</strong>. This number receives text messages only.
+              </p>
+              <div className="mt-6">
+                <Button href={`sms:${CLUB_SMS_E164}`} variant="dark">
+                  Text {CLUB_SMS}
+                </Button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border-2 border-ink bg-brand-tint p-7">
+              <p className="eyebrow">Prefer your own inbox?</p>
+              <h2 className="mt-3 font-display text-2xl uppercase">Email direct</h2>
+              <p className="mt-4 break-words text-lg">{CLUB_EMAIL}</p>
+              <div className="mt-6">
+                <Button href={`mailto:${CLUB_EMAIL}`} variant="dark">
+                  Email the club
+                </Button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border-2 border-ink bg-white p-7">
+              <p className="eyebrow text-brand">Where we play</p>
+              <h2 className="mt-3 font-display text-2xl uppercase">Maps and directions</h2>
+              <p className="mt-4 text-lg">
+                We run in school and community gyms across Peel Region. Every court on the site
+                links straight to driving directions.
+              </p>
+              <ul className="mt-5 space-y-3">
+                {CITIES.map((city) => (
+                  <li key={city}>
+                    <a
+                      href={cityMapUrl(city)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-lg font-bold underline decoration-2 underline-offset-4 hover:text-brand"
+                    >
+                      <Icon name="pin" className="h-5 w-5" aria-hidden="true" />
+                      {city}
+                      <span className="sr-only"> on Google Maps (opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6">
+                <Button href="/pickleball" variant="outline">
+                  Find a court near you
+                </Button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border-2 border-ink bg-white p-7">
+              <p className="eyebrow text-brand">Follow the action</p>
+              <h2 className="mt-3 font-display text-2xl uppercase">Keep up with the club</h2>
+              <ul className="mt-5 flex flex-wrap gap-3">
                 {SOCIALS.map((s) => (
                   <li key={s.name}>
                     <a
@@ -61,7 +154,13 @@ export default function ContactPage() {
                       aria-label={`${s.name} (opens in a new tab)`}
                       className="flex min-h-14 min-w-14 items-center justify-center rounded-lg border-2 border-ink bg-white text-ink transition-colors hover:bg-ink hover:text-white focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2"
                     >
-                      <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="26"
+                        height="26"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
                         <path d={s.path} />
                       </svg>
                     </a>
@@ -69,16 +168,36 @@ export default function ContactPage() {
                 ))}
               </ul>
             </div>
-            {/* PARTNERS PAGE OFF - applications are closed for now:
-            <p className="mt-7 text-lg">
-              Reaching out about your business? Interested in becoming a partner?{" "}
-              <Link href="/partners/join" className="font-bold underline decoration-2 underline-offset-4">
-                Join our application
-              </Link>{" "}
-              instead. It goes straight to the person who reviews them.
-            </p> */}
           </div>
         </div>
+      </section>
+
+      <FaqSection
+        entries={TOP_FAQS}
+        eyebrow="Faster than waiting"
+        heading="Answered already?"
+        intro="These four come up most often. There are more on the questions page."
+      />
+
+      <section className="border-t-2 border-ink bg-court px-5 py-12 sm:px-8">
+        <p className="mx-auto max-w-4xl text-center text-lg">
+          Looking for something else? Read{" "}
+          <Link href="/faq" className="font-bold underline decoration-2 underline-offset-4">
+            all the common questions
+          </Link>
+          , check the{" "}
+          <Link
+            href="/pickleball/schedule"
+            className="font-bold underline decoration-2 underline-offset-4"
+          >
+            season schedule
+          </Link>
+          , or read our{" "}
+          <Link href="/policies" className="font-bold underline decoration-2 underline-offset-4">
+            club policies
+          </Link>
+          .
+        </p>
       </section>
     </>
   );

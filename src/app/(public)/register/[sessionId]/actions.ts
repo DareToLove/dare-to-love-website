@@ -284,6 +284,9 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
     method: input.paymentMethod,
     status: "pending_payment",
     holdToken,
+    // The registrant ticked the waiver box themselves to get this far -
+    // validation refuses the form without it.
+    waiverOnFile: true,
     // Proved above by `assertGateAllows`, never taken from the form.
     throughGate: gate.gated,
   });

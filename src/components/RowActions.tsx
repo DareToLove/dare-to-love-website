@@ -4,6 +4,7 @@ import {
   markPaid,
   cancelRegistration,
   checkCardPayment,
+  recordWaiverAccepted,
 } from "@/app/admin/(dashboard)/registrations/actions";
 
 export function RowActions({
@@ -11,12 +12,15 @@ export function RowActions({
   status,
   name,
   paymentMethod,
+  waiverOnFile,
 }: {
   registrationId: string;
   status: string;
   name: string;
   /** "stripe" rows get a Stripe re-check instead of a judgement call. */
   paymentMethod?: string;
+  /** False for imported rosters and anyone who never saw the waiver. */
+  waiverOnFile?: boolean;
 }) {
   return (
     <div className="flex gap-2">
@@ -42,6 +46,30 @@ export function RowActions({
           <input type="hidden" name="registrationId" value={registrationId} />
           <button className="min-h-10 px-3 border-2 border-go text-go font-bold hover:bg-go hover:text-white">
             Mark paid
+          </button>
+        </form>
+      )}
+      {waiverOnFile === false && status !== "cancelled" && (
+        // The other half of the "not on file" column. The acceptance happens
+        // off the site, so the confirm text spells out what is being attested
+        // to rather than asking "are you sure?".
+        <form
+          action={recordWaiverAccepted}
+          onSubmit={(e) => {
+            if (
+              !confirm(
+                `Record that ${name} has accepted the waiver, liability terms and media consent?
+
+Only do this once they actually have - by email, on paper, or at the door.`
+              )
+            ) {
+              e.preventDefault();
+            }
+          }}
+        >
+          <input type="hidden" name="registrationId" value={registrationId} />
+          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-ink hover:text-white">
+            Record consent
           </button>
         </form>
       )}

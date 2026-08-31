@@ -1,7 +1,15 @@
-import type { Metadata } from "next";
 import { PageHero } from "@/components/PageHero";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Policies | DARE to LOVE Sports Club" };
+export const metadata = pageMetadata({
+  title: "Policies",
+  description:
+    "The club's code of conduct, ethics, safe sport and privacy documents, all downloadable as PDFs.",
+  path: "/policies",
+  image: "/og/policies.jpg",
+  imageAlt: "Basketballs on a community gym floor",
+});
 
 const DOCS: { group: string; items: { name: string; file: string }[] }[] = [
   { group: "Conduct & Ethics", items: [
@@ -27,6 +35,7 @@ const DOCS: { group: string; items: { name: string; file: string }[] }[] = [
 export default function PoliciesPage() {
   return (
     <>
+      <Breadcrumbs trail={[{ name: "Policies", href: "/policies" }]} />
       <PageHero
         eyebrow="Safe · Open · Accountable"
         title="Club policies"

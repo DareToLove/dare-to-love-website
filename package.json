@@ -15,7 +15,8 @@
     "migrate": "tsx scripts/apply-migration.ts",
     "create-user": "tsx scripts/create-user.ts",
     "sync:status": "tsx scripts/sync-session-status.ts",
-    "venues:add": "tsx scripts/add-missing-venues.ts"
+    "venues:add": "tsx scripts/add-missing-venues.ts",
+    "og": "node scripts/make-og-images.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",
@@ -36,6 +37,7 @@
     "@vitejs/plugin-react": "^6.0.3",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
+    "sharp": "0.35.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.1",
     "typescript": "^5",

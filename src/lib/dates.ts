@@ -55,6 +55,30 @@ export function formatTimestampToronto(utc: string): string {
     .replace(/\b([ap])\.?m\.?/i, (m) => m.replace(/\./g, "").toLowerCase());
 }
 
+/**
+ * The Toronto calendar date a stored UTC timestamp fell on.
+ *
+ * Slicing the first ten characters off `createdAt` gives the *UTC* date, and
+ * the pool runs on `timezone: "Z"`. Between 8pm Toronto and midnight the two
+ * disagree, so anything that means "the day this happened" - the day a member
+ * registered, most of all - has to come through here rather than off the front
+ * of the string.
+ *
+ * A value that is already a bare YYYY-MM-DD is returned unchanged: it carries
+ * no time to convert, and shifting it would invent an error rather than fix
+ * one. Returns null for anything unparseable, so callers decide what an
+ * unreadable timestamp means rather than silently getting today.
+ */
+export function torontoDateOf(utc: string | null | undefined): string | null {
+  const raw = String(utc ?? "").trim();
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const at = parseUtcTimestamp(raw);
+  if (Number.isNaN(at.getTime())) return null;
+  // en-CA formats as YYYY-MM-DD, which is the shape every date in this app uses.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(at);
+}
+
 /** How far Toronto is from UTC, in minutes, at a given instant (DST-aware). */
 function torontoOffsetMinutes(at: Date): number {
   const parts = new Intl.DateTimeFormat("en-CA", {

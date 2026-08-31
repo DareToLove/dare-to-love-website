@@ -64,7 +64,6 @@ export function DobField({
 
   return (
     <fieldset
-      className="sm:col-span-2"
       // One blur handler for the group: moving between the three boxes is still
       // "in the field", so the error only appears once focus has truly left.
       onBlur={(e) => {

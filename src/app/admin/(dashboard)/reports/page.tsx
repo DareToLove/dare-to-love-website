@@ -78,7 +78,7 @@ export default async function ReportsPage() {
 
       <section>
         <h2 className="font-bold text-2xl mb-4">Revenue by location (paid only)</h2>
-        <table className="w-full text-lg max-w-xl">
+        <table className="w-full text-lg tabular-nums max-w-xl">
           <thead>
             <tr className="text-left border-b-2 border-ink">
               <th className="py-2">Location</th>

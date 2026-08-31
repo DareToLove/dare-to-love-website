@@ -1,11 +1,19 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import { Button } from "@/components/Button";
 import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
 import { getSessionsByProgram } from "@/lib/queries/locations";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "FAITH over Fear Basketball | DARE to LOVE Sports Club" };
+export const metadata = pageMetadata({
+  title: "FAITH over Fear Basketball",
+  description:
+    "Basketball for grades 4 to 8 in Peel Region: skills, confidence, basketball IQ and real game play, coached by people who know the community.",
+  path: "/basketball",
+  image: "/og/basketball.jpg",
+  imageAlt: "A young basketball player dribbling on an outdoor court",
+});
 export const dynamic = "force-dynamic";
 
 const MOMENTS = [
@@ -18,6 +26,7 @@ export default async function BasketballPage() {
   const sessions = await getSessionsByProgram("basketball");
   return (
     <>
+      <Breadcrumbs trail={[{ name: "Basketball", href: "/basketball" }]} />
       <PageHero
         eyebrow="Confidence on and off the court"
         title="FAITH over Fear Basketball"

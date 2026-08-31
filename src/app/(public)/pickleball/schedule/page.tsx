@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { getProgramSchedule } from "@/lib/queries/schedule";
@@ -16,12 +15,17 @@ import {
   type NightStatus,
   type ScheduleNight,
 } from "@/lib/schedule";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Pickleball schedule | DARE to LOVE Sports Club",
+export const metadata = pageMetadata({
+  title: "Pickleball Schedule",
   description:
     "A month-by-month calendar of every pickleball night this season, which courts play when, and which nights are cancelled.",
-};
+  path: "/pickleball/schedule",
+  image: "/og/schedule.jpg",
+  imageAlt: "People enjoying a game of pickleball on an outdoor court",
+});
 export const dynamic = "force-dynamic";
 
 /** Chip colours match the admin calendar, so staff and players read one legend. */
@@ -259,6 +263,7 @@ export default async function PickleballSchedulePage({
 
   return (
     <>
+      <Breadcrumbs trail={[{ name: "Play Pickleball", href: "/pickleball" }, { name: "Schedule", href: "/pickleball/schedule" }]} />
       <PageHero
         compact
         eyebrow="Pickleball"

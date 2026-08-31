@@ -4,6 +4,25 @@ import { Button } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Icon, type IconName } from "@/components/Icon";
 import { PKLBALL_PLUS_URL } from "@/components/SisterSiteNote";
+import { CaseStudies } from "@/components/CaseStudies";
+import { FaqSection } from "@/components/FaqSection";
+import { JsonLd } from "@/components/JsonLd";
+import { TOP_FAQS } from "@/lib/faq";
+import { RESPONSE_TIME, clubSchema, pageMetadata } from "@/lib/seo";
+
+// The one page that can afford the club's own name as its title: everywhere
+// else the suffix does that job, and here it *is* the page.
+export const metadata = {
+  ...pageMetadata({
+    title: "Community Sports in Peel Region",
+    description:
+      "Pickleball, basketball and camps for adults 50+, families and young athletes across Mississauga, Brampton and Bolton. Running since 1999.",
+    path: "/",
+    image: "/og/home.jpg",
+    imageAlt: "Young athletes cheering courtside during a lively basketball game",
+  }),
+  title: "DARE to LOVE Sports Club",
+};
 
 const PROGRAMS: {
   href: string;
@@ -27,7 +46,7 @@ const PROGRAMS: {
   },
   {
     href: "/basketball",
-    name: "FAITH over Fear",
+    name: "FAITH over Fear Basketball",
     blurb: "Skills, confidence, basketball IQ, and game play for young athletes.",
     tag: "Grades 4–8",
     image: "/images/youth-basketball.jpg",
@@ -60,6 +79,7 @@ const barAccent = { brand: "bg-brand", ink: "bg-ink", sun: "bg-sun" } as const;
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={clubSchema()} />
       <section className="relative isolate min-h-[calc(100dvh-var(--header-h))] overflow-hidden bg-night text-white">
         <Image
           src="/images/home-hero.jpg"
@@ -70,14 +90,14 @@ export default function HomePage() {
           className="object-cover object-[60%_center]"
           sizes="100vw"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-night via-night/90 to-night/10" />
-        <div className="absolute inset-0 bg-gradient-to-t from-night/65 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-r from-night via-night/90 to-night/10" />
+        <div className="absolute inset-0 bg-linear-to-t from-night/65 via-transparent to-transparent" />
         <div className="relative mx-auto flex min-h-[calc(100dvh-var(--header-h))] max-w-6xl items-center px-5 py-10 sm:px-8">
           <div className="max-w-2xl">
             <p className="eyebrow inline-flex rounded-full border border-white/40 bg-white/10 px-4 py-2 text-sun backdrop-blur-sm">
               Community sports since 1999
             </p>
-            <h1 className="mt-5 font-display text-5xl uppercase leading-[0.92] sm:text-6xl md:text-7xl lg:text-[5.25rem]">
+            <h1 className="mt-5 font-display text-5xl uppercase leading-[1.05] sm:text-6xl md:text-7xl lg:text-[5.25rem]">
               Find your game. <span className="text-sun">Love</span> the way you play.
             </h1>
             <p className="mt-5 max-w-xl text-xl leading-relaxed text-white/90 md:text-2xl">
@@ -111,7 +131,7 @@ export default function HomePage() {
           <div className="mb-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div>
               <p className="eyebrow text-brand">Start here</p>
-              <h2 className="mt-3 max-w-2xl font-display text-4xl uppercase leading-none md:text-5xl">
+              <h2 className="mt-3 max-w-2xl font-display text-4xl uppercase leading-[1.05] md:text-5xl">
                 A place to play, connect, and grow
               </h2>
             </div>
@@ -161,7 +181,7 @@ export default function HomePage() {
           <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20">
             <div>
               <p className="eyebrow text-sun">Registration without the runaround</p>
-              <h2 className="mt-4 font-display text-4xl uppercase leading-none md:text-5xl">From curious to court-ready</h2>
+              <h2 className="mt-4 font-display text-4xl uppercase leading-[1.05] md:text-5xl">From curious to court-ready</h2>
               <p className="mt-6 text-xl text-white/75">
                 No accounts, no long forms, and no guessing whether a session is full.
               </p>
@@ -188,7 +208,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="eyebrow text-brand">Our sister site</p>
-            <h2 className="mt-3 font-display text-3xl uppercase leading-none md:text-4xl">
+            <h2 className="mt-3 font-display text-3xl uppercase leading-[1.05] md:text-4xl">
               You can book on PKLball+ too
             </h2>
             <p className="mt-4 max-w-xl text-lg leading-relaxed">
@@ -263,11 +283,36 @@ export default function HomePage() {
         </div>
       </section> */}
 
+      {/* Renders nothing until src/lib/case-studies.ts holds real member
+          stories - see the note at the top of that file. */}
+      <CaseStudies />
+
+      <FaqSection
+        entries={TOP_FAQS}
+        eyebrow="Before you register"
+        heading="Questions we get a lot"
+        intro="The four that come up most. The rest are on the questions page."
+      />
+
+      <section className="border-t-2 border-ink bg-white px-5 py-10 sm:px-8">
+        <p className="mx-auto max-w-4xl text-center text-lg">
+          More answers on the{" "}
+          <Link href="/faq" className="font-bold underline decoration-2 underline-offset-4">
+            common questions page
+          </Link>
+          , or{" "}
+          <Link href="/contact" className="font-bold underline decoration-2 underline-offset-4">
+            ask us directly
+          </Link>{" "}
+          - we reply within {RESPONSE_TIME}.
+        </p>
+      </section>
+
       <section className="px-5 py-20 sm:px-8">
         <div className="mx-auto max-w-6xl rounded-2xl border-2 border-ink bg-sun px-6 py-12 text-ink sm:px-10 md:flex md:items-center md:justify-between md:gap-10">
           <div>
             <p className="eyebrow text-ink/70">Ready when you are</p>
-            <h2 className="mt-3 font-display text-4xl uppercase leading-none md:text-5xl">Your next game is closer than you think.</h2>
+            <h2 className="mt-3 font-display text-4xl uppercase leading-[1.05] md:text-5xl">Your next game is closer than you think.</h2>
           </div>
           <div className="mt-7 shrink-0 md:mt-0">
             <Button href="/pickleball" variant="dark" size="lg">Find a place to play →</Button>

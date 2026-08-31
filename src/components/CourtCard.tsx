@@ -43,7 +43,7 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
           <span className="sr-only"> to {s.locationName} (opens Google Maps)</span>
         </a>
         {distance != null && (
-          <p className="mt-3 inline-block rounded-full border-2 border-ink bg-brand-tint px-3 py-1 text-base font-bold">
+          <p className="mt-3 inline-block rounded-full border-2 border-ink bg-brand-tint px-3 py-2 text-base font-bold">
             {distance.toFixed(1)} km away
           </p>
         )}

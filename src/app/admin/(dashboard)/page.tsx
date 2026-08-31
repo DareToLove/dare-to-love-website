@@ -38,7 +38,7 @@ export default async function AdminTodayPage({
               <option key={name} value={name}>{name}</option>
             ))}
           </select>
-          <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Go</button>
+          <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Apply filter</button>
           {filterLocation && (
             <a href={`/admin?date=${day}`} className="min-h-12 content-center text-lg underline underline-offset-4">
               Show all

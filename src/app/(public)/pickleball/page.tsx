@@ -1,10 +1,19 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
 import { getSessionsByProgram } from "@/lib/queries/locations";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Play Pickleball | DARE to LOVE Sports Club" };
+export const metadata = pageMetadata({
+  title: "Play Pickleball",
+  description:
+    "Find a pickleball court near you in Mississauga, Brampton or Bolton. See the nights, prices and open spots, and register in one short form.",
+  path: "/pickleball",
+  image: "/og/pickleball.jpg",
+  imageAlt: "Older adults enjoying a community pickleball game",
+});
 export const dynamic = "force-dynamic";
 
 export default async function PickleballPage() {
@@ -14,6 +23,7 @@ export default async function PickleballPage() {
     <>
       {/* Compact: the finder is this page's whole point, so the banner stays
           short enough to leave the search and filter bar on screen. */}
+      <Breadcrumbs trail={[{ name: "Play Pickleball", href: "/pickleball" }]} />
       <PageHero
         compact
         eyebrow="Pickleball registration"
@@ -24,16 +34,20 @@ export default async function PickleballPage() {
       />
       <section className="court-grid px-4 py-6 sm:px-8">
         <div className="mx-auto max-w-6xl">
-          {/* Above the finder on purpose: the two questions players ask most -
-              when does it start, and which nights are off - are answered on the
-              schedule, and they were asking before they got this far. */}
-          <p className="mb-5 text-lg">
-            Want the season dates first?{" "}
-            <Link href="/pickleball/schedule" className="font-bold underline underline-offset-4">
-              See the full schedule
-            </Link>
-          </p>
-          <LocationFinder sessions={sessions} itemLabel="court" />
+          {/* A button rather than a link inside a sentence, and beside the
+              results count where the eye already is. As an underlined phrase in
+              a paragraph above the finder it was being read straight past -
+              Lillian could not find it while presenting the site on 2026-08-29. */}
+          <LocationFinder
+            sessions={sessions}
+            itemLabel="court"
+            leading={
+              <Button href="/pickleball/schedule" variant="outline">
+                <Icon name="calendar" className="h-6 w-6" aria-hidden="true" />
+                See the full schedule
+              </Button>
+            }
+          />
         </div>
       </section>
     </>

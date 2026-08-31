@@ -1,12 +1,21 @@
-import type { Metadata } from "next";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Lead The Way | DARE to LOVE Sports Club" };
+export const metadata = pageMetadata({
+  title: "Lead The Way",
+  description:
+    "Long-term athlete development at DARE to LOVE: how players grow through the club, from a first session to leading one.",
+  path: "/lead-the-way",
+  image: "/og/lead-the-way.jpg",
+  imageAlt: "A youth team putting their hands together in a huddle",
+});
 
 export default function LeadTheWayPage() {
   return (
     <>
+      <Breadcrumbs trail={[{ name: "Lead The Way", href: "/lead-the-way" }]} />
       <PageHero
         eyebrow="Long-term athlete development"
         title="Lead The Way"

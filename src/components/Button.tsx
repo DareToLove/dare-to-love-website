@@ -51,13 +51,13 @@ export function Button({
     const plain = /^(#|mailto:|tel:|https?:)/.test(href);
     if (plain) {
       return (
-        <a href={href} className={cls} aria-disabled={disabled}>
+        <a href={href} className={cls} aria-disabled={disabled} tabIndex={disabled ? -1 : undefined}>
           {children}
         </a>
       );
     }
     return (
-      <Link href={href} className={cls} aria-disabled={disabled}>
+      <Link href={href} className={cls} aria-disabled={disabled} tabIndex={disabled ? -1 : undefined}>
         {children}
       </Link>
     );

@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { getBookingsForEmail } from "@/lib/queries/players";
+import { getPlayerProfile } from "@/lib/queries/player-profile";
+import { codesGrantedTo } from "@/lib/queries/promotions";
 import { describeBooking } from "@/lib/player-bookings";
 import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -76,11 +80,51 @@ const MEMBERSHIP_MESSAGES: Record<string, { text: string; ok: boolean }> = {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ password?: string; membership?: string; roster?: string }>;
+  searchParams: Promise<{
+    password?: string;
+    membership?: string;
+    roster?: string;
+    details?: string;
+  }>;
 }) {
   const { email } = await requireRole("player");
-  const { password, membership, roster } = await searchParams;
+  const { password, membership, roster, details } = await searchParams;
   const bookings = email ? await getBookingsForEmail(email) : [];
+
+  /**
+   * A brand new account is sent to fill its details in before it sees anything
+   * else. That is the whole bargain of signing in: type these once, and every
+   * booking form afterwards opens already filled.
+   *
+   * Only when there is nothing to prefill from either - a member who has booked
+   * here before is never held up, because their last booking already answers
+   * the same questions, and this page is what they came for. Read defensively:
+   * a database blip must not stand between a member and their bookings.
+   */
+  let savedDetails: Awaited<ReturnType<typeof getPlayerProfile>> = null;
+  try {
+    savedDetails = email ? await getPlayerProfile(email) : null;
+  } catch (error) {
+    console.warn("saved details unavailable", String(error));
+  }
+  if (email && !savedDetails && bookings.length === 0) redirect("/account/details");
+
+  /**
+   * The codes a bundle purchase earned this member, to hand out.
+   *
+   * Read defensively like everything else optional on this page: the codes are
+   * a perk, and a member must be able to read their bookings whether or not the
+   * campaign tables answer.
+   */
+  let giftCodes: Awaited<ReturnType<typeof codesGrantedTo>> = [];
+  try {
+    if (email) giftCodes = await codesGrantedTo(email);
+  } catch (error) {
+    console.warn("gift codes unavailable", String(error));
+  }
+  const liveGiftCodes = giftCodes.filter(
+    (c) => c.active && c.uses_remaining > 0 && (!c.expires_at || c.expires_at >= todayToronto())
+  );
 
   /**
    * The nights ahead, so a member can say whether they are coming.
@@ -166,6 +210,12 @@ export default async function AccountPage({
           }`}
         >
           {passwordMessage}
+        </p>
+      )}
+
+      {details === "saved" && (
+        <p role="status" className="mt-6 border-2 border-go p-4 text-lg font-bold text-go">
+          Saved. Your next booking form will open already filled in.
         </p>
       )}
 
@@ -302,6 +352,66 @@ export default async function AccountPage({
       {/* The opt-out for the player-facing attendee list. Stated as what other
           members see, not as a setting name, because the question somebody
           actually has is "who can see me". */}
+      {giftCodes.length > 0 && (
+        <section className="mt-8 rounded-xl border-2 border-ink p-5">
+          <h2 className="font-display text-2xl uppercase leading-[1.05]">Codes to give away</h2>
+          <p className="mt-3 text-lg">
+            Your bundle came with these. Give one to someone who has never played with us and their
+            night is on the club - they type it into the registration form where it asks for a code.
+          </p>
+          <ul className="mt-5 space-y-3">
+            {giftCodes.map((c) => {
+              const expired = Boolean(c.expires_at && c.expires_at < todayToronto());
+              const spent = c.uses_remaining < 1;
+              const used = !c.active || expired || spent;
+              return (
+                <li
+                  key={c.code}
+                  className={`flex flex-wrap items-baseline justify-between gap-3 border-2 p-4 ${
+                    used ? "border-ink/40 bg-court/40 text-ink/60" : "border-ink"
+                  }`}
+                >
+                  <span className="font-display text-2xl tracking-wide">{c.code}</span>
+                  <span className="text-lg">
+                    {spent
+                      ? "Used - thank you"
+                      : !c.active
+                        ? "No longer active"
+                        : expired
+                          ? `Expired ${formatDateLong(c.expires_at!)}`
+                          : c.expires_at
+                            ? `Good until ${formatDateLong(c.expires_at)}`
+                            : "No expiry"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {liveGiftCodes.length > 0 && (
+            <p className="mt-4 text-lg text-ink/70">
+              {liveGiftCodes.length} of {giftCodes.length} still to give away.
+              {liveGiftCodes.some((c) => c.new_players_only) &&
+                " They only work for someone the club has not registered before - that is the point of them."}
+            </p>
+          )}
+        </section>
+      )}
+
+      <section className="mt-8 rounded-xl border-2 border-ink p-5">
+        <h2 className="font-display text-2xl uppercase">Your details</h2>
+        <p className="mt-3 text-lg">
+          {savedDetails
+            ? "Saved. Every booking form you open starts with these answers, and you can change any of them before you pay."
+            : "Save your name, phone, date of birth, skill level and emergency contact once, and every booking form opens already filled in."}
+        </p>
+        <Link
+          href="/account/details"
+          className="mt-5 inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-court"
+        >
+          {savedDetails ? "Change my details" : "Save my details"}
+        </Link>
+      </section>
+
       <section className="mt-8 rounded-xl border-2 border-ink p-5">
         <h2 className="font-display text-2xl uppercase">Appearing on session pages</h2>
         <p className="mt-3 text-lg">

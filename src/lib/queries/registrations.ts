@@ -23,6 +23,7 @@ import {
   resolveDropinCode,
 } from "@/lib/queries/dropin-codes";
 import { formatTime } from "@/lib/queries/locations";
+import { grantPromoCodes, purchasedKindFor } from "@/lib/queries/promotions";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate, releaseHold } from "@/lib/queries/holds";
 import type {
@@ -53,6 +54,7 @@ const REG_COLS = `CAST(id AS CHAR) AS id,
   amountCents AS amount_cents, paymentMethod AS payment_method, status,
   stripeCheckoutId AS stripe_checkout_id, etransferRef AS etransfer_ref,
   heardAbout AS heard_about, city, postalCode AS postal_code,
+  waiverAcceptedAt AS waiver_accepted_at,
   createdAt AS created_at`;
 
 export async function getRegistrationById(id: string): Promise<Registration | null> {
@@ -76,6 +78,19 @@ export async function getRegistrationByConfirmationToken(
 export interface InsertOptions {
   method: PaymentMethod;
   status: RegistrationStatus;
+  /**
+   * Whether this registrant genuinely accepted the waiver and media consent.
+   *
+   * `input.waiverAccepted` cannot answer this: validation refuses a
+   * registration without it, so every caller has to pass true whether or not
+   * anyone ever saw the waiver, and the CSV importer did exactly that. This is
+   * the honest answer, and it is required rather than defaulted - a consent
+   * record that defaults to "yes" is the bug this replaces.
+   *
+   * True writes an acceptance timestamp. False leaves it NULL, and the admin
+   * registrations list can then find everyone who still owes one.
+   */
+  waiverOnFile: boolean;
   /**
    * The seat hold this booking is cashing in, when there is one. Admin and
    * import entry have none and are checked against whatever is genuinely free.
@@ -286,8 +301,8 @@ export async function insertRegistration(
     const res = await exec(
       `INSERT INTO dtl_registrations
          (confirmationToken, sessionId, priceOptionId, firstName, lastName, email, phone, dob, ageBracket,
-          skillLevel, amountCents, paymentMethod, status, etransferRef, heardAbout, city)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          skillLevel, amountCents, paymentMethod, status, etransferRef, heardAbout, city, waiverAcceptedAt)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         confirmationToken,
         input.sessionId,
@@ -305,6 +320,7 @@ export async function insertRegistration(
         etransferRef,
         input.heardAbout ?? "",
         (input.city ?? "").trim(),
+        opts.waiverOnFile ? new Date() : null,
       ]
     );
     insertedId = String(res.insertId);
@@ -464,6 +480,35 @@ export async function sendRegistrationEmails(registration: Registration): Promis
 }
 
 /**
+ * Records that a registrant has now accepted the waiver and media consent.
+ *
+ * Until this existed the column was written in exactly one place - the INSERT
+ * in insertRegistration - so a row that started life without an acceptance
+ * could never gain one. That made the "no waiver on file" count on the admin
+ * list permanent by construction: the whole CSV-imported roster sat in it, the
+ * banner could not be cleared by any action in the product, and staff learn
+ * fast to ignore a compliance warning that never goes away.
+ *
+ * The acceptance itself happens off the site - Lillian emails the terms and
+ * the member replies, or signs at the door - so this is staff attesting that it
+ * happened, and the caller logs who attested.
+ *
+ * Deliberately `AND waiverAcceptedAt IS NULL`: the first acceptance is the
+ * truthful one and a second click must not quietly restamp it with today's
+ * date. Returns false when there was nothing to change, so the caller can say
+ * so rather than claiming a record it did not write.
+ */
+export async function recordWaiverAcceptance(registrationId: string): Promise<boolean> {
+  const res = await exec(
+    `UPDATE dtl_registrations
+        SET waiverAcceptedAt = UTC_TIMESTAMP()
+      WHERE id = ? AND waiverAcceptedAt IS NULL`,
+    [registrationId]
+  );
+  return (res.affectedRows ?? 0) > 0;
+}
+
+/**
  * Move a pending registration to paid and send its confirmation.
  *
  * The `status = 'pending_payment'` guard is what makes this safe to call more
@@ -486,6 +531,22 @@ export async function markRegistrationPaid(registrationId: string): Promise<bool
 
   const reg = await getRegistrationById(registrationId);
   if (!reg) return true;
+
+  // A bundle purchase may earn the buyer codes to hand out. Here rather than in
+  // the Stripe webhook because this is the one place a booking becomes paid -
+  // the webhook, the confirmation page reconciling the same checkout, and a
+  // staff "Mark paid" all arrive through it. grantPromoCodes() retries its
+  // atomic write and never throws because the money is in either way.
+  const kind = await purchasedKindFor(reg.price_option_id);
+  if (kind) {
+    await grantPromoCodes({
+      registrationId,
+      email: reg.email,
+      purchasedKind: kind,
+      today: todayToronto(),
+    });
+  }
+
   try {
     await sendRegistrationEmails(reg);
   } catch (e) {

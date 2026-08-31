@@ -127,7 +127,7 @@ export function DateCalendar({
                 />
               )}
               {tile.available && tile.spotsLeft <= 5 && (
-                <span className="text-[11px] font-normal">{tile.spotsLeft} left</span>
+                <span className="text-[0.6875rem] font-normal">{tile.spotsLeft} left</span>
               )}
             </button>
           );

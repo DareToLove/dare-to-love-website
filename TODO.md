@@ -11,6 +11,18 @@ exists, with every column they add.
 
 ## Before the next deploy
 
+- [ ] **Apply `supabase/migrations/0034_waiver_consent_record.sql` before
+      deploying the code that reads it.** It adds `dtl_registrations.
+      waiverAcceptedAt`, which the registration insert, the admin registrations
+      list and the CSV export all now select. A deploy that lands first takes
+      registration and the admin roster down with `ER_BAD_FIELD_ERROR`.
+      `npm run migrate -- 0034_waiver_consent_record.sql --dry-run` first.
+- [ ] After it is applied: Admin → Registrations shows how many registrants
+      have no waiver or media consent on file (imported rows, mostly). They
+      have to be sent the terms, waiver and media consent and have to accept
+      before they play — Lillian, 2026-08-29. Nothing here sends that request
+      yet; the list and the CSV export of it are the tooling that exists.
+
 - [ ] Create the ambassador accounts in Supabase - Authentication → Add user,
       then `insert into profiles (user_id, role) values ('<uuid>', 'ambassador')`
       - using the same addresses named at Admin → Ambassadors. The two join up
@@ -37,9 +49,19 @@ exists, with every column they add.
 Every key is listed in `.env.example`; these are the ones that are not simply a
 service credential.
 
-- [ ] `DTL_MEMBERSHIP_EXPIRES_AT` — needs the club's answer first: does the
-      membership run to December 2026 or June 2027? The same value has to go
-      into PKLball+, or the two apps will tell one member two different dates.
+- [ ] `DTL_MEMBERSHIP_TERM_MONTHS=6` in both projects, and
+      `DTL_MEMBERSHIP_EXPIRES_AT` **cleared** in both. The club answered on
+      2026-08-29: neither December 2026 nor June 2027 — six months from each
+      member's own registration date, ongoing, with no cutoff for earning one.
+      The code on both sides now rolls per member and only falls back to a
+      shared date when `DTL_MEMBERSHIP_EXPIRES_AT` is set, so leaving the old
+      value in place would silently keep the old behaviour and contradict what
+      the confirmation email says.
+- [ ] The membership sync's qualifying window (`DTL_MEMBERSHIP_SEASON_START` /
+      `_SEASON_END` in PKLball+, defaulting to calendar 2026) still cuts off
+      who *earns* a membership at the end of 2026. The club said earning it is
+      ongoing, so that window needs widening before January — decide whether to
+      push the end date out or drop the filter, and set it in PKLball+.
 - [ ] `PKL_WEBHOOK_SECRET`, `PKL_PREFILL_URL`, `PKL_DROPIN_START_URL` — the
       PKLball+ integration. Run one sync against Aiven afterwards and read back
       the logged payment and price-kind values before trusting it.

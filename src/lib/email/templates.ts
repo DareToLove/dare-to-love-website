@@ -1,4 +1,5 @@
 import type { Registration } from "@/lib/db/types";
+import { CLUB_SMS } from "@/lib/seo";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { membershipOffer, type MembershipOffer } from "@/lib/pkl-membership";
 
@@ -45,11 +46,11 @@ const sisterSite = `
  * that identifies them, and both ways in - the website and the app.
  *
  * The end date is deliberately not written into this copy. It comes from
- * `membershipOffer()`, which reads `DTL_MEMBERSHIP_EXPIRES_AT` and defaults to
- * the conservative end of 2026, because the club has been asked whether the
- * offer runs to December 2026 or June 2027 and has not answered. When they do,
- * it is one environment variable on both sites, not an edit to an email
- * template that has already gone out to people.
+ * `membershipOffer()`, which counts six months from this member's own
+ * registration - the club's decision of 2026-08-29 - or honours
+ * `DTL_MEMBERSHIP_EXPIRES_AT` when an operator has pinned every membership to
+ * one date. Either way it is configuration on both sites, not an edit to an
+ * email template that has already gone out to people.
  *
  * Claiming works on the email address, not the code: PKLball+ matches
  * qualifying DTL registrations by address and applies the membership once that
@@ -114,7 +115,7 @@ export function confirmationHtml(
   reg: Registration,
   s: SessionSummary,
   redeemed: RedeemedCode | null = null,
-  offer: MembershipOffer = membershipOffer(reg.email)
+  offer: MembershipOffer = membershipOffer(reg.email, reg.created_at)
 ): string {
   return wrap(`
   <h2>You're registered, ${esc(reg.first_name)}!</h2>
@@ -378,4 +379,51 @@ export function membershipPaymentFailedHtml(firstName: string, site: string): st
   <p>Updating the card sorts it out. If you would rather stop instead, you can opt
   out on the same page and you will not be charged again.</p>
   ${accountLink(site)}`);
+}
+
+export interface ContactInquirySummary {
+  name: string;
+  email: string;
+  phone: string;
+  topic: string;
+  message: string;
+  /** What the site promises on the contact page, passed in so it is written once. */
+  responseTime: string;
+}
+
+/**
+ * The visitor's own copy, deliberately carrying none of what they typed.
+ *
+ * Nothing verifies that the address on the form belongs to the person filling
+ * it in, and this email leaves the club's Resend-verified domain. Echoing the
+ * submitted message back would turn a contact form into an open relay: anyone
+ * could address 2000 characters of their own text to any inbox, signed by
+ * daretolovesports.ca, and the club would wear the domain reputation for it.
+ * The rate limit is a brake on volume, not a fix for that - it fails open by
+ * design, and a whole gym shares one address.
+ *
+ * So the receipt confirms only facts the club chose: that a message arrived,
+ * which topic was picked (a value from a fixed list, never free text), and
+ * when to expect an answer. The club's own copy below carries the full text.
+ */
+export function contactReceivedHtml(c: ContactInquirySummary): string {
+  return wrap(`
+  <h2>Thanks, ${esc(c.name)} - we have your message</h2>
+  <p>Your question about <strong>${esc(c.topic)}</strong> is with the club.</p>
+  <p>We reply to everything within <strong>${esc(c.responseTime)}</strong>. If it is urgent,
+  text the club at <strong>${CLUB_SMS}</strong> - that number receives text messages only.</p>
+  <p>No need to send it again - a second copy just puts you further down the same list.</p>`);
+}
+
+/** The club's copy. Reply-to on the send is the club inbox, so the visitor's
+ *  address is stated in the body where staff can see and copy it. */
+export function adminNewContactHtml(c: ContactInquirySummary): string {
+  return wrap(`
+  <h2>New question: ${esc(c.topic)}</h2>
+  <p><strong>${esc(c.name)}</strong><br/>
+  ${esc(c.email)}${c.phone ? ` &middot; ${esc(c.phone)}` : ""}</p>
+  <p style="margin-top: 16px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    ${esc(c.message).replace(/\n/g, "<br/>")}
+  </p>
+  <p>Promised turnaround: ${esc(c.responseTime)}.</p>`);
 }

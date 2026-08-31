@@ -5,10 +5,12 @@ import { signOut } from "@/lib/auth-actions";
 const NAV = [
   { href: "/admin", label: "Today" },
   { href: "/admin/calendar", label: "Calendar" },
+  { href: "/admin/venues/new", label: "Add a venue" },
   { href: "/admin/registrations", label: "Registrations" },
   { href: "/admin/members", label: "Members" },
   { href: "/admin/codes", label: "Codes" },
   { href: "/admin/promos", label: "Promos" },
+  { href: "/admin/campaigns", label: "Campaigns" },
   { href: "/admin/import", label: "Import" },
   { href: "/admin/coaches", label: "Coaches" },
   { href: "/admin/ambassadors", label: "Ambassadors" },
@@ -22,7 +24,7 @@ const NAV = [
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireRole("admin");
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
+    <div className="min-h-dvh flex flex-col lg:flex-row">
       <aside className="bg-ink text-white lg:w-56 shrink-0 no-print">
         <div className="p-4 font-display text-xl uppercase">DTL Admin</div>
         <nav className="flex lg:flex-col flex-wrap gap-1 px-2 pb-4" aria-label="Admin">

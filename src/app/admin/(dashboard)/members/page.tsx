@@ -43,7 +43,7 @@ export default async function MembersPage({
       </form>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-3xl border-2 border-ink">
+        <table className="w-full min-w-3xl tabular-nums border-2 border-ink">
           <thead>
             <tr>
               {[

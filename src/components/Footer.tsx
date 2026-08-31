@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { CLUB_EMAIL, CLUB_SMS, CLUB_SMS_E164, RESPONSE_TIME } from "@/lib/seo";
 
 const linkClass = "text-white/80 underline-offset-4 hover:text-white hover:underline";
 
@@ -28,6 +29,7 @@ export function Footer() {
           <h2 className="font-display text-lg uppercase text-sun">Club</h2>
           <ul className="mt-4 space-y-3">
             <li><Link href="/who-we-are" className={linkClass}>Our Story</Link></li>
+            <li><Link href="/faq" className={linkClass}>Common Questions</Link></li>
             <li><Link href="/volunteer" className={linkClass}>Volunteer</Link></li>
             {/* PARTNERS PAGE OFF
             <li><Link href="/partners" className={linkClass}>Partners</Link></li>
@@ -39,9 +41,11 @@ export function Footer() {
         <div>
           <h2 className="font-display text-lg uppercase text-sun">Get in touch</h2>
           <ul className="mt-4 space-y-3 text-white/80">
-            <li><a href="mailto:daretolovesportsclub@yahoo.com" className={linkClass}>Email the club</a></li>
-            <li><a href="sms:4167129992" className={linkClass}>Text 416-712-9992</a></li>
+            <li><Link href="/contact" className={linkClass}>Send us a message</Link></li>
+            <li><a href={`mailto:${CLUB_EMAIL}`} className={linkClass}>Email the club</a></li>
+            <li><a href={`sms:${CLUB_SMS_E164}`} className={linkClass}>Text {CLUB_SMS}</a></li>
             <li className="text-sm">Text messages only</li>
+            <li className="text-sm font-bold text-sun">We reply within {RESPONSE_TIME}</li>
           </ul>
           <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2">
             <a href="https://www.facebook.com/daretolovesports/" className={linkClass}>Facebook</a>

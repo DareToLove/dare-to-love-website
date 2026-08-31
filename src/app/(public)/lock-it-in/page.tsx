@@ -19,6 +19,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import type { Metadata } from "next";
+import { CLUB_EMAIL } from "@/lib/club";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/Button";
 import { LockInCountdown } from "@/components/LockInCountdown";
@@ -51,7 +52,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const DEADLINE_LABEL = "Saturday, August 15, 2026 at 11:00 am";
-const CLUB_EMAIL = "daretolovesportsclub@yahoo.com";
+
 
 const INCLUDED = [
   "Structured daily camp programming from 9:00 am through your selected end time",
@@ -297,7 +298,7 @@ export async function LockItInPageSidelined({
           </div>
 
           <div className="mt-8 hidden overflow-x-auto lg:block">
-            <table className="w-full border-collapse border-2 border-ink bg-white text-lg">
+            <table className="w-full border-collapse tabular-nums border-2 border-ink bg-white text-lg">
               <caption className="sr-only">
                 2027 summer camp lock-in rates against the regular 2027 rates, before and after HST
               </caption>
@@ -362,7 +363,7 @@ export async function LockItInPageSidelined({
           </p>
 
           <div className="mt-8 rounded-xl border-2 border-ink bg-brand-tint p-6">
-            <h3 className="font-display text-2xl uppercase leading-none">
+            <h3 className="font-display text-2xl uppercase leading-[1.05]">
               Early drop-off, 8:00–9:00 am
             </h3>
             <p className="mt-3 text-lg">
@@ -437,7 +438,7 @@ export async function LockItInPageSidelined({
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-2">
           <div>
             <p className="eyebrow text-brand">Why families choose DARE to LOVE</p>
-            <h2 className="mt-3 font-display text-4xl uppercase leading-none">
+            <h2 className="mt-3 font-display text-4xl uppercase leading-[1.05]">
               A full day, built on purpose
             </h2>
             <ul className="mt-6 space-y-2 text-xl">
@@ -470,7 +471,7 @@ export async function LockItInPageSidelined({
       <section className="court-grid px-4 py-14 sm:px-8">
         <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-3">
           <div className="rounded-xl border-2 border-ink bg-white p-6">
-            <h2 className="font-display text-2xl uppercase leading-none">
+            <h2 className="font-display text-2xl uppercase leading-[1.05]">
               2027 location &amp; facility plan
             </h2>
             <p className="mt-3 text-lg">
@@ -480,7 +481,7 @@ export async function LockItInPageSidelined({
             </p>
           </div>
           <div className="rounded-xl border-2 border-ink bg-white p-6">
-            <h2 className="font-display text-2xl uppercase leading-none">
+            <h2 className="font-display text-2xl uppercase leading-[1.05]">
               Faith, character &amp; leadership
             </h2>
             <p className="mt-3 text-lg">
@@ -505,7 +506,7 @@ export async function LockItInPageSidelined({
       <section className="px-4 py-14 sm:px-8">
         <div className="mx-auto max-w-4xl">
           <p className="eyebrow text-brand">Before you send payment</p>
-          <h2 className="mt-3 font-display text-4xl uppercase leading-none">
+          <h2 className="mt-3 font-display text-4xl uppercase leading-[1.05]">
             Important registration information
           </h2>
           <ul className="mt-6 space-y-2 text-lg">
@@ -519,7 +520,7 @@ export async function LockItInPageSidelined({
             ))}
           </ul>
 
-          <h2 className="mt-12 font-display text-4xl uppercase leading-none">
+          <h2 className="mt-12 font-display text-4xl uppercase leading-[1.05]">
             Refund, cancellation &amp; program change policy
           </h2>
           <ol className="mt-6 space-y-5">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   initialPrefill,
+  mergeDefaults,
   peopleOnEmail,
   prefillIsComplete,
   prefillFrom,
@@ -293,5 +294,35 @@ describe("summaryLines", () => {
     });
 
     expect(summaryLines(filled).emergency).toBeNull();
+  });
+});
+
+describe("mergeDefaults", () => {
+  it("prefers the details saved on this site over PKLball+'s older copy", () => {
+    const merged = mergeDefaults(
+      { phone: "905-555-0100", city: "Brampton" },
+      { phone: "416-555-0199", city: "Toronto", skillLevel: "3.0" }
+    );
+
+    expect(merged).toEqual({ phone: "905-555-0100", city: "Brampton", skillLevel: "3.0" });
+  });
+
+  it("lets a blank saved field fall through rather than shadowing an answer", () => {
+    expect(mergeDefaults({ city: "  " }, { city: "Toronto" })).toEqual({ city: "Toronto" });
+  });
+
+  it("keeps whichever side exists when the other does not", () => {
+    expect(mergeDefaults(null, { city: "Toronto" })).toEqual({ city: "Toronto" });
+    expect(mergeDefaults({ city: "Brampton" }, null)).toEqual({ city: "Brampton" });
+    expect(mergeDefaults(null, null)).toBeNull();
+  });
+
+  it("still loses to a booking taken here, which is the newest thing they typed", () => {
+    const opening = initialPrefill({
+      people: peopleOnEmail([booking()]),
+      defaults: mergeDefaults({ city: "Saved City" }, { city: "PKL City" }),
+    });
+
+    expect(opening.city).toBe("Brampton");
   });
 });

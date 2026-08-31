@@ -9,6 +9,7 @@ import {
 import { getRegistrationById, sessionSummaryFor } from "@/lib/queries/registrations";
 import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
 import { releasePromoForRegistration } from "@/lib/queries/promo-codes";
+import { runStripePendingSweep, type StripeSweepResult } from "@/lib/queries/stripe-sweep";
 import { sendEmail } from "@/lib/email/send";
 import { paymentReminderHtml } from "@/lib/email/templates";
 import { inSendWindow, shouldRemind } from "@/lib/reminders";
@@ -20,6 +21,12 @@ export interface ReminderSweepResult {
   skipped: string[];
   /** Set when the sweep bailed before looking at anyone. */
   skippedReason?: string;
+  /**
+   * What happened to abandoned card bookings. Separate from `expired`, which
+   * has always meant unpaid e-transfers, so the two are not confused in the
+   * cron log.
+   */
+  stripe: StripeSweepResult;
 }
 
 /**
@@ -32,6 +39,18 @@ export interface ReminderSweepResult {
 export async function runPaymentReminderSweep(now: Date = new Date()): Promise<ReminderSweepResult> {
   const skipped: string[] = [];
   const expired = await expireStaleEtransferRegistrations();
+
+  /**
+   * Card bookings started and never finished.
+   *
+   * Runs before the code cleanup below, so anything this cancels has its
+   * reserved drop-in and promo uses handed back in the same pass rather than a
+   * day later. Until this existed, an abandoned card checkout held its code
+   * uses for good whenever Stripe's expiry webhook did not arrive - which for a
+   * bundler campaign handing out hundreds of five-use codes is a promotion that
+   * quietly stops working.
+   */
+  const stripe = await runStripePendingSweep();
   const codeCleanup = await getCancelledRegistrationsWithReservedCodes();
   for (const registrationId of codeCleanup) {
     try {
@@ -44,7 +63,7 @@ export async function runPaymentReminderSweep(now: Date = new Date()): Promise<R
   }
 
   if (!inSendWindow(now)) {
-    return { found: 0, sent: 0, expired, skipped, skippedReason: "outside send window" };
+    return { found: 0, sent: 0, expired, skipped, stripe, skippedReason: "outside send window" };
   }
 
   const candidates = (await getReminderCandidates()).filter((c) => shouldRemind(c, now));
@@ -82,5 +101,5 @@ export async function runPaymentReminderSweep(now: Date = new Date()): Promise<R
     }
   }
 
-  return { found: candidates.length, sent, expired, skipped };
+  return { found: candidates.length, sent, expired, skipped, stripe };
 }

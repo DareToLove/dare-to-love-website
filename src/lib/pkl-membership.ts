@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { normalizeEmail } from "@/lib/member-key";
+import { todayToronto, torontoDateOf } from "@/lib/dates";
 
 /**
  * The free PKLball+ membership that comes with a DARE to LOVE registration.
@@ -22,14 +23,23 @@ import { normalizeEmail } from "@/lib/member-key";
  */
 
 /**
- * The end date used when nothing is configured.
+ * How many months the membership runs for, when it is not pinned to a date.
  *
- * The club has been asked whether the membership runs to the end of 2026 or
- * through the 2026/27 season ending June 2027, and has not answered. Until they
- * do, the conservative reading wins: promising less and extending later is a
- * pleasant surprise, promising more and pulling it back is a broken promise in
- * writing. Set `DTL_MEMBERSHIP_EXPIRES_AT` when the answer arrives - the same
- * value PKLball+ reads, so one decision configures both sides.
+ * The club settled this on 2026-08-29: six months from the member's own
+ * registration, ongoing, rather than a shared cutoff. PKLball+ grants on the
+ * same rule (`server/dtlMembershipTerm.ts` there, default six), so
+ * `DTL_MEMBERSHIP_TERM_MONTHS` has to carry the same value on both sides or the
+ * email will promise a date the sister app does not honour.
+ */
+export const DEFAULT_TERM_MONTHS = 6;
+
+/**
+ * The end date used when `DTL_MEMBERSHIP_EXPIRES_AT` is set but unreadable, so
+ * a typo in an environment variable renders a date rather than a blank.
+ *
+ * It is deliberately NOT the fallback for a missing registration date any
+ * more: a fixed date in the past is a promise that was already broken when it
+ * was made. See membershipEndForRegistration().
  */
 export const DEFAULT_MEMBERSHIP_END = "2026-12-31";
 
@@ -63,6 +73,61 @@ export function membershipEndDate(env: Env = process.env): string {
     return DEFAULT_MEMBERSHIP_END;
   }
   return iso;
+}
+
+/** `DTL_MEMBERSHIP_TERM_MONTHS`, or six. Anything unusable falls back. */
+export function membershipTermMonths(env: Env = process.env): number {
+  const months = Number((env.DTL_MEMBERSHIP_TERM_MONTHS ?? "").trim());
+  if (!Number.isInteger(months) || months < 1 || months > 120) return DEFAULT_TERM_MONTHS;
+  return months;
+}
+
+/**
+ * `iso` plus `months`, as a calendar date.
+ *
+ * The member registered on a day and the membership runs from that day, so this
+ * is date arithmetic, not timestamp arithmetic. A day-of-month that does not
+ * exist in the target month - 31 August plus six months - clamps to that
+ * month's last day rather than rolling into the next one, which matches
+ * `addMonthsUtc()` in PKLball+ so the two sides name the same date.
+ */
+export function addMonths(iso: string, months: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return DEFAULT_MEMBERSHIP_END;
+  const year = Number(m[1]);
+  const monthIndex = Number(m[2]) - 1 + months;
+  const day = Number(m[3]);
+  const lastDayOfTarget = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const end = new Date(Date.UTC(year, monthIndex, Math.min(day, lastDayOfTarget)));
+  if (Number.isNaN(end.getTime())) return DEFAULT_MEMBERSHIP_END;
+  return end.toISOString().slice(0, 10);
+}
+
+/**
+ * When this member's membership ends: six months from the day they registered,
+ * unless the operator has pinned every membership to one date.
+ *
+ * The day is the *Toronto* day. `createdAt` is stored UTC (the pool runs on
+ * `timezone: "Z"`), so taking the first ten characters of it dates every
+ * registration made after about 8pm to the following day - and PKLball+,
+ * counting the same term from its own reading of the date, would name a
+ * different end. Hence torontoDateOf().
+ *
+ * An unreadable timestamp counts from today rather than from a fixed date.
+ * A constant floor was worse than it looked: the moment the calendar passes
+ * it, the fallback promises a membership that expired before the email
+ * arrived. Today plus the term is at worst a day generous and is never a date
+ * in the past.
+ *
+ * @param registeredAt the registration's `created_at`, as stored
+ */
+export function membershipEndForRegistration(
+  registeredAt: string | null | undefined,
+  env: Env = process.env
+): string {
+  if ((env.DTL_MEMBERSHIP_EXPIRES_AT ?? "").trim()) return membershipEndDate(env);
+  const iso = torontoDateOf(registeredAt) ?? todayToronto();
+  return addMonths(iso, membershipTermMonths(env));
 }
 
 /** "December 31, 2026" - how the date reads inside a sentence in an email. */
@@ -137,11 +202,17 @@ export interface MembershipOffer {
   app: AppLinks;
 }
 
+/**
+ * `registeredAt` is required on purpose. With a default, a call site that
+ * forgot it still compiled and quietly produced a date counted from the wrong
+ * day - the kind of mistake that only shows up in a member's inbox.
+ */
 export function membershipOffer(
   email: string,
+  registeredAt: string | null | undefined,
   env: Env = process.env
 ): MembershipOffer {
-  const endDate = membershipEndDate(env);
+  const endDate = membershipEndForRegistration(registeredAt, env);
   return {
     code: membershipCode(email),
     email: normalizeEmail(email),

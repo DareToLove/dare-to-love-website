@@ -14,6 +14,8 @@ import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/
 import type { CourtInfo } from "@/components/BookingSummary";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
 import { currentPlayer } from "@/lib/auth";
+import { getPlayerProfile } from "@/lib/queries/player-profile";
+import type { PrefillDefaults } from "@/lib/player-prefill";
 import { getPeopleForEmail } from "@/lib/queries/players";
 import { pklFailureMessage, prefillDefaultsFrom, type PklPrefillDefaults } from "@/lib/pkl-prefill";
 import { exchangePklToken, pklPrefillConfigured } from "@/lib/pkl-prefill-server";
@@ -218,6 +220,24 @@ export default async function RegisterPage({
   }
 
   /**
+   * The details the player saved on their own account, filling whatever their
+   * past bookings and PKLball+ leave empty.
+   *
+   * Ranked above PKLball+ and below a booking taken here: this is what they
+   * typed on this site, where PKLball+ holds another club's copy that may be
+   * older, and a booking here is newer than both. Read defensively - the form
+   * has to open whether or not this answers.
+   */
+  let savedDefaults: PrefillDefaults | null = null;
+  if (player?.email) {
+    try {
+      savedDefaults = await getPlayerProfile(player.email);
+    } catch (error) {
+      console.warn("saved details unavailable for prefill", String(error));
+    }
+  }
+
+  /**
    * Who else is booked, for a signed-in member only.
    *
    * The gate is the whole privacy argument. This page is public, and /privacy
@@ -359,6 +379,7 @@ export default async function RegisterPage({
             accountEmail={player?.email ?? null}
             people={people}
             pklDefaults={pklDefaults}
+            savedDefaults={savedDefaults}
           />
         ) : (
           <p className="rounded-xl border-2 border-ink bg-court p-6 text-xl">

@@ -53,6 +53,14 @@ export interface NightRosterEntry {
   registration_id: string;
   first_name: string;
   last_name: string;
+  /**
+   * What they bought. A season or session package is a bundler holding a seat
+   * for the whole window; 'dropin' is one night. The night list prints the two
+   * as separate blocks, so it needs the distinction the roster used to drop.
+   */
+  kind: "season" | "session" | "dropin";
+  /** When the booking was taken - the order each block of the list is written in. */
+  created_at: string;
   /** 'pending_payment' | 'paid' - cancelled bookings never reach here. */
   status: string;
   payment_method: string;
@@ -69,6 +77,7 @@ interface RawEntry extends BookingCoverage {
   registration_id: number;
   first_name: string;
   last_name: string;
+  created_at: string;
   status: string;
   payment_method: string;
   rsvp: RsvpResponse | null;
@@ -89,7 +98,7 @@ export async function getNightRoster(
 ): Promise<NightRosterEntry[]> {
   const rows = await q<RawEntry>(
     `SELECT r.id AS registration_id, r.firstName AS first_name, r.lastName AS last_name,
-            r.status, r.paymentMethod AS payment_method,
+            r.status, r.paymentMethod AS payment_method, r.createdAt AS created_at,
             po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
             GROUP_CONCAT(rd.sessionDateId) AS date_ids,
             rsvp.response AS rsvp, mark.present AS present
@@ -111,12 +120,30 @@ export async function getNightRoster(
       registration_id: String(row.registration_id),
       first_name: row.first_name,
       last_name: row.last_name,
+      kind: row.kind === "dropin" ? "dropin" : row.kind === "session" ? "session" : "season",
+      created_at: String(row.created_at),
       status: row.status,
       payment_method: row.payment_method,
       rsvp: row.rsvp,
       // MySQL hands TINYINT(1) back as 0/1, and a missing row back as null.
       present: row.present === null ? null : Boolean(row.present),
     }));
+}
+
+/**
+ * What a drop-in costs on this session, in cents, or null when it does not sell
+ * drop-ins. The night list quotes it in the line asking for an e-transfer.
+ */
+export async function dropInPriceCents(sessionId: string): Promise<number | null> {
+  const row = await one<{ amount_cents: number }>(
+    `SELECT amountCents AS amount_cents
+       FROM dtl_price_options
+      WHERE sessionId = ? AND kind = 'dropin'
+      ORDER BY amountCents
+      LIMIT 1`,
+    [sessionId]
+  );
+  return row?.amount_cents ?? null;
 }
 
 export interface PlayerNight {

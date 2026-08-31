@@ -62,7 +62,7 @@ export function PageHero({
               className="object-cover"
               sizes="(min-width: 1024px) 60vw, 100vw"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-night via-night/15 to-transparent lg:block" />
+            <div className="absolute inset-0 bg-linear-to-r from-night via-night/15 to-transparent lg:block" />
           </div>
         ) : (
           <div className="court-grid relative hidden overflow-hidden bg-brand lg:block">

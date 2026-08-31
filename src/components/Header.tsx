@@ -14,6 +14,7 @@ const NAV = [
   { href: "/who-we-are", label: "Our Story" },
   { href: "/volunteer", label: "Volunteer" },
   // PARTNERS PAGE OFF - { href: "/partners", label: "Partners" },
+  { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ];
 

@@ -80,6 +80,16 @@ export const RATE_LIMITS = {
 
   /** Partner-application autosave: one write every few keystrokes, by design. */
   draftAutosave: { name: "draft.autosave", limit: 60, windowSeconds: 10 * MINUTE },
+
+  /**
+   * The contact form. Every submission sends two emails from the club's own
+   * verified domain, so an unbounded loop is a way to spend the club's Resend
+   * quota and get that domain a spam reputation it did not earn. Ten an hour
+   * is far past a real person with several questions and nowhere near useful
+   * to a script - and, like the others, it shares an address with everyone
+   * else on the gym wi-fi, so it is not set tight.
+   */
+  contactForm: { name: "contact.submit", limit: 10, windowSeconds: 60 * MINUTE },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 /**

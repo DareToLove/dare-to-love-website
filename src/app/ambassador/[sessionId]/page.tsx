@@ -4,7 +4,11 @@ import { notFound } from "next/navigation";
 import { requireAmbassadorFor } from "@/lib/auth";
 import { getAmbassadorSessions } from "@/lib/queries/ambassadors";
 import { getAllowlist, getSessionAccess } from "@/lib/queries/session-access";
-import { getNightRoster, getSessionNights } from "@/lib/queries/night-roster";
+import { dropInPriceCents, getNightRoster, getSessionNights } from "@/lib/queries/night-roster";
+import { NightList } from "@/components/NightList";
+import { buildNightList, nightListHeading, nightListIsOpen } from "@/lib/night-list";
+import { CLUB_EMAIL } from "@/lib/club";
+import { formatMoney } from "@/lib/money";
 import {
   attendanceLabel,
   expectedLabel,
@@ -56,6 +60,17 @@ export default async function AmbassadorSessionPage({
   const selected = nights.find((n) => n.id === date) ?? nights[0] ?? null;
   const roster = selected ? await getNightRoster(sessionId, selected) : [];
   const summary = summariseNight(roster);
+
+  /**
+   * The WhatsApp list, seven days out.
+   *
+   * Not shown earlier because that is when the club has always sent it, and a
+   * list posted a fortnight ahead is a list people stop re-reading. See
+   * src/lib/night-list.ts for every rule it is built by.
+   */
+  const listIsOpen = selected ? nightListIsOpen(selected.play_date, todayToronto()) : false;
+  const nightList = listIsOpen ? buildNightList(roster, session.capacity) : null;
+  const dropInCents = listIsOpen ? await dropInPriceCents(sessionId) : null;
   const attendance = attendanceLabel(summary);
   const unpaid = unpaidLabel(summary);
 
@@ -115,6 +130,25 @@ export default async function AmbassadorSessionPage({
                     and mean opposite things. */}
                 {attendance && <p className="mt-1 text-lg">{attendance}</p>}
                 {unpaid && <p className="mt-1 text-lg font-bold text-brand">{unpaid}</p>}
+
+                {nightList && selected && (
+                  <NightList
+                    list={nightList}
+                    heading={nightListHeading({
+                      location: session.location_name,
+                      dayAndDate: formatDateLong(selected.play_date),
+                      time:
+                        selected.start_time && selected.end_time
+                          ? `${formatTime(selected.start_time)}-${formatTime(selected.end_time)}`
+                          : session.start_time && session.end_time
+                            ? `${formatTime(session.start_time)}-${formatTime(session.end_time)}`
+                            : null,
+                      capacity: session.capacity,
+                    })}
+                    dropInPrice={dropInCents === null ? "the drop-in fee" : formatMoney(dropInCents)}
+                    etransferTo={CLUB_EMAIL}
+                  />
+                )}
 
                 {roster.length === 0 ? (
                   <p className="mt-4 text-lg">Nobody is booked for this night yet.</p>

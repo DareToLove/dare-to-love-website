@@ -14,6 +14,7 @@ import { playerPasswordError } from "@/lib/player-password";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { setHiddenFromRosters } from "@/lib/queries/session-attendees";
 import { normalizeEmail } from "@/lib/member-key";
+import { savePlayerProfile } from "@/lib/queries/player-profile";
 import {
   clearRsvp,
   emailForRegistration,
@@ -79,6 +80,40 @@ export async function setPlayerPassword(formData: FormData) {
       : "player password set; other sessions ended",
   });
   redirect("/account?password=saved");
+}
+
+/**
+ * Save the details a player will not have to type into a booking form again.
+ *
+ * Stored against the signed-in address, never against an address posted in the
+ * form: the whole point is that this row seeds registration, and a form field
+ * would let anyone overwrite somebody else's defaults.
+ *
+ * Validation is deliberately thin. This is a convenience store, not a booking -
+ * registration still validates every field at submit with
+ * validateRegistrationInput(), so a half-answered profile costs a player nothing
+ * beyond a box they still have to fill in on the night they book. Refusing to
+ * save what they did give would be worse.
+ */
+export async function savePlayerDetails(formData: FormData) {
+  const player = await requireRole("player");
+  if (!player.email) redirect("/account");
+
+  const field = (name: string) => String(formData.get(name) ?? "");
+  await savePlayerProfile(player.email, {
+    firstName: field("firstName"),
+    lastName: field("lastName"),
+    phone: field("phone"),
+    dob: field("dob"),
+    skillLevel: field("skillLevel"),
+    city: field("city"),
+    emergencyName: field("emergencyName"),
+    emergencyPhone: field("emergencyPhone"),
+    emergencyRelationship: field("emergencyRelationship"),
+  });
+
+  revalidatePath("/account");
+  redirect("/account?details=saved");
 }
 
 /**

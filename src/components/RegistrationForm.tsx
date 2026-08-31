@@ -12,6 +12,7 @@ import { HEARD_ABOUT_OPTIONS } from "@/lib/intake";
 import { ALLERGIES_MAX, MEDICAL_NOTES_MAX } from "@/lib/registration-validate";
 import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } from "@/lib/waiver";
 import { formatDateLong } from "@/lib/dates";
+import { normalizeName } from "@/lib/member-key";
 import { formatMoney } from "@/lib/money";
 import { formatCardFeeNote } from "@/lib/tax";
 import { discountCents } from "@/lib/promo-code";
@@ -29,11 +30,13 @@ import { computeAmountCents } from "@/lib/pricing";
 import type { RegistrationField, RegistrationProblem } from "@/lib/registration-validate";
 import {
   initialPrefill,
+  mergeDefaults,
   prefillFrom,
   prefillIsComplete,
   summaryLines,
   type InitialPrefill,
   type Person,
+  type PrefillDefaults,
 } from "@/lib/player-prefill";
 import type { PklPrefillDefaults } from "@/lib/pkl-prefill";
 
@@ -116,6 +119,7 @@ export function RegistrationForm({
   accountEmail = null,
   people = [],
   pklDefaults = null,
+  savedDefaults = null,
   initialDates = [],
   initialPriceId,
   gateToken = null,
@@ -152,6 +156,12 @@ export function RegistrationForm({
    */
   pklDefaults?: PklPrefillDefaults | null;
   /**
+   * What the player saved on their own account here. Ranked above PKLball+,
+   * which is another club's copy of the same answers and may be older, and
+   * below a booking taken here, which is newer than both.
+   */
+  savedDefaults?: PrefillDefaults | null;
+  /**
    * Nights already picked when the form opens - the one a player tapped on the
    * season calendar. Only a selection: no seat is held until they touch the
    * form themselves, so a page opened and abandoned costs nobody a spot.
@@ -168,7 +178,11 @@ export function RegistrationForm({
   // covers whatever that booking left blank. Read once, as the starting value
   // of ordinary inputs: nothing below is fixed, and what they submit is what
   // is stored.
-  const opening = initialPrefill({ people, defaults: pklDefaults, accountEmail });
+  const opening = initialPrefill({
+    people,
+    defaults: mergeDefaults(savedDefaults, pklDefaults),
+    accountEmail,
+  });
 
   const [priceId, setPriceId] = useState(initialPriceId ?? prices[0]?.id ?? "");
   const [selectedDates, setSelectedDates] = useState<string[]>(initialDates);
@@ -288,6 +302,39 @@ export function RegistrationForm({
   }
 
   /** "Someone else" leaves the form blank - exactly the guest experience. */
+  /**
+   * The household picker needs somebody to be "you".
+   *
+   * A member who has booked here before gets that from `people` - the distinct
+   * people seen on their address. A member who saved their details and has not
+   * booked yet has no such row, and without one the picker cannot appear at all,
+   * so their only way to book for a child is to overtype their own name. This
+   * stands in for the booking they have not made, using exactly the details they
+   * saved, so choosing between themselves and someone else works from the very
+   * first booking.
+   */
+  const selfPerson: Person | null = useMemo(() => {
+    if (people.length > 0 || !savedDefaults) return null;
+    const name = `${savedDefaults.firstName ?? ""} ${savedDefaults.lastName ?? ""}`.trim();
+    if (!name) return null;
+    return {
+      nameKey: normalizeName(name),
+      name,
+      phone: savedDefaults.phone ?? null,
+      dob: savedDefaults.dob ?? null,
+      skillLevel: savedDefaults.skillLevel ?? null,
+      city: savedDefaults.city ?? null,
+      emergencyName: savedDefaults.emergencyName ?? null,
+      emergencyPhone: savedDefaults.emergencyPhone ?? null,
+      emergencyRelationship: savedDefaults.emergencyRelationship ?? null,
+      // No booking, so no booking date. Nothing sorts this list of one.
+      lastRegistered: "",
+    };
+  }, [people.length, savedDefaults]);
+
+  /** Who the picker offers: real past bookings, or the account holder alone. */
+  const pickerPeople = people.length > 0 ? people : selfPerson ? [selfPerson] : [];
+
   function chooseSomeoneElse() {
     setBookingFor("");
     setDetailsOpen(true);
@@ -711,14 +758,24 @@ export function RegistrationForm({
             fills itself in without explanation is unsettling, and because the
             player is the only one who knows whether the phone number is still
             right. Every box below is theirs to change. */}
-        {pklDefaults && (
+        {pklDefaults ? (
           <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
             <p>
               <strong>Filled in from your PKLball+ account.</strong> Please check it over - you can
               change anything here, and what you submit is what we use.
             </p>
           </div>
-        )}
+        ) : savedDefaults ? (
+          /* Same reason as above: a form that fills itself in without saying so
+             is unsettling, and only the player knows whether what they saved
+             months ago is still true. */
+          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
+            <p>
+              <strong>Filled in from the details on your account.</strong> Please check it over -
+              you can change anything here, and what you submit is what we use.
+            </p>
+          </div>
+        ) : null}
 
         {/* The household picker. One email covers several people - a parent
             enters their own address for each of their kids - so the address
@@ -726,11 +783,11 @@ export function RegistrationForm({
             section from that person's last booking. The health questions
             further down are never filled in: they are asked fresh every time,
             on purpose. */}
-        {people.length > 0 && (detailsOpen || people.length > 1) && (
+        {pickerPeople.length > 0 && (detailsOpen || pickerPeople.length > 1) && (
           <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5">
             <p className={labelCls}>Who is this booking for?</p>
             <div className="mt-2 flex flex-wrap gap-3">
-              {people.map((person) => (
+              {pickerPeople.map((person) => (
                 <button
                   key={person.nameKey}
                   type="button"
@@ -783,15 +840,34 @@ export function RegistrationForm({
               </p>
             )}
             <p className="mt-3 text-lg">
-              Filled in from your last booking. Please check it is still right.
+              {people.length > 0
+                ? "Filled in from your last booking. Please check it is still right."
+                : "Filled in from the details on your account. Please check it is still right."}
             </p>
-            <button
-              type="button"
-              onClick={() => setDetailsOpen(true)}
-              className="mt-4 min-h-12 border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-brand-tint"
-            >
-              Change these details
-            </button>
+            {/* Two ways out of the summary, because they are different
+                intentions. A signed-in member booking their own night should
+                never have to open the fields at all - but the same member
+                booking their partner or their child has to be able to say so
+                without hunting through boxes that already hold their own name.
+                Someone who has booked here before reaches this through the
+                household picker above; someone whose details came from their
+                account has no picker yet, and this is their only door. */}
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setDetailsOpen(true)}
+                className="min-h-12 border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-brand-tint"
+              >
+                Change these details
+              </button>
+              <button
+                type="button"
+                onClick={chooseSomeoneElse}
+                className="min-h-12 border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-brand-tint"
+              >
+                Booking for someone else
+              </button>
+            </div>
           </div>
         )}
 
@@ -827,7 +903,11 @@ export function RegistrationForm({
           </div>
           {/* The three fields below own their own inputs, so the message sits
               under the whole group rather than on one box of it. */}
-          <div id="field-dob">
+          {/* The wrapper is the grid item, so the full-width span has to live on
+              it - the fieldset inside asks for `sm:col-span-2` and never got it,
+              which squeezed three date boxes into half a row and left them
+              hanging below the field beside them. */}
+          <div id="field-dob" className="sm:col-span-2">
             <DobField value={dob} onChange={setDob} labelCls={labelCls} inputCls={inputCls} />
             {fieldError("dob")}
           </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isClaritySensitivePath } from "./clarity";
+import { isAnalyticsSensitivePath } from "./analytics";
 
-describe("isClaritySensitivePath", () => {
+describe("isAnalyticsSensitivePath", () => {
   it.each([
     "/account",
     "/account/login",
@@ -10,13 +10,13 @@ describe("isClaritySensitivePath", () => {
     "/register/confirmed",
     "/register/confirmed/bearer-token",
   ])("blocks Clarity on %s", (pathname) => {
-    expect(isClaritySensitivePath(pathname)).toBe(true);
+    expect(isAnalyticsSensitivePath(pathname)).toBe(true);
   });
 
   it.each(["/", "/register", "/register/confirmation", "/accounting"])(
     "keeps public analytics available on %s",
     (pathname) => {
-      expect(isClaritySensitivePath(pathname)).toBe(false);
+      expect(isAnalyticsSensitivePath(pathname)).toBe(false);
     }
   );
 });

@@ -102,6 +102,13 @@ export interface Registration {
    * before the city question replaced it. Kept for rows that already have one.
    */
   postal_code: string;
+  /**
+   * When this registrant accepted the waiver and media consent. Null means no
+   * acceptance is on file - imported rows, and anything predating 0034 that
+   * did not come through the public form. Media consent is mandatory, so a
+   * null here is a person who still has to be asked.
+   */
+  waiver_accepted_at: string | null;
   created_at: string;
 }
 

@@ -58,9 +58,14 @@ interface PriceRow {
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ session?: string; month?: string; error?: string }>;
+  searchParams: Promise<{
+    session?: string;
+    month?: string;
+    error?: string;
+    added?: string;
+  }>;
 }) {
-  const { session: sessionParam, month, error } = await searchParams;
+  const { session: sessionParam, month, error, added } = await searchParams;
 
   const sessions = await q<SessionRow>(
     `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
@@ -76,7 +81,11 @@ export default async function CalendarPage({
     return (
       <div>
         <h1 className="font-display text-3xl uppercase mb-6">Calendar & sessions</h1>
-        <p className="text-xl">No sessions yet. Seed the database first.</p>
+        <p className="text-xl mb-4">No sessions yet.</p>
+        <Link href="/admin/venues/new"
+          className="min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
+          + Add a venue
+        </Link>
       </div>
     );
   }
@@ -150,7 +159,21 @@ export default async function CalendarPage({
 
   return (
     <div>
-      <h1 className="font-display text-3xl uppercase mb-6">Calendar & sessions</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="font-display text-3xl uppercase">Calendar &amp; sessions</h1>
+        <Link href="/admin/venues/new"
+          className="min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
+          + Add a venue
+        </Link>
+      </div>
+
+      {added && (
+        <p role="status"
+          className="mb-6 rounded-xl border-2 border-ink bg-court p-4 text-lg font-bold">
+          Venue created with {added} {added === "1" ? "night" : "nights"}. Cancel any
+          the school takes back below.
+        </p>
+      )}
 
       {error && (
         <p

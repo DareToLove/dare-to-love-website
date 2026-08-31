@@ -176,6 +176,35 @@ function firstOf(...values: readonly (string | null | undefined)[]): string {
 }
 
 /**
+ * Two sources of defaults, with a winner per field.
+ *
+ * The saved profile (`preferred`) is what the player typed into their own
+ * account on this site; PKLball+ (`fallback`) is another club's copy, which may
+ * be older and is not ours to trust over an answer given here. Neither outranks
+ * a booking taken here - `initialPrefill` still puts the past booking first, and
+ * this only decides what fills the gaps it leaves.
+ *
+ * Empty strings lose: a profile row saved with a blank city must not shadow a
+ * city PKLball+ can answer.
+ */
+export function mergeDefaults(
+  preferred: PrefillDefaults | null,
+  fallback: PrefillDefaults | null
+): PrefillDefaults | null {
+  if (!preferred) return fallback;
+  if (!fallback) return preferred;
+  const keys = new Set([...Object.keys(preferred), ...Object.keys(fallback)]) as Set<
+    keyof PrefillDefaults
+  >;
+  const merged: PrefillDefaults = {};
+  for (const key of keys) {
+    const value = firstOf(preferred[key], fallback[key]);
+    if (value) merged[key] = value;
+  }
+  return merged;
+}
+
+/**
  * What the registration form holds the moment it opens.
  *
  * A signed-in player used to arrive at a blank form with their own name sitting

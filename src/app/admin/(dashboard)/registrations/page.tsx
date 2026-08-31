@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { q } from "@/lib/db/mysql";
+import { one, q } from "@/lib/db/mysql";
 import { RowActions } from "@/components/RowActions";
 import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
 import { priceBreakdownForMethod } from "@/lib/tax";
@@ -16,9 +16,10 @@ export default async function RegistrationsPage({
     from?: string;
     to?: string;
     sort?: string;
+    waiver?: string;
   }>;
 }) {
-  const { q: search, status, session, from, to, sort } = await searchParams;
+  const { q: search, status, session, from, to, sort, waiver } = await searchParams;
   const oldestFirst = sort === "oldest";
 
   const sessions = await q<{ id: string; location_name: string }>(
@@ -31,6 +32,7 @@ export default async function RegistrationsPage({
                     r.email, r.phone, r.amountCents AS amount_cents, r.status,
                     r.paymentMethod AS payment_method, r.etransferRef AS etransfer_ref,
                     r.createdAt AS created_at,
+                    r.waiverAcceptedAt AS waiver_accepted_at,
                     l.name AS location_name, po.label AS package_label
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
@@ -45,6 +47,11 @@ export default async function RegistrationsPage({
   if (session) {
     sql += ` AND r.sessionId = ?`;
     params.push(session);
+  }
+  // Media consent is mandatory, so the people with none on file are a list
+  // staff have to be able to pull and work through.
+  if (waiver === "missing") {
+    sql += ` AND r.waiverAcceptedAt IS NULL AND r.status <> 'cancelled'`;
   }
   if (search) {
     sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?)`;
@@ -75,9 +82,15 @@ export default async function RegistrationsPage({
     payment_method: string;
     etransfer_ref: string | null;
     created_at: string;
+    waiver_accepted_at: string | null;
     location_name: string;
     package_label: string;
   }>(sql, params);
+
+  const missingWaiverCount = await one<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM dtl_registrations
+      WHERE waiverAcceptedAt IS NULL AND status <> 'cancelled'`
+  );
 
   const exportParams = new URLSearchParams();
   if (search) exportParams.set("q", search);
@@ -86,6 +99,7 @@ export default async function RegistrationsPage({
   if (from) exportParams.set("from", from);
   if (to) exportParams.set("to", to);
   if (oldestFirst) exportParams.set("sort", "oldest");
+  if (waiver === "missing") exportParams.set("waiver", "missing");
 
   return (
     <div>
@@ -102,6 +116,17 @@ export default async function RegistrationsPage({
           </a>
         </div>
       </div>
+
+      {/* Nobody may play without media consent, so an outstanding count is worth
+          saying out loud rather than leaving inside a filter nobody opens. */}
+      {(missingWaiverCount?.c ?? 0) > 0 && waiver !== "missing" && (
+        <p className="border-2 border-ink bg-sun/40 px-4 py-3 mb-6 text-lg">
+          <strong>{missingWaiverCount?.c}</strong>{" "}
+          {missingWaiverCount?.c === 1 ? "registrant has" : "registrants have"} no waiver or
+          media consent on file - imported rosters, mostly. They cannot play until they accept.{" "}
+          <a href="?waiver=missing" className="font-bold underline">See who</a>
+        </p>
+      )}
 
       <form method="get" className="flex flex-wrap items-end gap-3 mb-6">
         <input name="q" defaultValue={search ?? ""} placeholder="Search name, email or ref code"
@@ -132,6 +157,11 @@ export default async function RegistrationsPage({
           <input type="date" id="to" name="to" defaultValue={to ?? ""}
             className="min-h-12 border-2 border-ink px-3 text-lg" />
         </div>
+        <select name="waiver" defaultValue={waiver ?? ""}
+          className="min-h-12 border-2 border-ink px-3 text-lg">
+          <option value="">Waiver: any</option>
+          <option value="missing">Waiver: not on file</option>
+        </select>
         <select name="sort" defaultValue={oldestFirst ? "oldest" : "newest"}
           className="min-h-12 border-2 border-ink px-3 text-lg">
           <option value="newest">Newest first</option>
@@ -151,6 +181,7 @@ export default async function RegistrationsPage({
               <th className="px-2 py-2">Amount paid</th>
               <th className="px-2 py-2">Status</th>
               <th className="px-2 py-2">Ref</th>
+              <th className="px-2 py-2">Waiver</th>
               <th className="px-2 py-2">Actions</th>
             </tr>
           </thead>
@@ -182,9 +213,22 @@ export default async function RegistrationsPage({
                   {r.status === "cancelled" && <span className="text-ink/50">Cancelled</span>}
                 </td>
                 <td className="px-2 py-3">{r.etransfer_ref ?? "-"}</td>
+                <td className="px-2 py-3 whitespace-nowrap">
+                  {r.waiver_accepted_at ? (
+                    <span className="text-go font-bold">
+                      On file
+                      <span className="block text-base font-normal text-ink/70">
+                        {formatTimestampToronto(r.waiver_accepted_at)}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-brand font-bold">Not on file</span>
+                  )}
+                </td>
                 <td className="px-2 py-3">
                   <RowActions registrationId={r.id} status={r.status}
                     paymentMethod={r.payment_method}
+                    waiverOnFile={Boolean(r.waiver_accepted_at)}
                     name={`${r.first_name} ${r.last_name}`} />
                 </td>
               </tr>

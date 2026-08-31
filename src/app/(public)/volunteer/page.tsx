@@ -1,12 +1,20 @@
-import type { Metadata } from "next";
 // PARTNERS PAGE OFF - Link was only used by the partner-application line below.
 // import Link from "next/link";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
 import { submitVolunteerApplication } from "./actions";
 import { AVAILABILITY_MAX, EXPERIENCE_MAX, VOLUNTEER_ROLES } from "@/lib/volunteer-application";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Volunteer | DARE to LOVE Sports Club" };
+export const metadata = pageMetadata({
+  title: "Volunteer",
+  description:
+    "Coach, referee, keep score or help behind the scenes. Tell us how you would like to help and the Volunteer Committee will be in touch.",
+  path: "/volunteer",
+  image: "/og/volunteer.jpg",
+  imageAlt: "A coach working with young athletes in a gym",
+});
 
 const ROLES = VOLUNTEER_ROLES;
 const STEPS = [
@@ -29,6 +37,7 @@ export default async function VolunteerPage({
 
   return (
     <>
+      <Breadcrumbs trail={[{ name: "Volunteer", href: "/volunteer" }]} />
       <PageHero
         eyebrow="Your time makes play possible"
         title="Help your community move"

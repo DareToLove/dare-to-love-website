@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { CourtCard } from "./CourtCard";
 import { Icon } from "./Icon";
 import { distanceKm } from "@/lib/distance";
@@ -39,9 +39,16 @@ function Pill({
 export function LocationFinder({
   sessions,
   itemLabel = "court",
+  leading = null,
 }: {
   sessions: SessionCardData[];
   itemLabel?: string;
+  /**
+   * Sits beside the results count, where the eye already is. The schedule
+   * button goes here: as a link inside a paragraph above the finder it was
+   * being read straight past.
+   */
+  leading?: ReactNode;
 }) {
   const [city, setCity] = useState<(typeof CITIES)[number]>("All");
   const [day, setDay] = useState<string>(ALL_DAYS);
@@ -117,9 +124,12 @@ export function LocationFinder({
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <p data-testid="results-count" aria-live="polite" className="text-xl font-bold">
-          {list.length} {list.length === 1 ? itemLabel : `${itemLabel}s`} · {city === "All" ? "All cities" : city}
-        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          {leading}
+          <p data-testid="results-count" aria-live="polite" className="text-xl font-bold">
+            {list.length} {list.length === 1 ? itemLabel : `${itemLabel}s`} · {city === "All" ? "All cities" : city}
+          </p>
+        </div>
         <div className="flex items-center gap-2">
           <label htmlFor="sort-by" className="text-lg font-bold">
             Sort:

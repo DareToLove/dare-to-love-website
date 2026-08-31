@@ -43,6 +43,7 @@ const EVENTS: Record<string, EventDescription> = {
   "export.registrations": { label: "Downloaded the registration list", tone: "watch" },
   "code.throttled": { label: "Blocked - too many code guesses", tone: "alert" },
   "registration.throttled": { label: "Blocked - too many sign-up attempts", tone: "alert" },
+  "waiver.recorded": { label: "Recorded a waiver on a member's behalf", tone: "watch" },
   "webhook.bad_signature": { label: "Rejected a forged payment notice", tone: "alert" },
 };
 

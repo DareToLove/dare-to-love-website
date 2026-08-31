@@ -15,6 +15,11 @@ const DESCRIPTION =
 
 // Absolute URLs for shared links come from the deployed origin, so a preview
 // build never advertises localhost as the canonical site.
+//
+// The card is the pre-cropped 1200x630 in public/og, not the source photo:
+// home-hero.jpg is 1800x1200, and declaring a 3:2 photo as 1.91:1 hands every
+// crawler a size it does not have. This is the fallback inherited by every
+// page without its own pageMetadata() - /thank-you and the 404 included.
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://daretolovesports.ca";
 
 export const metadata: Metadata = {
@@ -27,13 +32,13 @@ export const metadata: Metadata = {
     title: "DARE to LOVE Sports Club",
     description: DESCRIPTION,
     url: "/",
-    images: [{ url: "/images/home-hero.jpg", width: 1200, height: 630 }],
+    images: [{ url: "/og/home.jpg", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
     title: "DARE to LOVE Sports Club",
     description: DESCRIPTION,
-    images: ["/images/home-hero.jpg"],
+    images: ["/og/home.jpg"],
   },
 };
 

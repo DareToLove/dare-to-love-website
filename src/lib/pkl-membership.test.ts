@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MEMBERSHIP_END,
+  addMonths,
   appLinks,
   formatMembershipEnd,
   membershipCode,
   membershipEndDate,
+  membershipEndForRegistration,
   membershipOffer,
 } from "./pkl-membership";
+import { todayToronto } from "./dates";
 
 describe("membershipEndDate", () => {
   it("defaults to the conservative end of 2026 when nothing is configured", () => {
@@ -96,7 +99,7 @@ describe("appLinks", () => {
 
 describe("membershipOffer", () => {
   it("carries the code, the normalized address and the configured end date", () => {
-    const offer = membershipOffer(" Jane.Doe@Example.com ", {
+    const offer = membershipOffer(" Jane.Doe@Example.com ", "2026-09-01 12:00:00", {
       DTL_MEMBERSHIP_EXPIRES_AT: "2027-06-30",
     });
     expect(offer.email).toBe("jane.doe@example.com");
@@ -104,5 +107,58 @@ describe("membershipOffer", () => {
     expect(offer.endDate).toBe("2027-06-30");
     expect(offer.endLabel).toBe("June 30, 2027");
     expect(offer.siteUrl).toBe("https://pklballplus.com");
+  });
+});
+
+describe("membershipEndForRegistration", () => {
+  it("runs six months from the day the member registered", () => {
+    expect(membershipEndForRegistration("2027-01-01 09:30:00", {})).toBe("2027-07-01");
+    expect(membershipEndForRegistration("2026-11-15", {})).toBe("2027-05-15");
+  });
+
+  it("gives two members registering months apart two different dates", () => {
+    expect(membershipEndForRegistration("2027-01-05", {})).not.toBe(
+      membershipEndForRegistration("2027-06-05", {})
+    );
+  });
+
+  it("clamps a day the target month does not have", () => {
+    // 31 August plus six months is February, which has no 31st.
+    expect(membershipEndForRegistration("2026-08-31", {})).toBe("2027-02-28");
+    expect(membershipEndForRegistration("2027-08-29", {})).toBe("2028-02-29");
+  });
+
+  it("honours a pinned end date for everybody", () => {
+    expect(
+      membershipEndForRegistration("2027-01-01", { DTL_MEMBERSHIP_EXPIRES_AT: "2027-06-30" })
+    ).toBe("2027-06-30");
+  });
+
+  it("takes a configured term length", () => {
+    expect(membershipEndForRegistration("2027-01-01", { DTL_MEMBERSHIP_TERM_MONTHS: "12" }))
+      .toBe("2028-01-01");
+  });
+
+  it("dates the term by the Toronto day, not the stored UTC one", () => {
+    // 20:30 Toronto on 2026-08-29 (EDT) is stored as 00:30 UTC on the 30th.
+    // Reading the date off the front of that string moves the whole term a day
+    // and puts this side out of step with PKLball+.
+    expect(membershipEndForRegistration("2026-08-30 00:30:00", {})).toBe("2027-02-28");
+    // The same boundary in winter, when Toronto is five hours behind.
+    expect(membershipEndForRegistration("2027-01-16 01:30:00", {})).toBe("2027-07-15");
+  });
+
+  it("falls back to a date in the future, never a fixed one in the past", () => {
+    // A constant floor expires. Counting from today is at worst a day generous
+    // and can never promise a membership that already ended.
+    const today = todayToronto();
+    for (const unreadable of [null, undefined, "", "not a date"]) {
+      const end = membershipEndForRegistration(unreadable, {});
+      expect(end).toBe(addMonths(today, 6));
+      expect(end > today).toBe(true);
+    }
+    // A nonsense term length must not become a nonsense promise.
+    expect(membershipEndForRegistration("2027-01-01", { DTL_MEMBERSHIP_TERM_MONTHS: "abc" }))
+      .toBe("2027-07-01");
   });
 });

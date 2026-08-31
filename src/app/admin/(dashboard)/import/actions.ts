@@ -96,10 +96,19 @@ export async function runImport(csvText: string): Promise<ImportSummary> {
         dob: row.dob,
         ageBracket: row.ageBracket,
         skillLevel: row.skillLevel,
+        // Required by validation, and not a claim about this person: they paid
+        // off-platform and never saw a waiver. `waiverOnFile: false` below is
+        // what actually gets recorded.
         waiverAccepted: true,
         paymentMethod: "etransfer",
       },
-      { method: "manual", status: "paid" }
+      {
+        method: "manual",
+        status: "paid",
+        // Nobody imported here has accepted anything yet. They are listed as
+        // owing a consent until they do; see Admin → Registrations → Waiver.
+        waiverOnFile: false,
+      }
     );
     if (!result.ok) {
       skipped.push(`${row.firstName} ${row.lastName}: ${result.error}`);

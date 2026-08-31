@@ -3,7 +3,7 @@
 import Script from "next/script";
 import { useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
-import { isClaritySensitivePath } from "@/lib/clarity";
+import { isAnalyticsSensitivePath } from "@/lib/analytics";
 
 declare global {
   interface Window {
@@ -29,7 +29,7 @@ declare global {
 export function ClarityScript() {
   const projectId = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
   const pathname = usePathname();
-  const sensitive = isClaritySensitivePath(pathname);
+  const sensitive = isAnalyticsSensitivePath(pathname);
 
   useLayoutEffect(() => {
     if (sensitive && typeof window.clarity === "function") {

@@ -17,6 +17,7 @@
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { resolve } from "path";
 import { playDates } from "../src/lib/dates";
+import { seasonPriceLabel } from "../src/lib/season-label";
 import {
   mapImportedDropinDateIds,
   type ImportableSessionDate,
@@ -423,10 +424,7 @@ async function seedSchedule(programIdBySlug: (slug: string) => number) {
     );
     const sessId = sessRes.insertId;
 
-    const seasonLabel =
-      s.priceKind === "session"
-        ? `Winter session (${monthLabel(seasonStart)}–${monthLabel(seasonEnd)})`
-        : `Full season (${monthLabel(seasonStart)}–${monthLabel(seasonEnd)})`;
+    const seasonLabel = seasonPriceLabel(s.priceKind, seasonStart, seasonEnd);
 
     await sexec(
       `INSERT INTO dtl_price_options
@@ -457,8 +455,6 @@ async function seedSchedule(programIdBySlug: (slug: string) => number) {
   }
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const monthLabel = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
 
 async function seedLocations(
   programId: number,

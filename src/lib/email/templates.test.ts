@@ -22,6 +22,7 @@ const reg: Registration = {
   heard_about: "",
   city: "Brampton",
   postal_code: "",
+  waiver_accepted_at: "2026-09-01 12:00:00",
   created_at: "2026-09-01 12:00:00",
 };
 
@@ -35,7 +36,7 @@ const summary: SessionSummary = {
 };
 
 describe("confirmationHtml: the free PKLball+ membership", () => {
-  const html = confirmationHtml(reg, summary, null, membershipOffer(reg.email, {}));
+  const html = confirmationHtml(reg, summary, null, membershipOffer(reg.email, reg.created_at, {}));
 
   it("states plainly that the registration includes the membership", () => {
     expect(html).toContain("includes a free PKLball+ membership");
@@ -55,10 +56,14 @@ describe("confirmationHtml: the free PKLball+ membership", () => {
     expect(html).toContain("jane.doe@example.com");
   });
 
-  it("takes the end date from config rather than hardcoded copy", () => {
-    expect(html).toContain("December 31, 2026");
+  it("counts six months from this member's own registration", () => {
+    // reg.created_at is 2026-09-01, so the membership runs to 2027-03-01.
+    expect(html).toContain("March 1, 2027");
+  });
+
+  it("takes the end date from config when one is pinned", () => {
     const later = confirmationHtml(reg, summary, null, {
-      ...membershipOffer(reg.email, { DTL_MEMBERSHIP_EXPIRES_AT: "2027-06-30" }),
+      ...membershipOffer(reg.email, reg.created_at, { DTL_MEMBERSHIP_EXPIRES_AT: "2027-06-30" }),
     });
     expect(later).toContain("June 30, 2027");
     expect(later).not.toContain("December 31, 2026");
@@ -73,7 +78,7 @@ describe("confirmationHtml: the free PKLball+ membership", () => {
   it("links the app stores only once their URLs are configured", () => {
     expect(html).toContain("open the PKLball+ app on your phone");
     const withStores = confirmationHtml(reg, summary, null, {
-      ...membershipOffer(reg.email, {}),
+      ...membershipOffer(reg.email, reg.created_at, {}),
       app: { ios: "https://apps.apple.com/app/id123", android: "https://play.google.com/x" },
     });
     expect(withStores).toContain("https://apps.apple.com/app/id123");
