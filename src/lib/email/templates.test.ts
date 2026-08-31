@@ -98,3 +98,42 @@ describe("etransferInstructionsHtml", () => {
     expect(html).not.toContain("free PKLball+ membership");
   });
 });
+
+describe("confirmationHtml gift codes", () => {
+  const codes = [
+    { code: "GIFT-XVUTX", freeNights: 1, expiresAt: "2026-09-30", newPlayersOnly: true },
+    { code: "GIFT-TGXUP", freeNights: 1, expiresAt: "2026-09-30", newPlayersOnly: true },
+  ];
+
+  it("prints every code a bundle earned", () => {
+    const html = confirmationHtml(reg, summary, null, undefined, codes);
+
+    expect(html).toContain("GIFT-XVUTX");
+    expect(html).toContain("GIFT-TGXUP");
+    expect(html).toContain("2 free nights to give away");
+  });
+
+  it("says when they expire and who they are for", () => {
+    const html = confirmationHtml(reg, summary, null, undefined, codes);
+
+    expect(html).toContain("Sep 30, 2026");
+    expect(html).toMatch(/never played with us before/);
+  });
+
+  it("says nothing at all when the purchase earned none", () => {
+    // Every ordinary drop-in confirmation goes through here; an empty box would
+    // be worse than no box.
+    const html = confirmationHtml(reg, summary, null, undefined, []);
+
+    expect(html).not.toContain("give away");
+  });
+
+  it("leaves the expiry out rather than printing an empty date", () => {
+    const html = confirmationHtml(reg, summary, null, undefined, [
+      { code: "GIFT-AAAAA", freeNights: 1, expiresAt: null, newPlayersOnly: false },
+    ]);
+
+    expect(html).toContain("GIFT-AAAAA");
+    expect(html).not.toContain("They expire on");
+  });
+});

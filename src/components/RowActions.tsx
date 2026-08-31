@@ -5,6 +5,7 @@ import {
   cancelRegistration,
   checkCardPayment,
   recordWaiverAccepted,
+  resendConfirmation,
 } from "@/app/admin/(dashboard)/registrations/actions";
 
 export function RowActions({
@@ -46,6 +47,21 @@ export function RowActions({
           <input type="hidden" name="registrationId" value={registrationId} />
           <button className="min-h-10 px-3 border-2 border-go text-go font-bold hover:bg-go hover:text-white">
             Mark paid
+          </button>
+        </form>
+      )}
+      {status === "paid" && (
+        // Sends the confirmation again, which is also how a bundler gets their
+        // gift codes a second time - they are printed in it.
+        <form
+          action={resendConfirmation}
+          onSubmit={(e) => {
+            if (!confirm(`Send ${name} their confirmation email again?`)) e.preventDefault();
+          }}
+        >
+          <input type="hidden" name="registrationId" value={registrationId} />
+          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
+            Resend email
           </button>
         </form>
       )}

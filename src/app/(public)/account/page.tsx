@@ -89,7 +89,29 @@ export default async function AccountPage({
 }) {
   const { email } = await requireRole("player");
   const { password, membership, roster, details } = await searchParams;
-  const bookings = email ? await getBookingsForEmail(email) : [];
+
+  /**
+   * The two answers the redirect below turns on, asked together.
+   *
+   * These come first and on their own because a brand new account is about to
+   * be sent somewhere else: fetching this page's other half-dozen queries before
+   * deciding that meant a new member waited for a roster, a membership and a
+   * Stripe price that were all thrown away on the redirect. That wait, with the
+   * body still empty, is the blank screen under a footer that signing up used
+   * to end on.
+   *
+   * Read defensively: a database blip must not stand between a member and their
+   * bookings.
+   */
+  const [bookings, savedDetails] = await Promise.all([
+    email ? getBookingsForEmail(email) : Promise.resolve([]),
+    email
+      ? getPlayerProfile(email).catch((error) => {
+          console.warn("saved details unavailable", String(error));
+          return null;
+        })
+      : Promise.resolve(null),
+  ]);
 
   /**
    * A brand new account is sent to fill its details in before it sees anything
@@ -98,60 +120,57 @@ export default async function AccountPage({
    *
    * Only when there is nothing to prefill from either - a member who has booked
    * here before is never held up, because their last booking already answers
-   * the same questions, and this page is what they came for. Read defensively:
-   * a database blip must not stand between a member and their bookings.
+   * the same questions, and this page is what they came for.
    */
-  let savedDetails: Awaited<ReturnType<typeof getPlayerProfile>> = null;
-  try {
-    savedDetails = email ? await getPlayerProfile(email) : null;
-  } catch (error) {
-    console.warn("saved details unavailable", String(error));
-  }
   if (email && !savedDetails && bookings.length === 0) redirect("/account/details");
-
-  /**
-   * The codes a bundle purchase earned this member, to hand out.
-   *
-   * Read defensively like everything else optional on this page: the codes are
-   * a perk, and a member must be able to read their bookings whether or not the
-   * campaign tables answer.
-   */
-  let giftCodes: Awaited<ReturnType<typeof codesGrantedTo>> = [];
-  try {
-    if (email) giftCodes = await codesGrantedTo(email);
-  } catch (error) {
-    console.warn("gift codes unavailable", String(error));
-  }
-  const liveGiftCodes = giftCodes.filter(
-    (c) => c.active && c.uses_remaining > 0 && (!c.expires_at || c.expires_at >= todayToronto())
-  );
-
-  /**
-   * The nights ahead, so a member can say whether they are coming.
-   *
-   * Nothing else in the club's data answers that. A season holder is registered
-   * for every night of their window, so the booking list says where somebody
-   * plays and never which evening they will actually be at - which is the thing
-   * an organiser setting up courts needs to know.
-   *
-   * Wrapped like the attendee list on the registration page: this is useful, not
-   * essential, and a member must still be able to read their bookings if the
-   * table behind it is missing.
-   */
-  let upcomingNights: Awaited<ReturnType<typeof getUpcomingNightsForEmail>> = [];
-  if (email) {
-    try {
-      upcomingNights = await getUpcomingNightsForEmail(email, { from: todayToronto() });
-    } catch (error) {
-      console.warn("upcoming nights unavailable", String(error));
-    }
-  }
 
   // The membership block is absent entirely until the club has created the
   // Stripe Price - see membershipPriceId(). Off by default is the right way
   // round for a charge that repeats.
   const membershipOn = membershipEnabled();
-  const subscription = membershipOn && email ? await getMembershipForEmail(email) : null;
+
+  /**
+   * Everything else this page shows, fetched at once.
+   *
+   * None of these four answers depends on another, and they were being awaited
+   * one after the next - four round trips to a database in another data centre,
+   * stacked end to end, with the page body empty for all of it. Together they
+   * cost roughly the slowest one.
+   *
+   * Each keeps its own catch, because they are not equally important: the
+   * bookings above are why a member came, and a missing campaign table or a
+   * roster blip must not take the page down with it.
+   *
+   * `giftCodes` are the codes a bundle purchase earned, to hand out.
+   * `upcomingNights` are the nights ahead, so a member can say whether they are
+   * coming - nothing else in the club's data answers that, because a season
+   * holder is registered for every night of their window.
+   */
+  const [giftCodes, upcomingNights, subscription, hiddenFlag] = await Promise.all([
+    email
+      ? codesGrantedTo(email).catch((error) => {
+          console.warn("gift codes unavailable", String(error));
+          return [];
+        })
+      : Promise.resolve([]),
+    email
+      ? getUpcomingNightsForEmail(email, { from: todayToronto() }).catch((error) => {
+          console.warn("upcoming nights unavailable", String(error));
+          return [];
+        })
+      : Promise.resolve([]),
+    membershipOn && email ? getMembershipForEmail(email) : Promise.resolve(null),
+    email
+      ? isHiddenFromRosters(email).catch((error) => {
+          console.warn("roster visibility unavailable", String(error));
+          return false;
+        })
+      : Promise.resolve(false),
+  ]);
+
+  const liveGiftCodes = giftCodes.filter(
+    (c) => c.active && c.uses_remaining > 0 && (!c.expires_at || c.expires_at >= todayToronto())
+  );
   const shownMembership = membershipOn
     ? describeMembership(subscription, formatDateLong)
     : null;
@@ -162,14 +181,9 @@ export default async function AccountPage({
   const membershipMessage = MEMBERSHIP_MESSAGES[membership ?? ""] ?? null;
 
   // Whether this address appears on the "who's playing" list other signed-in
-  // members see on a session page. Read defensively: this is a preference, and
-  // a database blip must not stop somebody reading their bookings.
-  let hiddenFromRosters = false;
-  try {
-    hiddenFromRosters = email ? await isHiddenFromRosters(email) : false;
-  } catch (error) {
-    console.warn("roster visibility unavailable", String(error));
-  }
+  // members see on a session page. Fetched above with the rest; a preference,
+  // and a database blip must not stop somebody reading their bookings.
+  const hiddenFromRosters = hiddenFlag;
   const rosterMessage =
     roster === "hidden"
       ? "Done - your name will not appear on session pages."

@@ -6,9 +6,11 @@ import { requireRole, requestActor } from "@/lib/auth";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { exec } from "@/lib/db/mysql";
 import {
+  getRegistrationById,
   insertRegistration,
   markRegistrationPaid,
   recordWaiverAcceptance,
+  sendRegistrationEmails,
 } from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
 import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
@@ -36,6 +38,52 @@ export async function checkCardPayment(formData: FormData) {
   const id = String(formData.get("registrationId"));
   await reconcileStripePayment(id);
   revalidatePath("/admin/registrations");
+}
+
+/**
+ * Send a registrant their confirmation again.
+ *
+ * For the booking that was paid before its confirmation could say something it
+ * now says - the first bundler bought before the gift codes went into the email
+ * and had no way to find the five codes sitting on his account - and for the
+ * ordinary case of a player who deleted it.
+ *
+ * Only for a booking that is actually confirmed. Resending the e-transfer
+ * instructions to somebody who has already paid would read as the club asking
+ * for the money twice.
+ *
+ * The office copy is suppressed: staff heard about this booking when it was
+ * taken, and a second "New registration" would look like a second booking.
+ */
+export async function resendConfirmation(formData: FormData) {
+  const { userId, email } = await requireRole("admin");
+  const id = String(formData.get("registrationId"));
+
+  const reg = await getRegistrationById(id);
+  if (!reg || reg.status !== "paid") {
+    redirect("/admin/registrations?resent=notpaid");
+  }
+
+  try {
+    await sendRegistrationEmails(reg, { notifyAdmin: false });
+  } catch (error) {
+    console.error("resend confirmation failed", id, String(error));
+    redirect("/admin/registrations?resent=failed");
+  }
+
+  // Audited: staff are causing an email to be sent to somebody else, and the
+  // only thing anyone can check afterwards is who asked for it.
+  const actor = await requestActor();
+  await recordSecurityEvent("registration.confirmation_resent", {
+    actorUserId: userId,
+    actorEmail: email,
+    ip: actor.ip,
+    userAgent: actor.userAgent,
+    detail: `registration ${id} to ${reg.email}`,
+  });
+
+  revalidatePath("/admin/registrations");
+  redirect("/admin/registrations?resent=ok");
 }
 
 /**

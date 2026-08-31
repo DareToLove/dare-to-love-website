@@ -23,7 +23,7 @@ import {
   resolveDropinCode,
 } from "@/lib/queries/dropin-codes";
 import { formatTime } from "@/lib/queries/locations";
-import { grantPromoCodes, purchasedKindFor } from "@/lib/queries/promotions";
+import { codesForRegistration, grantPromoCodes, purchasedKindFor } from "@/lib/queries/promotions";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate, releaseHold } from "@/lib/queries/holds";
 import type {
@@ -436,7 +436,10 @@ export async function sessionSummaryFor(
 }
 
 /** Fire the right emails for a registration in its current status. */
-export async function sendRegistrationEmails(registration: Registration): Promise<void> {
+export async function sendRegistrationEmails(
+  registration: Registration,
+  { notifyAdmin = true }: { notifyAdmin?: boolean } = {}
+): Promise<void> {
   const summary = await sessionSummaryFor(registration);
   if (!summary) return;
 
@@ -446,10 +449,19 @@ export async function sendRegistrationEmails(registration: Registration): Promis
     : null;
 
   if (registration.status === "paid") {
+    // The codes this purchase earned, if any. Fetched here rather than passed
+    // in because every caller of this function would otherwise have to know
+    // about campaigns; a booking that earned none gets an empty list and the
+    // email is unchanged. Never fatal - the confirmation matters more than the
+    // block inside it.
+    const giftCodes = await codesForRegistration(registration.id).catch((error) => {
+      console.warn("gift codes unavailable for confirmation", registration.id, String(error));
+      return [];
+    });
     await sendEmail(
       registration.email,
       `You're registered: ${summary.locationName}`,
-      confirmationHtml(registration, summary, redeemed)
+      confirmationHtml(registration, summary, redeemed, undefined, giftCodes)
     );
   } else if (registration.payment_method === "etransfer") {
     await sendEmail(
@@ -459,7 +471,10 @@ export async function sendRegistrationEmails(registration: Registration): Promis
     );
   }
 
-  const admin = adminNotifyEmail();
+  // A resend is for the player, not the office: staff already heard about this
+  // booking when it was taken, and a second "New registration" would read as a
+  // second booking.
+  const admin = notifyAdmin ? adminNotifyEmail() : null;
   if (admin) {
     const countRow = await one<{ c: number }>(
       `SELECT COUNT(*) AS c FROM dtl_registrations WHERE sessionId = ? AND status <> 'cancelled'`,

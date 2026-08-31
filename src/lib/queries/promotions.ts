@@ -11,6 +11,7 @@ import {
   type PromotionInput,
 } from "@/lib/promotions";
 import type { PriceKind } from "@/lib/db/types";
+import type { GiftCode } from "@/lib/email/templates";
 
 /**
  * Code promotions: the database half of src/lib/promotions.ts.
@@ -220,6 +221,37 @@ export async function grantPromoCodes({
 
   console.error("promo codes not granted", registrationId, String(lastError));
   return [];
+}
+
+/**
+ * The codes one registration earned, for its confirmation email.
+ *
+ * Keyed on the registration rather than the address, because the email is about
+ * this purchase: a household that buys two bundles gets each set in its own
+ * confirmation instead of both lists twice.
+ */
+export async function codesForRegistration(registrationId: string): Promise<GiftCode[]> {
+  const rows = await q<{
+    code: string;
+    free_nights: number;
+    expires_at: string | null;
+    new_players_only: number;
+  }>(
+    `SELECT d.code, d.freeNights AS free_nights,
+            DATE_FORMAT(d.expiresAt, '%Y-%m-%d') AS expires_at,
+            d.newPlayersOnly AS new_players_only
+       FROM dtl_promo_grants g
+       JOIN dtl_dropin_codes d ON d.id = g.codeId
+      WHERE g.registrationId = ?
+      ORDER BY g.seq`,
+    [registrationId]
+  );
+  return rows.map((r) => ({
+    code: r.code,
+    freeNights: r.free_nights,
+    expiresAt: r.expires_at,
+    newPlayersOnly: Boolean(r.new_players_only),
+  }));
 }
 
 export interface GrantedCode {

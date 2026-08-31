@@ -7,7 +7,22 @@ import mysql, {
   type ResultSetHeader,
 } from "mysql2/promise";
 
-let pool: Pool | null = null;
+/**
+ * The pool is kept on `globalThis`, not in a module variable.
+ *
+ * In development the server re-evaluates this module on every hot reload, and a
+ * module-level `let` gives each reload a brand new pool while the previous one
+ * keeps its five connections open against the database. A morning of editing
+ * therefore ends in "Too many connections" from Aiven, whose limit is small,
+ * and it looks like a query bug rather than what it is.
+ *
+ * `globalThis` survives module re-evaluation, so every reload finds the pool
+ * that already exists. In production the module is evaluated once and this
+ * behaves exactly as a module-level variable would.
+ */
+declare global {
+  var __dtlMysqlPool: Pool | undefined;
+}
 
 /**
  * Aiven requires TLS either way; the question is whether we check who answered.
@@ -42,7 +57,7 @@ function tlsConfig(): { ca?: string; rejectUnauthorized: boolean } {
  * and pass an explicit `ssl` config instead of handing mysql2 the raw URI.
  */
 export function getMysql(): Pool {
-  if (!pool) {
+  if (!globalThis.__dtlMysqlPool) {
     const raw = process.env.DATABASE_URL;
     if (!raw) {
       throw new Error(
@@ -50,7 +65,7 @@ export function getMysql(): Pool {
       );
     }
     const u = new URL(raw);
-    pool = mysql.createPool({
+    globalThis.__dtlMysqlPool = mysql.createPool({
       host: u.hostname,
       port: Number(u.port || 3306),
       user: decodeURIComponent(u.username),
@@ -64,7 +79,7 @@ export function getMysql(): Pool {
       timezone: "Z",
     });
   }
-  return pool;
+  return globalThis.__dtlMysqlPool;
 }
 
 /** Query returning all rows. */

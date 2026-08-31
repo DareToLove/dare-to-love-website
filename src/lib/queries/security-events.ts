@@ -39,6 +39,10 @@ export type SecurityEventName =
   // so the row in dtl_registrations is a staff attestation, and who made it is
   // the only thing that can be checked afterwards.
   | "waiver.recorded"
+  // Staff caused an email to be re-sent to a member. Worth a line because it is
+  // an action taken on somebody else's inbox, and a run of them is either a
+  // mail problem or somebody working through a list.
+  | "registration.confirmation_resent"
   | "webhook.bad_signature";
 
 export interface SecurityEventContext {

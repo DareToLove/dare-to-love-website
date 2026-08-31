@@ -2,6 +2,7 @@ import type { Registration } from "@/lib/db/types";
 import { CLUB_SMS } from "@/lib/seo";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { membershipOffer, type MembershipOffer } from "@/lib/pkl-membership";
+import { formatDateLong } from "@/lib/dates";
 
 export interface SessionSummary {
   locationName: string;
@@ -100,6 +101,48 @@ const codeLine = (r: RedeemedCode | null) =>
       } free.</p>`
     : "";
 
+/** One gift code a bundle purchase earned, for the buyer to hand out. */
+export interface GiftCode {
+  code: string;
+  freeNights: number;
+  /** YYYY-MM-DD, or null when the campaign set no expiry. */
+  expiresAt: string | null;
+  newPlayersOnly: boolean;
+}
+
+/**
+ * The codes a bundle purchase earned, printed in the confirmation.
+ *
+ * They are minted the moment the booking is paid and listed on the buyer's
+ * account page - but nobody thinks to go and look, so the first bundler to buy
+ * one asked where their five codes were while the codes were sitting in the
+ * database with his name on them. The email is where he was already looking.
+ */
+const giftCodesBlock = (codes: readonly GiftCode[]) => {
+  if (codes.length === 0) return "";
+  const first = codes[0];
+  const expiry = first.expiresAt
+    ? ` They expire on <strong>${esc(formatDateLong(first.expiresAt))}</strong>.`
+    : "";
+  const forNewPlayers = first.newPlayersOnly
+    ? " Each one works for somebody who has never played with us before - that is what they are for."
+    : "";
+  return `
+  <div style="border:2px solid #1b2a5e;border-radius:12px;padding:16px;margin:20px 0;">
+    <p style="margin:0 0 8px;"><strong>Your ${codes.length} free night${
+      codes.length === 1 ? "" : "s"
+    } to give away</strong></p>
+    <p style="margin:0 0 12px;">Give one to a friend and their first night is on the club. They
+    type it into the registration form where it asks for a code.${forNewPlayers}${expiry}</p>
+    <p style="margin:0;font-size:20px;font-weight:bold;letter-spacing:1px;">
+      ${codes.map((c) => esc(c.code)).join("<br/>")}
+    </p>
+    <p style="margin:12px 0 0;font-size:14px;">
+      These are also on your account page, with how many are left.
+    </p>
+  </div>`;
+};
+
 /**
  * The paid confirmation, and the one email that carries the free PKLball+
  * membership.
@@ -115,7 +158,8 @@ export function confirmationHtml(
   reg: Registration,
   s: SessionSummary,
   redeemed: RedeemedCode | null = null,
-  offer: MembershipOffer = membershipOffer(reg.email, reg.created_at)
+  offer: MembershipOffer = membershipOffer(reg.email, reg.created_at),
+  giftCodes: readonly GiftCode[] = []
 ): string {
   return wrap(`
   <h2>You're registered, ${esc(reg.first_name)}!</h2>
@@ -124,6 +168,7 @@ export function confirmationHtml(
   ${s.address}${s.entryNotes ? `<br/>${s.entryNotes}` : ""}</p>
   <p>Package: <strong>${s.packageLabel}</strong>, ${money(reg)}</p>
   ${codeLine(redeemed)}
+  ${giftCodesBlock(giftCodes)}
   <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one
   (we have loaners).</p>
   ${membershipBlock(offer)}`);
