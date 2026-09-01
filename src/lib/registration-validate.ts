@@ -46,6 +46,13 @@ export interface RegistrationInput {
   heardAbout?: string | null;
   /** Optional: the city they play out of, as typed or as picked from the list. */
   city?: string | null;
+  /**
+   * Optional: province or state, and country. Coarser than the city and asked
+   * for the segments the club reports on - see src/lib/region.ts. Both default
+   * from the city when it was picked from the suggestion list.
+   */
+  region?: string | null;
+  country?: string | null;
   waiverAccepted: boolean;
   paymentMethod: "stripe" | "etransfer";
 }

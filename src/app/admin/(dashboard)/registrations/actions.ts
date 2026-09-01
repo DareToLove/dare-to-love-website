@@ -5,11 +5,15 @@ import { redirect } from "next/navigation";
 import { requireRole, requestActor } from "@/lib/auth";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { exec } from "@/lib/db/mysql";
+import { publicSiteOrigin } from "@/lib/site-url";
+import { sendEmailWithStatus } from "@/lib/email/send";
+import { consentRequestHtml } from "@/lib/email/templates";
 import {
   getRegistrationById,
   insertRegistration,
   markRegistrationPaid,
   recordWaiverAcceptance,
+  registrationsMissingConsent,
   sendRegistrationEmails,
 } from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
@@ -113,6 +117,43 @@ export async function recordWaiverAccepted(formData: FormData) {
     detail: `registration ${id}${changed ? "" : " (already on file, no change)"}`,
   });
   revalidatePath("/admin/registrations");
+}
+
+/**
+ * Emails the consent request to everybody with no waiver on file.
+ *
+ * Imported registrants, mostly: they paid the club in person and were entered
+ * from a spreadsheet, so nobody ever put the terms in front of them. Media
+ * consent is mandatory, so this is the list that stands between people and
+ * playing.
+ *
+ * Sent one at a time and counted, because a send that half-worked has to be
+ * reportable - "sent 34 of 41" is actionable and "done" is not. Re-running it
+ * is safe and expected: anybody who has accepted since drops off the list.
+ */
+export async function sendConsentRequests() {
+  await requireRole("admin");
+  const outstanding = await registrationsMissingConsent();
+  const origin = publicSiteOrigin();
+
+  let sent = 0;
+  for (const person of outstanding) {
+    const ok = await sendEmailWithStatus(
+      person.email,
+      "Your waiver and media consent",
+      consentRequestHtml({
+        firstName: person.first_name || "there",
+        location: person.location_name,
+        link: `${origin}/consent/${person.confirmation_token}`,
+      }),
+    );
+    if (ok) sent++;
+  }
+
+  revalidatePath("/admin/registrations");
+  redirect(
+    `/admin/registrations?waiver=missing&consent=${sent}%20of%20${outstanding.length}`,
+  );
 }
 
 export async function cancelRegistration(formData: FormData) {

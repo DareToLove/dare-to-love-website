@@ -22,6 +22,9 @@ export function Footer() {
             <li><Link href="/basketball" className={linkClass}>Basketball</Link></li>
             {/* SUMMER CAMP PAGE OFF
             <li><Link href="/summer-camp" className={linkClass}>Summer Camp</Link></li> */}
+            <li><Link href="/lessons" className={linkClass}>Lessons</Link></li>
+            <li><Link href="/group-booking" className={linkClass}>Group Bookings</Link></li>
+            <li><Link href="/events" className={linkClass}>Upcoming Events</Link></li>
             <li><Link href="/lead-the-way" className={linkClass}>Lead The Way</Link></li>
           </ul>
         </div>

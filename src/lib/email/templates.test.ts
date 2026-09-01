@@ -21,6 +21,8 @@ const reg: Registration = {
   etransfer_ref: null,
   heard_about: "",
   city: "Brampton",
+  region: "ON",
+  country: "Canada",
   postal_code: "",
   waiver_accepted_at: "2026-09-01 12:00:00",
   created_at: "2026-09-01 12:00:00",

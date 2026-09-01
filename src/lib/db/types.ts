@@ -97,6 +97,9 @@ export interface Registration {
   heard_about: string;
   /** Optional intake: the city they gave, or "" if not answered. */
   city: string;
+  /** Province or state, and country. "" when nothing answered them. */
+  region: string;
+  country: string;
   /**
    * Optional intake, no longer collected: the postal code the form asked for
    * before the city question replaced it. Kept for rows that already have one.

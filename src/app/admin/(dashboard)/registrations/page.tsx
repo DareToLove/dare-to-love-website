@@ -4,6 +4,8 @@ import { RowActions } from "@/components/RowActions";
 import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
 import { priceBreakdownForMethod } from "@/lib/tax";
 import { AGE_BRACKETS } from "@/lib/db/types";
+import { CANADIAN_REGIONS, COUNTRIES } from "@/lib/region";
+import { sendConsentRequests } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +22,12 @@ export default async function RegistrationsPage({
     waiver?: string;
     bracket?: string;
     city?: string;
+    region?: string;
+    country?: string;
+    consent?: string;
   }>;
 }) {
-  const { q: search, status, session, from, to, sort, waiver, bracket, city } =
+  const { q: search, status, session, from, to, sort, waiver, bracket, city, region, country, consent } =
     await searchParams;
   const oldestFirst = sort === "oldest";
 
@@ -37,6 +42,7 @@ export default async function RegistrationsPage({
                     r.paymentMethod AS payment_method, r.etransferRef AS etransfer_ref,
                     r.createdAt AS created_at,
                     r.waiverAcceptedAt AS waiver_accepted_at,
+                    r.city, r.region, r.country,
                     l.name AS location_name, po.label AS package_label
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
@@ -66,6 +72,16 @@ export default async function RegistrationsPage({
     // "mississauga, ON" are the same place and both belong in the segment.
     sql += ` AND r.city LIKE ?`;
     params.push(`%${city}%`);
+  }
+  // Exact, unlike the city: these come from a picker, so "ON" means Ontario
+  // and nothing else, and a LIKE would fold ON into ONtario-shaped nonsense.
+  if (region) {
+    sql += ` AND r.region = ?`;
+    params.push(region);
+  }
+  if (country) {
+    sql += ` AND r.country = ?`;
+    params.push(country);
   }
   if (search) {
     sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?)`;
@@ -118,6 +134,8 @@ export default async function RegistrationsPage({
   // list on screen is showing rather than a second set of choices to get wrong.
   if (bracket) exportParams.set("bracket", bracket);
   if (city) exportParams.set("city", city);
+  if (region) exportParams.set("region", region);
+  if (country) exportParams.set("country", country);
 
   return (
     <div>
@@ -143,6 +161,23 @@ export default async function RegistrationsPage({
           {missingWaiverCount?.c === 1 ? "registrant has" : "registrants have"} no waiver or
           media consent on file - imported rosters, mostly. They cannot play until they accept.{" "}
           <a href="?waiver=missing" className="font-bold underline">See who</a>
+        </p>
+      )}
+
+      {/* The one thing that actually clears that list: send them the page where
+          they can accept. Safe to run again - anybody who has accepted since
+          is no longer on it. */}
+      {(missingWaiverCount?.c ?? 0) > 0 && (
+        <form action={sendConsentRequests} className="mb-6">
+          <button type="submit" className="min-h-12 border-2 border-ink bg-sun px-5 text-lg font-bold">
+            Email the consent request to all {missingWaiverCount?.c}
+          </button>
+        </form>
+      )}
+
+      {consent && (
+        <p role="status" className="border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
+          Consent request sent to {consent}.
         </p>
       )}
 
@@ -187,6 +222,24 @@ export default async function RegistrationsPage({
           <option value="">Age: any</option>
           {AGE_BRACKETS.map((b) => (
             <option key={b.value} value={b.value}>Age: {b.label}</option>
+          ))}
+        </select>
+        <select name="region" defaultValue={region ?? ""}
+          className="min-h-12 border-2 border-ink px-3 text-lg">
+          <option value="">Any province</option>
+          {CANADIAN_REGIONS.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <select name="country" defaultValue={country ?? ""}
+          className="min-h-12 border-2 border-ink px-3 text-lg">
+          <option value="">Any country</option>
+          {COUNTRIES.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
           ))}
         </select>
         <input name="city" defaultValue={city ?? ""} placeholder="City"

@@ -21,6 +21,7 @@ describe("summariseNight", () => {
       marked_present: 0,
       marked_absent: 0,
       not_marked: 0,
+      subbed: 0,
       unpaid: 0,
     });
   });
@@ -115,5 +116,42 @@ describe("unpaidLabel", () => {
         summariseNight([entry({ status: "pending_payment" }), entry({ status: "pending_payment" })])
       )
     ).toBe("2 still to pay");
+  });
+});
+
+describe("subbed seats", () => {
+  const seat = entry;
+
+  it("counts a seat with a sub as somebody coming, not somebody out", () => {
+    // Appointing a sub sets the bundler's RSVP to "out". Reading that as an
+    // empty spot would have an organiser set out one court too few for a night
+    // that is actually full.
+    const summary = summariseNight([seat({ rsvp: "out", sub_name: "Marco" })]);
+
+    expect(summary.said_in).toBe(1);
+    expect(summary.said_out).toBe(0);
+    expect(summary.subbed).toBe(1);
+  });
+
+  it("does not double count - the subbed seat is inside said_in", () => {
+    const summary = summariseNight([
+      seat({ rsvp: "in" }),
+      seat({ rsvp: "out", sub_name: "Marco" }),
+      seat({ rsvp: "out" }),
+    ]);
+
+    expect(summary.booked).toBe(3);
+    expect(summary.said_in).toBe(2);
+    expect(summary.said_out).toBe(1);
+  });
+
+  it("says how many are on a sub, so the number can be checked", () => {
+    expect(expectedLabel(summariseNight([seat({ rsvp: "out", sub_name: "Marco" })]))).toBe(
+      "1 coming (1 on a sub)"
+    );
+  });
+
+  it("leaves the line alone when nobody is subbing", () => {
+    expect(expectedLabel(summariseNight([seat({ rsvp: "in" })]))).toBe("1 coming");
   });
 });

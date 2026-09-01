@@ -1,6 +1,7 @@
 import "server-only";
 import { q, one, exec, getMysql } from "@/lib/db/mysql";
 import { computeSpotsByDate } from "@/lib/capacity";
+import { placeFor } from "@/lib/region";
 import { computeAmountCents } from "@/lib/pricing";
 import { newEtransferRef } from "@/lib/reference-code";
 import { isConfirmationToken, newConfirmationToken } from "@/lib/confirmation-token";
@@ -55,7 +56,7 @@ const REG_COLS = `CAST(id AS CHAR) AS id,
   ageBracket AS age_bracket, skillLevel AS skill_level,
   amountCents AS amount_cents, paymentMethod AS payment_method, status,
   stripeCheckoutId AS stripe_checkout_id, etransferRef AS etransfer_ref,
-  heardAbout AS heard_about, city, postalCode AS postal_code,
+  heardAbout AS heard_about, city, region, country, postalCode AS postal_code,
   waiverAcceptedAt AS waiver_accepted_at,
   createdAt AS created_at`;
 
@@ -74,6 +75,52 @@ export async function getRegistrationByConfirmationToken(
   return one<Registration>(
     `SELECT ${REG_COLS} FROM dtl_registrations WHERE confirmationToken = ?`,
     [token]
+  );
+}
+
+/**
+ * Records a waiver and media consent acceptance against one registration.
+ *
+ * Guarded on the column being NULL, so a second submission - a double click, or
+ * a link opened twice - cannot rewrite the date on an acceptance the club
+ * already holds. Returns false when there was nothing to accept, which the page
+ * reads as "you have already done this" rather than as an error.
+ */
+export async function acceptWaiverByToken(token: string): Promise<boolean> {
+  if (!isConfirmationToken(token)) return false;
+  const res = await exec(
+    `UPDATE dtl_registrations SET waiverAcceptedAt = NOW()
+      WHERE confirmationToken = ? AND waiverAcceptedAt IS NULL AND status <> 'cancelled'`,
+    [token]
+  );
+  return res.affectedRows > 0;
+}
+
+export interface ConsentOutstanding {
+  id: string;
+  confirmation_token: string;
+  first_name: string;
+  email: string;
+  location_name: string;
+}
+
+/**
+ * Everybody registered to play who has no consent on file.
+ *
+ * Cancelled bookings are left out: chasing a consent for a booking nobody is
+ * coming to is a nuisance email for no reason.
+ */
+export async function registrationsMissingConsent(limit = 500): Promise<ConsentOutstanding[]> {
+  return q<ConsentOutstanding>(
+    `SELECT CAST(r.id AS CHAR) AS id, r.confirmationToken AS confirmation_token,
+            r.firstName AS first_name, r.email, l.name AS location_name
+       FROM dtl_registrations r
+       JOIN dtl_sessions s ON s.id = r.sessionId
+       JOIN dtl_locations l ON l.id = s.locationId
+      WHERE r.waiverAcceptedAt IS NULL AND r.status <> 'cancelled'
+      ORDER BY r.createdAt
+      LIMIT ?`,
+    [limit]
   );
 }
 
@@ -315,14 +362,23 @@ export async function insertRegistration(
 
   // Rolled back by hand if a later step fails: a half-written registration
   // would hold a spot, show up in the admin list, and be charged for nothing.
+  // Province and country, defaulted from the city when it was picked from the
+  // suggestion list ("Milton, ON"). See src/lib/region.ts.
+  const place = placeFor({
+    city: input.city ?? "",
+    region: input.region ?? "",
+    country: input.country ?? "",
+  });
+
   let insertedId: string | null = null;
 
   try {
     const res = await exec(
       `INSERT INTO dtl_registrations
          (confirmationToken, sessionId, priceOptionId, firstName, lastName, email, phone, dob, ageBracket,
-          skillLevel, amountCents, paymentMethod, status, etransferRef, heardAbout, city, waiverAcceptedAt)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          skillLevel, amountCents, paymentMethod, status, etransferRef, heardAbout, city, region,
+          country, waiverAcceptedAt)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         confirmationToken,
         input.sessionId,
@@ -340,6 +396,8 @@ export async function insertRegistration(
         etransferRef,
         input.heardAbout ?? "",
         (input.city ?? "").trim(),
+        place.region,
+        place.country,
         opts.waiverOnFile ? new Date() : null,
       ]
     );

@@ -8,6 +8,13 @@ import { type PriceKind } from "@/lib/db/types";
 import { DobField } from "./DobField";
 import { SkillLevelSelect } from "./SkillLevelSelect";
 import { CityField } from "./CityField";
+import {
+  CANADIAN_REGIONS,
+  COUNTRIES,
+  DEFAULT_COUNTRY,
+  DEFAULT_REGION,
+  regionFromCityLabel,
+} from "@/lib/region";
 import { HEARD_ABOUT_OPTIONS } from "@/lib/intake";
 import { ALLERGIES_MAX, MEDICAL_NOTES_MAX } from "@/lib/registration-validate";
 import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } from "@/lib/waiver";
@@ -193,6 +200,11 @@ export function RegistrationForm({
   const [dob, setDob] = useState(opening.dob);
   const [skillLevel, setSkillLevel] = useState(opening.skillLevel);
   const [city, setCity] = useState(opening.city);
+  // Province and country. Both follow the city when it is picked from the
+  // suggestion list, and both stay editable for anyone the list has never
+  // heard of. See src/lib/region.ts.
+  const [region, setRegion] = useState(regionFromCityLabel(opening.city) || DEFAULT_REGION);
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [emergencyName, setEmergencyName] = useState(opening.emergencyName);
   const [emergencyPhone, setEmergencyPhone] = useState(opening.emergencyPhone);
   const [emergencyRelationship, setEmergencyRelationship] = useState(opening.emergencyRelationship);
@@ -278,6 +290,8 @@ export function RegistrationForm({
     setDob(filled.dob);
     setSkillLevel(filled.skillLevel);
     setCity(filled.city);
+    const filledRegion = regionFromCityLabel(filled.city);
+    if (filledRegion) setRegion(filledRegion);
     setEmergencyName(filled.emergencyName);
     setEmergencyPhone(filled.emergencyPhone);
     setEmergencyRelationship(filled.emergencyRelationship);
@@ -579,6 +593,8 @@ export function RegistrationForm({
         dob,
         skillLevel,
         city: city.trim() || null,
+        region: region.trim() || null,
+        country: country.trim() || null,
         heardAbout: heardAbout || null,
         emergencyName,
         emergencyPhone,
@@ -917,8 +933,58 @@ export function RegistrationForm({
             {fieldError("skillLevel")}
           </div>
           <div id="field-city">
-            <CityField value={city} onChange={setCity} labelCls={labelCls} inputCls={inputCls} />
+            <CityField
+              value={city}
+              onChange={(next) => {
+                setCity(next);
+                // Picking "Milton, ON" answers the province too. Typed text
+                // leaves whatever was chosen alone.
+                const picked = regionFromCityLabel(next);
+                if (picked) setRegion(picked);
+              }}
+              labelCls={labelCls}
+              inputCls={inputCls}
+            />
             {fieldError("city")}
+          </div>
+          <div id="field-region">
+            <label htmlFor="region" className={labelCls}>
+              Province or state <span className="font-normal text-ink/60">(optional)</span>
+            </label>
+            <select
+              id="region"
+              className={inputCls}
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+            >
+              <option value="">Prefer not to say</option>
+              {CANADIAN_REGIONS.map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.label}
+                </option>
+              ))}
+              {region && !CANADIAN_REGIONS.some((option) => option.code === region) && (
+                <option value={region}>{region}</option>
+              )}
+            </select>
+          </div>
+          <div id="field-country">
+            <label htmlFor="country" className={labelCls}>
+              Country <span className="font-normal text-ink/60">(optional)</span>
+            </label>
+            <select
+              id="country"
+              className={inputCls}
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+            >
+              {COUNTRIES.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+              <option value="Other">Somewhere else</option>
+            </select>
           </div>
           <div id="field-heardAbout">
             <label htmlFor="heardAbout" className={labelCls}>

@@ -25,12 +25,14 @@ export async function GET(req: NextRequest) {
   // that is true today, which is the whole complaint about the old spreadsheet.
   const bracket = searchParams.get("bracket");
   const city = searchParams.get("city");
+  const region = searchParams.get("region");
+  const country = searchParams.get("country");
   const skill = searchParams.get("skill");
 
   let sql = `SELECT r.firstName AS first_name, r.lastName AS last_name, r.email, r.phone,
                     DATE_FORMAT(r.dob, '%Y-%m-%d') AS dob,
                     r.ageBracket AS age_bracket, r.skillLevel AS skill_level,
-                    r.city, r.postalCode AS postal_code,
+                    r.city, r.region, r.country, r.postalCode AS postal_code,
                     l.name AS location, po.label AS package, r.amountCents AS amount_cents,
                     r.paymentMethod AS payment_method, r.status, r.etransferRef AS etransfer_ref,
                     r.createdAt AS created_at,
@@ -63,6 +65,15 @@ export async function GET(req: NextRequest) {
     sql += ` AND r.city LIKE ?`;
     params.push(`%${city}%`);
   }
+  // Exact, unlike the city: these come from a picker rather than from typing.
+  if (region) {
+    sql += ` AND r.region = ?`;
+    params.push(region);
+  }
+  if (country) {
+    sql += ` AND r.country = ?`;
+    params.push(country);
+  }
   if (skill) {
     sql += ` AND r.skillLevel = ?`;
     params.push(skill);
@@ -94,14 +105,14 @@ export async function GET(req: NextRequest) {
 
   const header = [
     "first_name", "last_name", "email", "phone", "dob", "age_bracket", "skill_level",
-    "city", "postal_code",
+    "city", "region", "country", "postal_code",
     "location", "package", "amount", "method", "status", "ref", "created_at",
     "registered_toronto", "waiver_accepted_toronto",
   ];
   const rows = regs.map((r) =>
     [
       r.first_name, r.last_name, r.email, r.phone, r.dob ?? "", r.age_bracket, r.skill_level,
-      r.city ?? "", r.postal_code ?? "",
+      r.city ?? "", r.region ?? "", r.country ?? "", r.postal_code ?? "",
       r.location ?? "", r.package ?? "",
       (Number(r.amount_cents) / 100).toFixed(2), r.payment_method, r.status,
       r.etransfer_ref ?? "", r.created_at,
@@ -133,6 +144,8 @@ export async function GET(req: NextRequest) {
       // The city is an area, not a person, so it is safe in the log where the
       // search term is not.
       city ? `city=${city}` : null,
+      region ? `region=${region}` : null,
+      country ? `country=${country}` : null,
       skill ? `skill=${skill}` : null,
       search ? "filtered by search" : null,
     ]

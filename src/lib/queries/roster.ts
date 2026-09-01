@@ -3,6 +3,10 @@ import { q, one } from "@/lib/db/mysql";
 import { formatTime } from "@/lib/queries/locations";
 import type { PaymentMethod, RegistrationStatus } from "@/lib/db/types";
 import { formatEmergencyContact } from "@/lib/emergency-contact";
+import { activeSub, subIsFilled, type NightSub } from "@/lib/night-sub";
+import { bracketFromDob } from "@/lib/dob";
+import { todayToronto } from "@/lib/dates";
+import { subsForNight } from "@/lib/queries/night-subs";
 
 export interface RosterPlayer {
   registrationId: string;
@@ -28,6 +32,13 @@ export interface RosterPlayer {
    */
   allergies: string | null;
   medicalNotes: string | null;
+  /**
+   * Whose seat this is, when a sub is standing in it. The row's details are the
+   * sub's - they are the person in the gym - and this names the bundler who
+   * bought the seat, which is the fact an ambassador needs when the sub does not
+   * turn up either.
+   */
+  subFor: string | null;
 }
 
 export interface LocationRoster {
@@ -68,6 +79,12 @@ const DATE_FROM = `FROM dtl_session_dates d
  * season/session holders whose window covers it.
  */
 async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
+  const subs = await subsForNight(date.id);
+  const subsBySeat = new Map<string, NightSub[]>();
+  for (const s of subs) {
+    subsBySeat.set(s.registration_id, [...(subsBySeat.get(s.registration_id) ?? []), s]);
+  }
+
   const regs = await q<{
     id: string;
     first_name: string;
@@ -124,23 +141,55 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
       const endsOk = !r.window_end || r.window_end >= date.play_date;
       return startsOk && endsOk;
     })
-    .map((r) => ({
-      registrationId: r.id,
-      name: `${r.first_name} ${r.last_name}`,
-      email: r.email,
-      skill: r.skill_level,
-      status: r.status as RegistrationStatus,
-      method: r.payment_method as PaymentMethod,
-      phone: r.phone,
-      ageBracket: r.age_bracket,
-      emergencyContact: formatEmergencyContact({
-        name: r.emergency_name,
-        phone: r.emergency_phone,
-        relationship: r.emergency_relationship,
-      }),
-      allergies: r.allergies,
-      medicalNotes: r.medical_notes,
-    }))
+    .map((r) => {
+      const bought = `${r.first_name} ${r.last_name}`;
+      const sub = activeSub(subsBySeat.get(r.id) ?? []);
+      // A filled sub replaces the details on this row rather than adding a row.
+      // The seat was already sold and already counted, and the emergency
+      // contact and health answers a coach needs are the ones belonging to the
+      // person who is actually going to be standing on the court.
+      if (sub && subIsFilled(sub)) {
+        return {
+          registrationId: r.id,
+          name: `${sub.first_name} ${sub.last_name}`,
+          email: sub.email,
+          skill: sub.skill_level,
+          status: r.status as RegistrationStatus,
+          method: r.payment_method as PaymentMethod,
+          phone: sub.phone,
+          // The sub's own bracket, from the date of birth they gave. Falling
+          // back to the seat's would print the bundler's age against the sub's
+          // name, which is worse than printing nothing.
+          ageBracket: (sub.dob && bracketFromDob(sub.dob, todayToronto())) || "",
+          emergencyContact: formatEmergencyContact({
+            name: sub.emergency_name,
+            phone: sub.emergency_phone,
+            relationship: sub.emergency_relationship,
+          }),
+          allergies: sub.allergies,
+          medicalNotes: sub.medical_notes,
+          subFor: bought,
+        };
+      }
+      return {
+        registrationId: r.id,
+        name: bought,
+        email: r.email,
+        skill: r.skill_level,
+        status: r.status as RegistrationStatus,
+        method: r.payment_method as PaymentMethod,
+        phone: r.phone,
+        ageBracket: r.age_bracket,
+        emergencyContact: formatEmergencyContact({
+          name: r.emergency_name,
+          phone: r.emergency_phone,
+          relationship: r.emergency_relationship,
+        }),
+        allergies: r.allergies,
+        medicalNotes: r.medical_notes,
+        subFor: null,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

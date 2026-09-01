@@ -65,7 +65,9 @@ export async function GET(req: NextRequest) {
       const rows = r.players
         .map(
           (p) =>
-            `<tr><td style="padding:4px 8px;">${esc(p.name)}</td><td style="padding:4px 8px;">${esc(p.skill)}</td>` +
+            `<tr><td style="padding:4px 8px;">${esc(p.name)}${
+              p.subFor ? `<br><span style="font-size:14px;">sub for ${esc(p.subFor)}</span>` : ""
+            }</td><td style="padding:4px 8px;">${esc(p.skill)}</td>` +
             `<td style="padding:4px 8px;">${p.status === "paid" ? "Paid" : `Pending (${p.method})`}</td>` +
             `<td style="padding:4px 8px;">${esc(p.phone)}</td>` +
             // The whole reason the field is collected: the coach on site has the

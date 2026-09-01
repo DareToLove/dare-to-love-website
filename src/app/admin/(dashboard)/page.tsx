@@ -89,7 +89,12 @@ export default async function AdminTodayPage({
                   {r.players.map((p, i) => (
                     <Fragment key={i}>
                     <tr className={`border-t border-ink/20 ${p.status !== "paid" ? "bg-amber-50" : ""}`}>
-                      <td className="px-4 py-2 font-bold">{p.name}</td>
+                      <td className="px-4 py-2 font-bold">
+                        {p.name}
+                        {p.subFor && (
+                          <span className="block text-sm font-normal">sub for {p.subFor}</span>
+                        )}
+                      </td>
                       <td className="px-4 py-2">{p.skill}</td>
                       <td className="px-4 py-2">{p.ageBracket}</td>
                       <td className="px-4 py-2">

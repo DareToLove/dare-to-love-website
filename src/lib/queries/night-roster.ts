@@ -2,6 +2,8 @@ import "server-only";
 import { q, one, exec } from "@/lib/db/mysql";
 import { normalizeEmail } from "@/lib/member-key";
 import { bookingCoversNight, type BookingCoverage } from "@/lib/booking-dates";
+import { activeSub, subNameForList, type NightSub } from "@/lib/night-sub";
+import { subsForNight, subsForRegistrations } from "@/lib/queries/night-subs";
 import type { RsvpResponse } from "@/lib/db/types";
 
 /**
@@ -71,6 +73,12 @@ export interface NightRosterEntry {
    * them. Null is not an absence and must never be rendered as one.
    */
   present: boolean | null;
+  /**
+   * The sub covering this seat, when the bundler found one and they filled the
+   * form. Null otherwise - including for an invitation nobody took up, which
+   * leaves the seat blank on the list, as it should.
+   */
+  sub_name: string | null;
 }
 
 interface RawEntry extends BookingCoverage {
@@ -96,7 +104,8 @@ export async function getNightRoster(
   sessionId: string,
   night: { id: string; play_date: string }
 ): Promise<NightRosterEntry[]> {
-  const rows = await q<RawEntry>(
+  const [rows, subs] = await Promise.all([
+    q<RawEntry>(
     `SELECT r.id AS registration_id, r.firstName AS first_name, r.lastName AS last_name,
             r.status, r.paymentMethod AS payment_method, r.createdAt AS created_at,
             po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
@@ -111,8 +120,17 @@ export async function getNightRoster(
               ON mark.registrationId = r.id AND mark.sessionDateId = ?
       WHERE r.sessionId = ? AND r.status <> 'cancelled'
       GROUP BY r.id, po.kind, po.windowStart, po.windowEnd, rsvp.response, mark.present`,
-    [night.id, night.id, sessionId]
-  );
+      [night.id, night.id, sessionId]
+    ),
+    subsForNight(night.id),
+  ]);
+
+  // Subs are keyed on the seat they cover, so a seat with no sub simply finds
+  // nothing here and reads as the bundler's own name.
+  const subsBySeat = new Map<string, typeof subs>();
+  for (const s of subs) {
+    subsBySeat.set(s.registration_id, [...(subsBySeat.get(s.registration_id) ?? []), s]);
+  }
 
   return rows
     .filter((row) => bookingCoversNight(row, night))
@@ -127,6 +145,7 @@ export async function getNightRoster(
       rsvp: row.rsvp,
       // MySQL hands TINYINT(1) back as 0/1, and a missing row back as null.
       present: row.present === null ? null : Boolean(row.present),
+      sub_name: subNameForList(subsBySeat.get(String(row.registration_id)) ?? []),
     }));
 }
 
@@ -156,6 +175,10 @@ export interface PlayerNight {
   end_time: string | null;
   location: string;
   rsvp: RsvpResponse | null;
+  /** Bundlers may hand their seat to a sub; a drop-in has no seat to hand on. */
+  kind: "season" | "session" | "dropin";
+  /** The sub they appointed for this night, filled in or still just a link. */
+  sub: NightSub | null;
 }
 
 interface RawPlayerNight extends BookingCoverage {
@@ -209,18 +232,28 @@ export async function getUpcomingNightsForEmail(
     [from, normalizeEmail(email)]
   );
 
-  return rows
+  const nights = rows
     .filter((row) =>
       bookingCoversNight(row, { id: row.session_date_id, play_date: row.play_date })
     )
-    .slice(0, limit)
-    .map(({ kind, window_start, window_end, date_ids, ...night }) => {
-      void kind;
-      void window_start;
-      void window_end;
-      void date_ids;
-      return night;
-    });
+    .slice(0, limit);
+
+  // One query for every seat on screen rather than one per night: a season
+  // holder shows a dozen nights here, and each of them is the same booking.
+  const subs = await subsForRegistrations([
+    ...new Set(nights.map((n) => n.registration_id)),
+  ]);
+
+  return nights.map(({ kind, window_start, window_end, date_ids, ...night }) => {
+    void window_start;
+    void window_end;
+    void date_ids;
+    return {
+      ...night,
+      kind: kind === "dropin" ? ("dropin" as const) : kind === "session" ? ("session" as const) : ("season" as const),
+      sub: activeSub(subs.get(`${night.registration_id}|${night.session_date_id}`) ?? []),
+    };
+  });
 }
 
 /**

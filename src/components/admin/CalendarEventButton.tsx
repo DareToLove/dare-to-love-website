@@ -143,7 +143,12 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                   {attendees.players.map((p) => (
                     <Fragment key={p.registrationId}>
                       <tr>
-                        <td className="border border-ink p-2">{p.name}</td>
+                        <td className="border border-ink p-2">
+                          {p.name}
+                          {p.subFor && (
+                            <span className="block text-sm">sub for {p.subFor}</span>
+                          )}
+                        </td>
                         <td className="border border-ink p-2">{p.skill}</td>
                         <td className="border border-ink p-2">
                           {p.status === "paid" ? "Paid" : `Pending (${p.method})`}

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
+import { bundlerLessonLine, bundlerLessonState, canClaimBundlerLesson } from "@/lib/lessons";
+import { bundlerLessonExpiry, bundlerLessonFor } from "@/lib/queries/lessons";
 import { getBookingsForEmail } from "@/lib/queries/players";
 import { getPlayerProfile } from "@/lib/queries/player-profile";
 import { codesGrantedTo } from "@/lib/queries/promotions";
@@ -10,7 +12,7 @@ import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/date
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/Button";
 import { signOut } from "@/lib/auth-actions";
-import { setNightRsvp, setPlayerPassword, setRosterVisibility } from "./actions";
+import { appointSub, removeSub, setNightRsvp, setPlayerPassword, setRosterVisibility } from "./actions";
 import { isHiddenFromRosters } from "@/lib/queries/session-attendees";
 import {
   optOutOfMembership,
@@ -22,6 +24,8 @@ import { getMembershipForEmail } from "@/lib/queries/membership-subscriptions";
 import { getMembershipPrice } from "@/lib/queries/membership-price";
 import { getUpcomingNightsForEmail } from "@/lib/queries/night-roster";
 import { formatTime } from "@/lib/queries/locations";
+import { subLinkPath } from "@/lib/night-sub";
+import { publicSiteOrigin } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   title: "My bookings | DARE to LOVE Sports Club",
@@ -85,10 +89,13 @@ export default async function AccountPage({
     membership?: string;
     roster?: string;
     details?: string;
+    sub?: string;
   }>;
 }) {
   const { email } = await requireRole("player");
-  const { password, membership, roster, details } = await searchParams;
+  // Read once: the sub link is absolute because it is pasted into WhatsApp.
+  const siteOrigin = publicSiteOrigin();
+  const { password, membership, roster, details, sub } = await searchParams;
 
   /**
    * The two answers the redirect below turns on, asked together.
@@ -146,7 +153,7 @@ export default async function AccountPage({
    * coming - nothing else in the club's data answers that, because a season
    * holder is registered for every night of their window.
    */
-  const [giftCodes, upcomingNights, subscription, hiddenFlag] = await Promise.all([
+  const [giftCodes, upcomingNights, subscription, hiddenFlag, freeLesson] = await Promise.all([
     email
       ? codesGrantedTo(email).catch((error) => {
           console.warn("gift codes unavailable", String(error));
@@ -166,7 +173,23 @@ export default async function AccountPage({
           return false;
         })
       : Promise.resolve(false),
+    // The free bundler lesson, and the club's optional deadline on it. Read
+    // together because one is meaningless without the other, and defensively
+    // because a lesson note must not take somebody's bookings down.
+    email
+      ? Promise.all([bundlerLessonFor(email), bundlerLessonExpiry()]).catch((error) => {
+          console.warn("bundler lesson unavailable", String(error));
+          return [null, null] as [null, null];
+        })
+      : Promise.resolve([null, null] as [null, null]),
   ]);
+
+  // Only shown to bundlers: a drop-in player reading "you have a free lesson"
+  // would be told something that is not true of them.
+  const isBundler = bookings.some((booking) => booking.kind !== "dropin");
+  const bundlerLesson = isBundler
+    ? bundlerLessonState(freeLesson[0], freeLesson[1], todayToronto())
+    : null;
 
   const liveGiftCodes = giftCodes.filter(
     (c) => c.active && c.uses_remaining > 0 && (!c.expires_at || c.expires_at >= todayToronto())
@@ -190,6 +213,15 @@ export default async function AccountPage({
       : roster === "listed"
         ? "Done - other members will see your first name and last initial."
         : null;
+
+  const subMessage =
+    sub === "link"
+      ? "Your sub link is ready. Send it to whoever is covering your seat - the whole thing, exactly as it is."
+      : sub === "removed"
+        ? "Done - that seat is yours again, and the old link has stopped working."
+        : sub === "no"
+          ? "That seat cannot be handed on. Drop-in spots come off the list instead, and a night that is off or already played has nothing to cover."
+          : null;
 
   const passwordMessage =
     password === "saved"
@@ -305,6 +337,12 @@ export default async function AccountPage({
         </section>
       )}
 
+      {subMessage && (
+        <p role="status" className="mt-6 border-2 border-go p-4 text-lg font-bold text-go">
+          {subMessage}
+        </p>
+      )}
+
       {rosterMessage && (
         <p role="status" className="mt-6 border-2 border-go p-4 text-lg font-bold text-go">
           {rosterMessage}
@@ -357,6 +395,69 @@ export default async function AccountPage({
                     </Button>
                   </form>
                 </div>
+
+                {/* The sub, for bundlers only. A drop-in who cannot come has
+                    held nothing back from anybody and simply comes off the
+                    list; a bundler's seat stays sold, which is why the club
+                    asks them to find their own replacement. */}
+                {night.kind !== "dropin" && (
+                  <div className="w-full">
+                    {night.sub && night.sub.filled_at ? (
+                      <div className="rounded-lg border-2 border-go bg-court p-4">
+                        <p className="text-lg font-bold">
+                          {night.sub.first_name} {night.sub.last_name} is covering this night.
+                        </p>
+                        <p className="text-lg">
+                          They gave us their own details and signed the waiver, so there is
+                          nothing else for you to do. The list will show your name with theirs
+                          beside it.
+                        </p>
+                        <form action={removeSub} className="mt-3">
+                          <input type="hidden" name="registrationId" value={night.registration_id} />
+                          <input type="hidden" name="dateId" value={night.session_date_id} />
+                          <Button type="submit" variant="outline">
+                            They can no longer come
+                          </Button>
+                        </form>
+                      </div>
+                    ) : night.sub ? (
+                      <div className="rounded-lg border-2 border-ink p-4">
+                        <p className="text-lg font-bold">
+                          Waiting for your sub to fill this in.
+                        </p>
+                        <p className="mt-1 text-lg">
+                          Send them this link. They answer a few questions and sign the waiver,
+                          and the seat is theirs for the night.
+                        </p>
+                        {/* Selectable text rather than a copy button: this has
+                            to work on whatever phone somebody is holding, and a
+                            long-press copy works where a clipboard API may not. */}
+                        <p className="mt-3 break-all rounded-lg border-2 border-ink bg-court p-3 text-lg">
+                          {`${siteOrigin}${subLinkPath(night.sub.token)}`}
+                        </p>
+                        <form action={removeSub} className="mt-3">
+                          <input type="hidden" name="registrationId" value={night.registration_id} />
+                          <input type="hidden" name="dateId" value={night.session_date_id} />
+                          <Button type="submit" variant="outline">
+                            Cancel this link
+                          </Button>
+                        </form>
+                      </div>
+                    ) : (
+                      <form action={appointSub}>
+                        <input type="hidden" name="registrationId" value={night.registration_id} />
+                        <input type="hidden" name="dateId" value={night.session_date_id} />
+                        <Button type="submit" variant="outline">
+                          Find a sub for this night
+                        </Button>
+                        <span className="ml-3 text-lg">
+                          Your seat stays yours. We give you a link to send to whoever is taking
+                          it, and they fill in their own details.
+                        </span>
+                      </form>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -406,6 +507,21 @@ export default async function AccountPage({
               {liveGiftCodes.length} of {giftCodes.length} still to give away.
               {liveGiftCodes.some((c) => c.new_players_only) &&
                 " They only work for someone the club has not registered before - that is the point of them."}
+            </p>
+          )}
+        </section>
+      )}
+
+      {bundlerLesson && (
+        <section className="mt-8 rounded-xl border-2 border-ink p-5">
+          <h2 className="font-display text-2xl uppercase">Your free lesson</h2>
+          <p className="mt-3 text-lg">{bundlerLessonLine(bundlerLesson)}</p>
+          {canClaimBundlerLesson(bundlerLesson) && (
+            <p className="mt-3 text-lg">
+              <a className="font-bold underline decoration-2 underline-offset-4" href="/lessons">
+                Ask the club to arrange it
+              </a>{" "}
+              using this email address.
             </p>
           )}
         </section>

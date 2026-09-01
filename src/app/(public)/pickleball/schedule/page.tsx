@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { getProgramSchedule } from "@/lib/queries/schedule";
+import { clinicsForNights } from "@/lib/queries/clinics";
+import type { Clinic } from "@/lib/clinic";
 import { formatDateLong, todayToronto } from "@/lib/dates";
 import { WEEKDAY_LABELS, monthGrid, monthLabel } from "@/lib/calendar-grid";
 import {
@@ -54,7 +56,7 @@ function registerHref(night: ScheduleNight): string {
   return `/register/${night.sessionId}?date=${night.playDate}`;
 }
 
-function NightRow({ night }: { night: ScheduleNight }) {
+function NightRow({ night, clinics }: { night: ScheduleNight; clinics: Clinic[] }) {
   const off = night.status === "cancelled";
   const where = (
     <>
@@ -84,6 +86,22 @@ function NightRow({ night }: { night: ScheduleNight }) {
       </span>
       <span className={`text-lg ${off ? "line-through opacity-70" : ""}`}>{night.timeLabel}</span>
       <StatusChip status={night.status} />
+      {/* A clinic runs beside the night in another room, with its own list.
+          Named here because the schedule is where a player looks for it. */}
+      {!off && clinics.length > 0 && (
+        <span className="w-full text-lg">
+          {clinics.map((clinic) => (
+            <Link
+              key={clinic.id}
+              href={`/clinic/${clinic.id}`}
+              className="mr-4 font-bold underline decoration-2 underline-offset-4"
+            >
+              Clinic: {clinic.title}
+              {clinic.room ? ` (${clinic.room})` : ""}
+            </Link>
+          ))}
+        </span>
+      )}
     </li>
   );
 }
@@ -243,6 +261,22 @@ export default async function PickleballSchedulePage({
 }) {
   const { month, date } = await searchParams;
   const nights = await getProgramSchedule("pickleball");
+  // One query for every clinic in the season rather than one per night: there
+  // are a handful of clinics and a few hundred nights.
+  let clinics: Clinic[] = [];
+  try {
+    clinics = await clinicsForNights(nights.map((night) => night.sessionDateId));
+  } catch (error) {
+    // The schedule is the page; a clinic is an extra line on it. A database
+    // that cannot answer for clinics must not take the season down with it.
+    console.warn(String(error));
+  }
+  const clinicsByNight = new Map<string, Clinic[]>();
+  for (const clinic of clinics) {
+    const list = clinicsByNight.get(clinic.session_date_id) ?? [];
+    list.push(clinic);
+    clinicsByNight.set(clinic.session_date_id, list);
+  }
   const today = todayToronto();
   const season = seasonRange(nights);
   const months = groupNightsByMonth(nights);
@@ -303,7 +337,11 @@ export default async function PickleballSchedulePage({
                   </p>
                   <ul className="mt-4 border-2 border-ink">
                     {dayNights.map((night) => (
-                      <NightRow key={night.sessionDateId} night={night} />
+                      <NightRow
+                    key={night.sessionDateId}
+                    night={night}
+                    clinics={clinicsByNight.get(night.sessionDateId) ?? []}
+                  />
                     ))}
                   </ul>
                 </>
@@ -393,7 +431,11 @@ export default async function PickleballSchedulePage({
               </h3>
               <ul className="mt-4 border-2 border-ink">
                 {active.nights.map((night) => (
-                  <NightRow key={night.sessionDateId} night={night} />
+                  <NightRow
+                    key={night.sessionDateId}
+                    night={night}
+                    clinics={clinicsByNight.get(night.sessionDateId) ?? []}
+                  />
                 ))}
               </ul>
             </>

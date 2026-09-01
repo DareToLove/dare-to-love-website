@@ -1,5 +1,6 @@
 import type { Registration } from "@/lib/db/types";
-import { CLUB_SMS } from "@/lib/seo";
+import { CLUB_EMAIL, CLUB_SMS } from "@/lib/seo";
+import { blastBodyHtml, blastFooterHtml, type ClubIdentity } from "@/lib/email-blast";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { membershipOffer, type MembershipOffer } from "@/lib/pkl-membership";
 import { formatDateLong } from "@/lib/dates";
@@ -12,6 +13,16 @@ export interface SessionSummary {
   timeLabel: string;
   packageLabel: string;
 }
+
+/**
+ * Who the club is, in the words CASL wants on a commercial email: a name and a
+ * mailing address somebody could actually write to.
+ */
+const CLUB_IDENTITY: ClubIdentity = {
+  name: "DARE to LOVE Sports Club",
+  address: "Mississauga, Brampton and Bolton, Ontario",
+  email: CLUB_EMAIL,
+};
 
 const wrap = (body: string) => `
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
@@ -424,6 +435,112 @@ export function membershipPaymentFailedHtml(firstName: string, site: string): st
   <p>Updating the card sorts it out. If you would rather stop instead, you can opt
   out on the same page and you will not be charged again.</p>
   ${accountLink(site)}`);
+}
+
+/**
+ * The sub's own confirmation. They are doing somebody a favour at short notice
+ * and have never been on the club's list before, so this carries the two things
+ * they do not already know: where, and when.
+ */
+export function subConfirmationHtml({
+  firstName,
+  when,
+  location,
+  address,
+  seatOf,
+}: {
+  firstName: string;
+  when: string;
+  location: string;
+  address: string;
+  /** The bundler whose seat they are covering. */
+  seatOf: string;
+}): string {
+  return wrap(`
+  <h2>You're on the list, ${esc(firstName)}</h2>
+  <p>You're covering <strong>${esc(seatOf)}</strong>'s spot:</p>
+  <p style="font-size: 22px; font-weight: bold;">${esc(when)}</p>
+  <p><strong>${esc(location)}</strong><br>${esc(address)}</p>
+  <p>Nothing to pay - the spot is already paid for. Just turn up. Bring indoor
+  shoes with non-marking soles; we have paddles and balls if you need them.</p>
+  <p>Cannot make it after all? Reply to this email and let us know, so the spot
+  can go back to the person who gave it to you.</p>
+  ${sisterSite}`);
+}
+
+/**
+ * A club announcement: a tournament, an event, a partner offer.
+ *
+ * The only template that carries an unsubscribe link, because it is the only
+ * one that is commercial. Everything else here is transactional - about a
+ * booking the member made - and exempt from that requirement; adding an
+ * unsubscribe to a confirmation would invite somebody to opt out of being told
+ * where to turn up. See src/lib/email-blast.ts.
+ */
+export function blastHtml({
+  firstName,
+  body,
+  unsubscribeUrl,
+}: {
+  firstName: string;
+  /** Plain text the club typed. Escaped and paragraphed, never interpreted. */
+  body: string;
+  unsubscribeUrl: string;
+}): string {
+  return wrap(`
+  <p>Hi ${esc(firstName || "there")},</p>
+  ${blastBodyHtml(body)}
+  ${blastFooterHtml(CLUB_IDENTITY, unsubscribeUrl)}`);
+}
+
+/**
+ * The consent request, for somebody the club has on a roster who never saw the
+ * waiver.
+ *
+ * Mostly imported registrants: they paid the club in person or by transfer and
+ * were entered from a spreadsheet, so nobody ever put the terms in front of
+ * them. Media consent is mandatory, so this is not a formality - it is the
+ * difference between being able to play and not.
+ */
+export function consentRequestHtml({
+  firstName,
+  location,
+  link,
+}: {
+  firstName: string;
+  location: string;
+  link: string;
+}): string {
+  return wrap(`
+  <h2>One thing left, ${esc(firstName)}</h2>
+  <p>You are registered to play at <strong>${esc(location)}</strong>, but we do
+  not have your waiver and media consent on file. Everyone who plays has to
+  accept them, and it takes a minute:</p>
+  <p><a href="${esc(link)}" style="font-size: 20px; font-weight: bold;">Read and accept</a></p>
+  <p>If you have already done this, nothing is wrong - the link will simply tell
+  you so.</p>
+  ${sisterSite}`);
+}
+
+/** Told to the bundler, who asked somebody to cover and then heard nothing. */
+export function subAppointedHtml({
+  subName,
+  when,
+  location,
+}: {
+  subName: string;
+  when: string;
+  location: string;
+}): string {
+  return wrap(`
+  <h2>Your spot is covered</h2>
+  <p><strong>${esc(subName)}</strong> has taken your spot for
+  <strong>${esc(when)}</strong> at ${esc(location)}, and given us their details.</p>
+  <p>Nothing else for you to do. You'll show on the night's list with their name
+  beside yours, the way it has always been written.</p>
+  <p>If they can no longer come, open your account page and take them off the
+  spot - then you can send a new link to somebody else.</p>
+  ${sisterSite}`);
 }
 
 export interface ContactInquirySummary {

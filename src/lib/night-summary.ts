@@ -14,6 +14,13 @@ export interface NightEntryLike {
   /** true present, false absent, null nobody marked them. */
   present: boolean | null;
   status: string;
+  /**
+   * The sub covering this seat, when the bundler found one. A subbed seat is
+   * somebody coming, not somebody out - appointing a sub sets the bundler's
+   * RSVP to "out", and counting that as an empty spot would have an organiser
+   * set out one court too few.
+   */
+  sub_name?: string | null;
 }
 
 export interface NightSummary {
@@ -25,6 +32,8 @@ export interface NightSummary {
   marked_present: number;
   marked_absent: number;
   not_marked: number;
+  /** Seats a bundler handed to a sub. Already counted inside `said_in`. */
+  subbed: number;
   /** Bookings still waiting on money, which is the ambassador's other job. */
   unpaid: number;
 }
@@ -38,11 +47,15 @@ export function summariseNight(entries: readonly NightEntryLike[]): NightSummary
     marked_present: 0,
     marked_absent: 0,
     not_marked: 0,
+    subbed: 0,
     unpaid: 0,
   };
 
   for (const entry of entries) {
-    if (entry.rsvp === "in") summary.said_in++;
+    const subbed = Boolean((entry.sub_name ?? "").trim());
+    if (subbed) summary.subbed++;
+
+    if (subbed || entry.rsvp === "in") summary.said_in++;
     else if (entry.rsvp === "out") summary.said_out++;
     else summary.no_answer++;
 
@@ -65,7 +78,11 @@ export function summariseNight(entries: readonly NightEntryLike[]): NightSummary
 export function expectedLabel(summary: NightSummary): string {
   if (summary.booked === 0) return "Nobody booked for this night";
 
-  const parts = [`${summary.said_in} coming`];
+  const parts = [
+    summary.subbed > 0
+      ? `${summary.said_in} coming (${summary.subbed} on a sub)`
+      : `${summary.said_in} coming`,
+  ];
   if (summary.said_out > 0) parts.push(`${summary.said_out} out`);
   if (summary.no_answer > 0) parts.push(`${summary.no_answer} not answered`);
   return parts.join(", ");

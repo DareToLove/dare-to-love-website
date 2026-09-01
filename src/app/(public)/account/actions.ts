@@ -21,6 +21,9 @@ import {
   registrationCoversNight,
   setRsvp,
 } from "@/lib/queries/night-roster";
+import { activeSub, appointSubError } from "@/lib/night-sub";
+import { cancelSub, createSubInvite, seatForSub, subsForSeat } from "@/lib/queries/night-subs";
+import { todayToronto } from "@/lib/dates";
 
 /**
  * Player sign-in, in three server actions.
@@ -168,4 +171,68 @@ export async function setNightRsvp(formData: FormData) {
 
   revalidatePath("/account");
   redirect("/account#nights");
+}
+
+/**
+ * Both halves of the sub flow, which are one check apart.
+ *
+ * A bundler who cannot make a night is asked to find their own replacement -
+ * that is the club's rule, and the blank number the list prints is what keeps
+ * it working. This makes the link they send. The person they send it to fills
+ * in their own details at /sub/<token>; nothing about the booking, the money or
+ * the seat count changes, because the seat was already bought.
+ */
+async function ownedSeat(formData: FormData): Promise<{ registrationId: string; dateId: string }> {
+  const player = await requireRole("player");
+  if (!player.email) redirect("/account");
+
+  const registrationId = String(formData.get("registrationId") ?? "");
+  const dateId = String(formData.get("dateId") ?? "");
+  if (!registrationId || !dateId) redirect("/account");
+
+  // The same two checks the RSVP action makes, for the same reason: both ids
+  // arrive from a form and neither proves anything on its own.
+  const owner = await emailForRegistration(registrationId);
+  if (!owner || owner !== normalizeEmail(player.email)) redirect("/account");
+  if (!(await registrationCoversNight(registrationId, dateId))) redirect("/account");
+
+  return { registrationId, dateId };
+}
+
+export async function appointSub(formData: FormData) {
+  const { registrationId, dateId } = await ownedSeat(formData);
+
+  const seat = await seatForSub(registrationId, dateId);
+  if (!seat) redirect("/account");
+  const refusal = appointSubError(
+    { kind: seat.kind, playDate: seat.play_date, nightStatus: seat.night_status },
+    todayToronto()
+  );
+  if (refusal) redirect("/account?sub=no#nights");
+
+  // Cancel whatever link is out there before making a new one, so a bundler who
+  // presses the button twice does not leave two live links to one seat.
+  const existing = activeSub(await subsForSeat(registrationId, dateId));
+  if (existing) await cancelSub(existing.id);
+
+  await createSubInvite(registrationId, dateId);
+  revalidatePath("/account");
+  redirect("/account?sub=link#nights");
+}
+
+/**
+ * Takes the sub back off the seat, whether or not anybody had taken the link up.
+ *
+ * The bundler's RSVP is deliberately left alone. They said they could not come;
+ * losing their sub does not change that, and quietly marking them back in would
+ * put a name on the list for somebody who is not going to be there.
+ */
+export async function removeSub(formData: FormData) {
+  const { registrationId, dateId } = await ownedSeat(formData);
+
+  const existing = activeSub(await subsForSeat(registrationId, dateId));
+  if (existing) await cancelSub(existing.id);
+
+  revalidatePath("/account");
+  redirect("/account?sub=removed#nights");
 }
