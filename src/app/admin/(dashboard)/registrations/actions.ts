@@ -163,6 +163,7 @@ export async function createManualRegistration(formData: FormData) {
     },
     {
       method: "manual",
+      staffEntry: true,
       status: paid ? "paid" : "pending_payment",
       // Staff read the waiver out and took the answer on the phone, so this is
       // a real acceptance with a real time on it.

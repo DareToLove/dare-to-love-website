@@ -6,7 +6,9 @@ import {
   getMemberNotes,
   getMemberRegistrations,
 } from "@/lib/queries/members";
-import { createMemberNote, removeMemberNote } from "../actions";
+import { applySanction, createMemberNote, removeMemberNote, removeSanction } from "../actions";
+import { sanctionsFor } from "@/lib/queries/sanctions";
+import { activeSanction, SANCTION_LEVELS } from "@/lib/sanctions";
 import { formatMoney } from "@/lib/money";
 import { priceBreakdownForMethod } from "@/lib/tax";
 import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/dates";
@@ -40,11 +42,14 @@ export default async function MemberPage({
   const member = await getMember(email, name);
   if (!member) notFound();
 
-  const [registrations, notes, health] = await Promise.all([
+  const [registrations, notes, health, sanctions] = await Promise.all([
     getMemberRegistrations(email, name),
     getMemberNotes(email, name),
     getMemberHealth(email, name),
+    sanctionsFor(email, name),
   ]);
+  const standing = activeSanction(sanctions);
+  const lifted = sanctions.filter((s) => s.lifted_at !== null);
   const age = member.dob ? ageOn(member.dob, todayToronto()) : null;
 
   const inputCls = "w-full min-h-12 border-2 border-ink px-3 text-lg";
@@ -111,6 +116,80 @@ export default async function MemberPage({
           </p>
         )}
       </div>
+
+      {/* Standing */}
+      <h2 className="font-display text-2xl uppercase mt-10 mb-2 leading-[1.05]">Standing</h2>
+      {standing ? (
+        <div
+          className={`rounded-xl border-2 p-5 ${
+            standing.level === "banned" ? "border-brand bg-brand-tint" : "border-ink bg-court"
+          }`}
+        >
+          <p className="text-xl font-bold">
+            {standing.level === "banned" ? "Banned from booking online" : "Warning on file"}
+          </p>
+          <p className="mt-2 text-lg">{standing.reason}</p>
+          <p className="mt-2 text-base text-ink/70">
+            {standing.author_email ? `Added by ${standing.author_email}` : "Added by staff"} ·{" "}
+            {formatTimestampToronto(standing.created_at)}
+          </p>
+          {standing.level === "banned" && (
+            <p className="mt-3 text-lg">
+              They cannot register on the site. Staff can still book them in by hand from
+              Registrations → Add.
+            </p>
+          )}
+          <form action={removeSanction} className="mt-4">
+            <input type="hidden" name="sanctionId" value={standing.id} />
+            <input type="hidden" name="memberEmail" value={member.email} />
+            <input type="hidden" name="memberName" value={member.name} />
+            <button className="min-h-12 border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-white/70">
+              Lift this
+            </button>
+          </form>
+        </div>
+      ) : (
+        <details className="rounded-xl border-2 border-ink p-5">
+          <summary className="cursor-pointer text-lg font-bold">
+            Nothing on file. Add a warning or a ban
+          </summary>
+          <p className="mt-3 text-lg">
+            A warning is for staff to see. A ban refuses their online registrations and asks them to
+            contact the club - it never repeats your reason back to them.
+          </p>
+          <form action={applySanction} className="mt-4 space-y-4">
+            <input type="hidden" name="memberEmail" value={member.email} />
+            <input type="hidden" name="memberName" value={member.name} />
+            <div>
+              <label className="block font-bold text-lg mb-1" htmlFor="level">Level</label>
+              <select id="level" name="level" defaultValue="warning" className={inputCls}>
+                {SANCTION_LEVELS.map((l) => (
+                  <option key={l.value} value={l.value}>{l.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-lg mb-1" htmlFor="reason">
+                Why (staff only)
+              </label>
+              <textarea id="reason" name="reason" rows={3} className={inputCls} required />
+            </div>
+            <button className="min-h-12 border-2 border-ink bg-brand px-5 text-lg font-bold text-white">
+              Save
+            </button>
+          </form>
+        </details>
+      )}
+      {lifted.length > 0 && (
+        <ul className="mt-4 space-y-2">
+          {lifted.map((s) => (
+            <li key={s.id} className="text-base text-ink/70">
+              Lifted {formatTimestampToronto(s.lifted_at!)}
+              {s.lifted_by ? ` by ${s.lifted_by}` : ""} &mdash; was a {s.level}: {s.reason}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Notes */}
       <h2 className="font-display text-2xl uppercase mt-10 mb-2">Staff notes</h2>

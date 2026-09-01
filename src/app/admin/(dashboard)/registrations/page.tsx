@@ -3,6 +3,7 @@ import { one, q } from "@/lib/db/mysql";
 import { RowActions } from "@/components/RowActions";
 import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
 import { priceBreakdownForMethod } from "@/lib/tax";
+import { AGE_BRACKETS } from "@/lib/db/types";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,12 @@ export default async function RegistrationsPage({
     to?: string;
     sort?: string;
     waiver?: string;
+    bracket?: string;
+    city?: string;
   }>;
 }) {
-  const { q: search, status, session, from, to, sort, waiver } = await searchParams;
+  const { q: search, status, session, from, to, sort, waiver, bracket, city } =
+    await searchParams;
   const oldestFirst = sort === "oldest";
 
   const sessions = await q<{ id: string; location_name: string }>(
@@ -52,6 +56,16 @@ export default async function RegistrationsPage({
   // staff have to be able to pull and work through.
   if (waiver === "missing") {
     sql += ` AND r.waiverAcceptedAt IS NULL AND r.status <> 'cancelled'`;
+  }
+  if (bracket && AGE_BRACKETS.some((b) => b.value === bracket)) {
+    sql += ` AND r.ageBracket = ?`;
+    params.push(bracket);
+  }
+  if (city) {
+    // Loose: the city is typed by the player, so "Mississauga" and
+    // "mississauga, ON" are the same place and both belong in the segment.
+    sql += ` AND r.city LIKE ?`;
+    params.push(`%${city}%`);
   }
   if (search) {
     sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?)`;
@@ -100,6 +114,10 @@ export default async function RegistrationsPage({
   if (to) exportParams.set("to", to);
   if (oldestFirst) exportParams.set("sort", "oldest");
   if (waiver === "missing") exportParams.set("waiver", "missing");
+  // Segment filters ride through to the CSV, so the download is whatever the
+  // list on screen is showing rather than a second set of choices to get wrong.
+  if (bracket) exportParams.set("bracket", bracket);
+  if (city) exportParams.set("city", city);
 
   return (
     <div>
@@ -162,6 +180,18 @@ export default async function RegistrationsPage({
           <option value="">Waiver: any</option>
           <option value="missing">Waiver: not on file</option>
         </select>
+        {/* The segments Lillian asked for. They filter the list and ride
+            through to the CSV, so a download is whatever is on screen. */}
+        <select name="bracket" defaultValue={bracket ?? ""}
+          className="min-h-12 border-2 border-ink px-3 text-lg">
+          <option value="">Age: any</option>
+          {AGE_BRACKETS.map((b) => (
+            <option key={b.value} value={b.value}>Age: {b.label}</option>
+          ))}
+        </select>
+        <input name="city" defaultValue={city ?? ""} placeholder="City"
+          aria-label="City"
+          className="min-h-12 border-2 border-ink px-3 text-lg" />
         <select name="sort" defaultValue={oldestFirst ? "oldest" : "newest"}
           className="min-h-12 border-2 border-ink px-3 text-lg">
           <option value="newest">Newest first</option>

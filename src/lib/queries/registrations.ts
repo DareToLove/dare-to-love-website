@@ -24,6 +24,8 @@ import {
 } from "@/lib/queries/dropin-codes";
 import { formatTime } from "@/lib/queries/locations";
 import { codesForRegistration, grantPromoCodes, purchasedKindFor } from "@/lib/queries/promotions";
+import { sanctionsForEmail } from "@/lib/queries/sanctions";
+import { registrationBlock } from "@/lib/sanctions";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate, releaseHold } from "@/lib/queries/holds";
 import type {
@@ -97,6 +99,15 @@ export interface InsertOptions {
    */
   holdToken?: string | null;
   /**
+   * True when a member of staff is entering this booking, not the public form.
+   *
+   * A ban stops a public registration; it must never stop the club putting
+   * somebody on a court deliberately. Explicit rather than inferred from
+   * `method: "manual"`, so a future manual path that is genuinely public cannot
+   * pick up an exemption nobody meant to give it.
+   */
+  staffEntry?: boolean;
+  /**
    * True when this booking came through a private group's gate, already proved
    * in the action that called here. Nights the club marked `full` are bookable
    * for those bookings, because on a group's court `full` means "closed to the
@@ -140,6 +151,15 @@ export async function insertRegistration(
     [input.priceOptionId, input.sessionId]
   );
   if (!priceOption) return { ok: false, error: "That package is no longer available." };
+
+  // Before anything is reserved or written. A banned member is refused here
+  // rather than at the form, because this is the one function every booking
+  // path routes through - the public form, the importer and admin entry - so a
+  // ban cannot be walked around by reaching a different one.
+  const block = registrationBlock(await sanctionsForEmail(input.email), {
+    staffEntry: opts.staffEntry ?? false,
+  });
+  if (block) return { ok: false, error: block };
 
   const today = todayToronto();
 

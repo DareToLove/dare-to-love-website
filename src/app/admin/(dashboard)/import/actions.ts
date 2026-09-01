@@ -104,6 +104,7 @@ export async function runImport(csvText: string): Promise<ImportSummary> {
       },
       {
         method: "manual",
+        staffEntry: true,
         status: "paid",
         // Nobody imported here has accepted anything yet. They are listed as
         // owing a consent until they do; see Admin → Registrations → Waiver.

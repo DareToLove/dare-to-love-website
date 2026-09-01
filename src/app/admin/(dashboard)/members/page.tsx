@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listMembers } from "@/lib/queries/members";
 import { MemberRow } from "@/components/admin/MemberRow";
+import { activeSanctionKeys } from "@/lib/queries/sanctions";
 import { memberKey } from "@/lib/member-key";
 import { todayToronto } from "@/lib/dates";
 import { ageOn } from "@/lib/dob";
@@ -13,7 +14,12 @@ export default async function MembersPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q: search } = await searchParams;
-  const members = await listMembers(search?.trim() || null);
+  // One query for every member with something in force, rather than one per
+  // row: the list is the whole club, and a badge is not worth N round trips.
+  const [members, sanctions] = await Promise.all([
+    listMembers(search?.trim() || null),
+    activeSanctionKeys(),
+  ]);
   const today = todayToronto();
 
   return (
@@ -70,6 +76,9 @@ export default async function MembersPage({
                 key={memberKey(m.email, m.name_key)}
                 member={m}
                 age={m.dob ? ageOn(m.dob, today) : null}
+                sanction={
+                  sanctions.get(`${m.email}|${m.name_key}`) ?? sanctions.get(`${m.email}|`) ?? null
+                }
               />
             ))}
             {members.length === 0 && (

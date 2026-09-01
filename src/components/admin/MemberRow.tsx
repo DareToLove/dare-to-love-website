@@ -6,6 +6,7 @@ import { getMemberDetail, type MemberDetail } from "@/app/admin/(dashboard)/memb
 import type { MemberSummary } from "@/lib/queries/members";
 import { memberHref } from "@/lib/member-key";
 import { MEMBER_NOTE_KINDS, type MemberNoteKind } from "@/lib/db/types";
+import type { SanctionLevel } from "@/lib/sanctions";
 import { formatMoney } from "@/lib/money";
 import { priceBreakdownForMethod } from "@/lib/tax";
 import { formatDateLong, formatTimestampToronto } from "@/lib/dates";
@@ -27,7 +28,16 @@ const cell = "border border-ink p-2 text-lg align-top";
  * most rows are never opened, and loading every member's history to render a
  * table nobody unfolds would cost a query per member.
  */
-export function MemberRow({ member, age }: { member: MemberSummary; age: number | null }) {
+export function MemberRow({
+  member,
+  age,
+  sanction = null,
+}: {
+  member: MemberSummary;
+  age: number | null;
+  /** What is in force against them, or null. Shown beside the name. */
+  sanction?: SanctionLevel | null;
+}) {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<MemberDetail | null>(null);
   const [loading, startLoading] = useTransition();
@@ -59,6 +69,17 @@ export function MemberRow({ member, age }: { member: MemberSummary; age: number 
             </span>
             {member.name}
           </button>
+          {sanction && (
+            <span
+              className={`mt-1 inline-block border-2 px-2 text-base font-bold ${
+                sanction === "banned"
+                  ? "border-brand text-brand"
+                  : "border-ink text-ink"
+              }`}
+            >
+              {sanction === "banned" ? "Banned" : "Warning"}
+            </span>
+          )}
           <span className="block text-base text-ink/70">{member.email}</span>
           <span className="block text-base text-ink/70">{member.locations}</span>
         </td>
