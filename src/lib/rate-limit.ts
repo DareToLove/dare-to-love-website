@@ -90,6 +90,24 @@ export const RATE_LIMITS = {
    * else on the gym wi-fi, so it is not set tight.
    */
   contactForm: { name: "contact.submit", limit: 10, windowSeconds: 60 * MINUTE },
+
+  /**
+   * The other public forms that write a row or send mail without a sign-in:
+   * taking a sub's spot, joining a clinic, asking about a lesson, sending in a
+   * group. Taking a spot is the one with teeth - each accepted submission sends
+   * two emails from the club's domain - so they share one policy set at the
+   * contact form's shape rather than tighter: these are also submitted from gym
+   * and library wi-fi where a whole group shares one address.
+   */
+  publicForm: { name: "public.form", limit: 20, windowSeconds: 60 * MINUTE },
+
+  /**
+   * The two links sent to one person: the waiver consent page and the
+   * unsubscribe page. Both are bearer links with no sign-in behind them, and
+   * both write. Loose, because a legitimate person may click twice and because
+   * the write itself is guarded - this only stops somebody hammering them.
+   */
+  tokenLink: { name: "token.link", limit: 30, windowSeconds: 15 * MINUTE },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 /**

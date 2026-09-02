@@ -27,10 +27,19 @@ ALTER TABLE dtl_registrations
   ADD COLUMN country VARCHAR(80) NOT NULL DEFAULT '' AFTER region;
 
 UPDATE dtl_registrations
-   SET region = UPPER(TRIM(SUBSTRING(city, -2))),
-       country = 'Canada'
+   SET region = UPPER(TRIM(SUBSTRING(city, -2)))
  WHERE city REGEXP ',[[:space:]]*[A-Za-z]{2}$'
    AND UPPER(TRIM(SUBSTRING(city, -2))) IN
        ('ON','AB','BC','MB','NB','NL','NS','NT','NU','PE','QC','SK','YT');
+
+-- Country, unlike the province, is set for every existing row.
+--
+-- Not the same kind of guess: every booking on file was taken at a Peel venue,
+-- in Canadian dollars, by a club that has never run anything outside Ontario.
+-- Leaving these blank while every new registration defaults to 'Canada' would
+-- split the membership in two and quietly make a "Canada" segment mean "people
+-- who registered after September 2026" - which is the worse error, because it
+-- looks plausible on screen. Staff can correct any row that is wrong.
+UPDATE dtl_registrations SET country = 'Canada' WHERE country = '';
 
 CREATE INDEX idx_dtl_registrations_place ON dtl_registrations (country, region);

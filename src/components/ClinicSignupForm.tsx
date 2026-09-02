@@ -3,7 +3,8 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/Button";
-import { initialClinicState, submitClinicSignup } from "@/app/(public)/clinic/[id]/actions";
+import { submitClinicSignup } from "@/app/(public)/clinic/[id]/actions";
+import { initialClinicState } from "@/lib/clinic";
 
 const inputCls =
   "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";

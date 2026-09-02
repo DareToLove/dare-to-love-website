@@ -38,6 +38,13 @@ describe("the unsubscribe link", () => {
     expect(unsubscribeSignatureValid("sam@example.com", "zz", SECRET)).toBe(false);
   });
 
+  it("refuses a right-length token that is not hex, rather than throwing", () => {
+    // Buffer.from stops at the first non-hex pair, and timingSafeEqual throws
+    // on the short buffer that comes back - which would 500 a public page.
+    expect(unsubscribeSignatureValid("sam@example.com", "z".repeat(64), SECRET)).toBe(false);
+    expect(unsubscribeSignatureValid("sam@example.com", "A".repeat(64), SECRET)).toBe(false);
+  });
+
   it("builds a link that carries both halves", () => {
     const link = unsubscribeLink("https://example.com", "Sam@Example.com", SECRET);
 

@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { one, q } from "@/lib/db/mysql";
+import { q } from "@/lib/db/mysql";
 import { RowActions } from "@/components/RowActions";
 import { formatTimestampToronto, torontoDayBoundaryUtc } from "@/lib/dates";
 import { priceBreakdownForMethod } from "@/lib/tax";
 import { AGE_BRACKETS } from "@/lib/db/types";
 import { CANADIAN_REGIONS, COUNTRIES } from "@/lib/region";
+import { consentOutstandingCounts } from "@/lib/queries/registrations";
 import { sendConsentRequests } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +26,13 @@ export default async function RegistrationsPage({
     region?: string;
     country?: string;
     consent?: string;
+    remaining?: string;
   }>;
 }) {
-  const { q: search, status, session, from, to, sort, waiver, bracket, city, region, country, consent } =
-    await searchParams;
+  const {
+    q: search, status, session, from, to, sort, waiver, bracket, city, region, country,
+    consent, remaining,
+  } = await searchParams;
   const oldestFirst = sort === "oldest";
 
   const sessions = await q<{ id: string; location_name: string }>(
@@ -117,10 +121,11 @@ export default async function RegistrationsPage({
     package_label: string;
   }>(sql, params);
 
-  const missingWaiverCount = await one<{ c: number }>(
-    `SELECT COUNT(*) AS c FROM dtl_registrations
-      WHERE waiverAcceptedAt IS NULL AND status <> 'cancelled'`
-  );
+  // Two numbers, not one: how many owe a consent, and how many of those have
+  // never been asked for it. The button sends to the never-asked first, so the
+  // second number is the one that says how much work is genuinely left.
+  const consentCounts = await consentOutstandingCounts();
+  const missingWaiverCount = { c: consentCounts.total };
 
   const exportParams = new URLSearchParams();
   if (search) exportParams.set("q", search);
@@ -170,14 +175,22 @@ export default async function RegistrationsPage({
       {(missingWaiverCount?.c ?? 0) > 0 && (
         <form action={sendConsentRequests} className="mb-6">
           <button type="submit" className="min-h-12 border-2 border-ink bg-sun px-5 text-lg font-bold">
-            Email the consent request to all {missingWaiverCount?.c}
+            Email the consent request ({consentCounts.never_asked} never asked,{" "}
+            {consentCounts.total} outstanding)
           </button>
+          <p className="mt-1 text-base text-ink/70">
+            A long list is sent over several presses, never-asked first. Pressing again continues
+            it.
+          </p>
         </form>
       )}
 
       {consent && (
         <p role="status" className="border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
-          Consent request sent to {consent}.
+          Consent request sent to {consent} {consent === "1" ? "person" : "people"}.
+          {remaining && remaining !== "0"
+            ? ` ${remaining} still to go - press the button again to continue.`
+            : ""}
         </p>
       )}
 

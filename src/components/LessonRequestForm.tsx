@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/Button";
-import { initialLessonState, submitLessonRequest } from "@/app/(public)/lessons/actions";
-import { LESSON_OPTIONS } from "@/lib/lessons";
+import { submitLessonRequest } from "@/app/(public)/lessons/actions";
+import { initialLessonState, LESSON_OPTIONS } from "@/lib/lessons";
 import { formatPriceWithHst } from "@/lib/tax";
 
 const inputCls =

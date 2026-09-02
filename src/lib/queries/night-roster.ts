@@ -212,7 +212,8 @@ export async function getUpcomingNightsForEmail(
             CONCAT(r.firstName, ' ', r.lastName) AS name,
             CAST(d.id AS CHAR) AS session_date_id,
             DATE_FORMAT(d.playDate, '%Y-%m-%d') AS play_date,
-            d.startTime AS start_time, d.endTime AS end_time,
+            COALESCE(d.startTime, s.startTime) AS start_time,
+            COALESCE(d.endTime, s.endTime) AS end_time,
             l.name AS location,
             po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
             (SELECT GROUP_CONCAT(rd.sessionDateId)

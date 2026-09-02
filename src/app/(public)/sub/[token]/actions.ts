@@ -1,6 +1,7 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { todayToronto, formatDateLong } from "@/lib/dates";
 import {
@@ -12,6 +13,8 @@ import {
 } from "@/lib/night-sub";
 import { fillSub, subByToken, subNight } from "@/lib/queries/night-subs";
 import { setRsvp } from "@/lib/queries/night-roster";
+import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
+import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { registrationBlock } from "@/lib/sanctions";
 import { sanctionsForEmail } from "@/lib/queries/sanctions";
 import { formatTime } from "@/lib/queries/locations";
@@ -50,6 +53,14 @@ export async function submitSub(
 
   const problems = validateSubInput(values, todayToronto());
   if (problems.length > 0) return { problems, values };
+
+  // Two emails go out on every accepted submission, from the club's own domain
+  // and from a URL with no sign-in behind it. Checked after validation so a
+  // malformed submission never spends the allowance.
+  const decision = await hitRateLimit(RATE_LIMITS.publicForm, clientIp(await headers()));
+  if (!decision.allowed) {
+    return { problems: [{ field: "firstName", message: retryMessage(decision.retryAfterSeconds) }], values };
+  }
 
   const sub = await subByToken(token);
   const night = sub ? await subNight(token) : null;

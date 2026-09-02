@@ -34,22 +34,22 @@ CREATE TABLE IF NOT EXISTS dtl_events (
   summary       VARCHAR(300) NOT NULL DEFAULT '',
   description   TEXT NULL,
   -- YYYY-MM-DD. Toronto dates throughout, like every other date in this app.
-  event_date    DATE NOT NULL,
-  start_time    TIME NULL,
-  end_time      TIME NULL,
+  eventDate     DATE NOT NULL,
+  startTime     TIME NULL,
+  endTime       TIME NULL,
   -- Free text rather than a location id: some events are at a restaurant, a
   -- bowling alley or on a boat, and inventing a venue row for each would put
   -- places nobody plays at into the court finder.
-  location_name VARCHAR(200) NOT NULL DEFAULT '',
+  locationName  VARCHAR(200) NOT NULL DEFAULT '',
   address       VARCHAR(300) NOT NULL DEFAULT '',
   -- 0 for a free event. Cents, never a float.
-  price_cents   INT NOT NULL DEFAULT 0,
+  priceCents    INT NOT NULL DEFAULT 0,
   -- Where to sign up, when it is not this site. Blank means "contact the club".
-  signup_url    VARCHAR(500) NOT NULL DEFAULT '',
+  signupUrl     VARCHAR(500) NOT NULL DEFAULT '',
   -- Draft events are staff-only; a player sees published ones.
   published     TINYINT(1) NOT NULL DEFAULT 0,
-  cancelled_at  DATETIME NULL,
-  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_dtl_events_date (event_date, published)
+  cancelledAt   DATETIME NULL,
+  createdAt     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updatedAt     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_dtl_events_date (eventDate, published)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

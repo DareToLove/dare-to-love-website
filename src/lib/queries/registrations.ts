@@ -102,6 +102,8 @@ export interface ConsentOutstanding {
   first_name: string;
   email: string;
   location_name: string;
+  /** When they were last emailed the request, or null if never. */
+  consent_requested_at: string | null;
 }
 
 /**
@@ -113,15 +115,34 @@ export interface ConsentOutstanding {
 export async function registrationsMissingConsent(limit = 500): Promise<ConsentOutstanding[]> {
   return q<ConsentOutstanding>(
     `SELECT CAST(r.id AS CHAR) AS id, r.confirmationToken AS confirmation_token,
-            r.firstName AS first_name, r.email, l.name AS location_name
+            r.firstName AS first_name, r.email, l.name AS location_name,
+            DATE_FORMAT(r.consentRequestedAt, '%Y-%m-%d %H:%i') AS consent_requested_at
        FROM dtl_registrations r
        JOIN dtl_sessions s ON s.id = r.sessionId
        JOIN dtl_locations l ON l.id = s.locationId
       WHERE r.waiverAcceptedAt IS NULL AND r.status <> 'cancelled'
-      ORDER BY r.createdAt
+      ORDER BY r.consentRequestedAt IS NOT NULL, r.consentRequestedAt, r.createdAt
       LIMIT ?`,
     [limit]
   );
+}
+
+/** How many people still owe a consent, and how many have never been asked. */
+export async function consentOutstandingCounts(): Promise<{ total: number; never_asked: number }> {
+  const row = await one<{ total: number; never_asked: number }>(
+    `SELECT COUNT(*) AS total,
+            SUM(consentRequestedAt IS NULL) AS never_asked
+       FROM dtl_registrations
+      WHERE waiverAcceptedAt IS NULL AND status <> 'cancelled'`
+  );
+  return { total: Number(row?.total ?? 0), never_asked: Number(row?.never_asked ?? 0) };
+}
+
+/** Stamps the moment the consent request was emailed, so a re-run continues. */
+export async function markConsentRequested(registrationId: string): Promise<void> {
+  await exec(`UPDATE dtl_registrations SET consentRequestedAt = NOW() WHERE id = ?`, [
+    registrationId,
+  ]);
 }
 
 export interface InsertOptions {

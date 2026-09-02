@@ -1,6 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { RATE_LIMITS, clientIp } from "@/lib/rate-limit";
+import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { unsubscribeSignatureValid } from "@/lib/email-blast";
 import { recordOptOut } from "@/lib/queries/email-blasts";
 
@@ -20,6 +23,9 @@ export async function unsubscribe(formData: FormData) {
   if (!secret || !unsubscribeSignatureValid(email, token, secret)) {
     redirect("/unsubscribe");
   }
+
+  const decision = await hitRateLimit(RATE_LIMITS.tokenLink, clientIp(await headers()));
+  if (!decision.allowed) redirect("/unsubscribe");
 
   await recordOptOut(email, reason);
 

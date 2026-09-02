@@ -12,6 +12,7 @@ import {
   getRegistrationById,
   insertRegistration,
   markRegistrationPaid,
+  markConsentRequested,
   recordWaiverAcceptance,
   registrationsMissingConsent,
   sendRegistrationEmails,
@@ -120,24 +121,39 @@ export async function recordWaiverAccepted(formData: FormData) {
 }
 
 /**
- * Emails the consent request to everybody with no waiver on file.
+ * How long one run keeps sending before it stops and reports.
+ *
+ * The list is hundreds of people and the mailer takes a second or so each, so
+ * this stops on its own terms while it can still record where it got to -
+ * rather than being killed at the function's own limit with nothing written
+ * down. Whatever is left is picked up by pressing the button again.
+ */
+const CONSENT_SEND_BUDGET_MS = 40_000;
+
+/**
+ * Emails the consent request to people with no waiver on file.
  *
  * Imported registrants, mostly: they paid the club in person and were entered
  * from a spreadsheet, so nobody ever put the terms in front of them. Media
  * consent is mandatory, so this is the list that stands between people and
  * playing.
  *
- * Sent one at a time and counted, because a send that half-worked has to be
- * reportable - "sent 34 of 41" is actionable and "done" is not. Re-running it
- * is safe and expected: anybody who has accepted since drops off the list.
+ * Each send is stamped on the registration, and the query hands back the
+ * never-asked first, so pressing the button again continues the list rather
+ * than starting it over. Anybody who has accepted in the meantime has already
+ * dropped off it.
  */
 export async function sendConsentRequests() {
   await requireRole("admin");
   const outstanding = await registrationsMissingConsent();
   const origin = publicSiteOrigin();
+  const deadline = Date.now() + CONSENT_SEND_BUDGET_MS;
 
   let sent = 0;
+  let attempted = 0;
   for (const person of outstanding) {
+    if (Date.now() > deadline) break;
+    attempted++;
     const ok = await sendEmailWithStatus(
       person.email,
       "Your waiver and media consent",
@@ -147,12 +163,18 @@ export async function sendConsentRequests() {
         link: `${origin}/consent/${person.confirmation_token}`,
       }),
     );
-    if (ok) sent++;
+    // Stamped only on a message the mailer took, so a failure is retried on the
+    // next run instead of being quietly dropped from the list.
+    if (ok) {
+      await markConsentRequested(person.id);
+      sent++;
+    }
   }
 
+  const remaining = outstanding.length - attempted;
   revalidatePath("/admin/registrations");
   redirect(
-    `/admin/registrations?waiver=missing&consent=${sent}%20of%20${outstanding.length}`,
+    `/admin/registrations?waiver=missing&consent=${sent}&remaining=${remaining}`,
   );
 }
 

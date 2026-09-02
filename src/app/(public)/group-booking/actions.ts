@@ -1,42 +1,19 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import {
   parseRoster,
   validateGroupBooking,
   type GroupBookingInput,
+  type GroupFormState,
 } from "@/lib/group-booking";
 import { createGroupBooking } from "@/lib/queries/group-bookings";
+import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
+import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { registrationBlock } from "@/lib/sanctions";
 import { sanctionsForEmail } from "@/lib/queries/sanctions";
-
-export interface GroupFormState {
-  problems: string[];
-  values: {
-    organiserFirstName: string;
-    organiserLastName: string;
-    organiserEmail: string;
-    organiserPhone: string;
-    sessionId: string;
-    notes: string;
-    /** One name per line, "First Last, email" - how a roster is actually kept. */
-    roster: string;
-  };
-}
-
-export const initialGroupState: GroupFormState = {
-  problems: [],
-  values: {
-    organiserFirstName: "",
-    organiserLastName: "",
-    organiserEmail: "",
-    organiserPhone: "",
-    sessionId: "",
-    notes: "",
-    roster: "",
-  },
-};
 
 /**
  * Booking a season for a group, as one act.
@@ -75,6 +52,9 @@ export async function submitGroupBooking(
 
   const problems = validateGroupBooking(input);
   if (problems.length > 0) return { problems, values };
+
+  const decision = await hitRateLimit(RATE_LIMITS.publicForm, clientIp(await headers()));
+  if (!decision.allowed) return { problems: [retryMessage(decision.retryAfterSeconds)], values };
 
   const block = registrationBlock(await sanctionsForEmail(values.organiserEmail));
   if (block) return { problems: [block], values };

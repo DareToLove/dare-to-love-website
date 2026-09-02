@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { todayToronto } from "@/lib/dates";
 import {
@@ -8,6 +9,7 @@ import {
   canClaimBundlerLesson,
   lessonOption,
   validateLessonRequest,
+  type LessonFormState,
   type LessonRequestInput,
 } from "@/lib/lessons";
 import {
@@ -16,24 +18,10 @@ import {
   createLessonRequest,
   hasSeasonBooking,
 } from "@/lib/queries/lessons";
+import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
+import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { registrationBlock } from "@/lib/sanctions";
 import { sanctionsForEmail } from "@/lib/queries/sanctions";
-
-export interface LessonFormState {
-  problems: string[];
-  values: LessonRequestInput;
-}
-
-export const emptyLessonForm: LessonRequestInput = {
-  optionId: "private-hour",
-  firstName: "",
-  lastName: "",
-  email: "",
-  phone: "",
-  notes: "",
-};
-
-export const initialLessonState: LessonFormState = { problems: [], values: emptyLessonForm };
 
 /**
  * Asking for a lesson.
@@ -63,6 +51,9 @@ export async function submitLessonRequest(
 
   const problems = validateLessonRequest(values);
   if (problems.length > 0) return { problems, values };
+
+  const decision = await hitRateLimit(RATE_LIMITS.publicForm, clientIp(await headers()));
+  if (!decision.allowed) return { problems: [retryMessage(decision.retryAfterSeconds)], values };
 
   const block = registrationBlock(await sanctionsForEmail(values.email));
   if (block) return { problems: [block], values };

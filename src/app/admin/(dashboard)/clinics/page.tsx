@@ -1,7 +1,11 @@
-import { q } from "@/lib/db/mysql";
 import { todayToronto, formatDateLong } from "@/lib/dates";
 import { formatTime } from "@/lib/queries/locations";
-import { signupsForClinic, upcomingClinics } from "@/lib/queries/clinics";
+import {
+  coachesForPicker,
+  nightsForClinicPicker,
+  signupsForClinic,
+  upcomingClinics,
+} from "@/lib/queries/clinics";
 import { CLINIC_DROPIN_CENTS, clinicLists, clinicPriceLabel, clinicSpotsLeft } from "@/lib/clinic";
 import {
   markSignupPaid,
@@ -11,13 +15,6 @@ import {
 } from "./actions";
 
 export const dynamic = "force-dynamic";
-
-interface NightOption {
-  id: string;
-  play_date: string;
-  location_name: string;
-  start_time: string;
-}
 
 /**
  * Clinics on a session night, and the two lists under each one.
@@ -38,21 +35,10 @@ export default async function AdminClinicsPage({
   const clinics = await upcomingClinics(today);
   const editing = clinics.find((clinic) => clinic.id === edit) ?? null;
 
-  const nights = await q<NightOption>(
-    `SELECT CAST(d.id AS CHAR) AS id, DATE_FORMAT(d.playDate, '%Y-%m-%d') AS play_date,
-            l.name AS location_name, COALESCE(d.startTime, s.startTime) AS start_time
-       FROM dtl_session_dates d
-       JOIN dtl_sessions s ON s.id = d.sessionId
-       JOIN dtl_locations l ON l.id = s.locationId
-      WHERE d.playDate >= ? AND d.status <> 'cancelled' AND s.active = 1
-      ORDER BY d.playDate, l.name
-      LIMIT 200`,
-    [today]
-  );
-
-  const coaches = await q<{ id: string; name: string }>(
-    `SELECT CAST(id AS CHAR) AS id, name FROM dtl_coaches ORDER BY name`
-  );
+  const [nights, coaches] = await Promise.all([
+    nightsForClinicPicker(today),
+    coachesForPicker(),
+  ]);
 
   // Loaded per clinic rather than in one query: a night has one or two clinics,
   // the lists are short, and staff read them one clinic at a time.
@@ -104,7 +90,7 @@ export default async function AdminClinicsPage({
           </div>
           <div>
             <label className={labelCls} htmlFor="coachId">Coach (optional)</label>
-            <select id="coachId" name="coachId" defaultValue={""} className={inputCls}>
+            <select id="coachId" name="coachId" defaultValue={editing?.coach_id ?? ""} className={inputCls}>
               <option value="">No coach on file</option>
               {coaches.map((coach) => (
                 <option key={coach.id} value={coach.id}>{coach.name}</option>

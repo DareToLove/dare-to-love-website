@@ -101,6 +101,39 @@ export interface GroupBookingInput {
   members: GroupMemberInput[];
 }
 
+export interface GroupFormState {
+  problems: string[];
+  values: {
+    organiserFirstName: string;
+    organiserLastName: string;
+    organiserEmail: string;
+    organiserPhone: string;
+    sessionId: string;
+    notes: string;
+    /** One name per line, "First Last, email" - how a roster is actually kept. */
+    roster: string;
+  };
+}
+
+/**
+ * The blank form.
+ *
+ * Here rather than beside the action: a "use server" file may only export async
+ * functions, and the form component needs this value on the client.
+ */
+export const initialGroupState: GroupFormState = {
+  problems: [],
+  values: {
+    organiserFirstName: "",
+    organiserLastName: "",
+    organiserEmail: "",
+    organiserPhone: "",
+    sessionId: "",
+    notes: "",
+    roster: "",
+  },
+};
+
 /** The smallest group worth booking as one. Below this, book individually. */
 export const MIN_GROUP_PEOPLE = 2;
 

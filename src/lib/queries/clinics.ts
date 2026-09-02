@@ -15,7 +15,7 @@ import type { Clinic, ClinicSignup } from "@/lib/clinic";
  */
 
 const CLINIC_COLS = `CAST(c.id AS CHAR) AS id, CAST(c.sessionDateId AS CHAR) AS session_date_id,
-  c.title, co.name AS coach_name, c.description, c.room,
+  c.title, CAST(c.coachId AS CHAR) AS coach_id, co.name AS coach_name, c.description, c.room,
   c.startTime AS start_time, c.endTime AS end_time, c.capacity, c.feeCents AS fee_cents,
   DATE_FORMAT(c.cancelledAt, '%Y-%m-%d %H:%i:%s') AS cancelled_at`;
 
@@ -130,33 +130,56 @@ export interface AddSignupInput {
  * the unique key on (clinic, email) catches it and the answer is "you are on
  * the list", which is true and is what they wanted.
  */
-export async function addClinicSignup(input: AddSignupInput): Promise<{ added: boolean }> {
+export async function addClinicSignup(
+  input: AddSignupInput
+): Promise<{ added: boolean; full: boolean }> {
+  const email = normalizeEmail(input.email);
   try {
-    await exec(
+    // The cap is enforced inside the INSERT rather than read first and trusted:
+    // two players submitting a second apart both read seven of eight and both
+    // pass a check done in JavaScript, and the coach finds out in gym C. The
+    // SELECT counts live sign-ups against the clinic's own capacity, and a
+    // clinic with no cap matches unconditionally.
+    const result = await exec(
       `INSERT INTO dtl_clinic_signups
          (clinicId, registrationId, firstName, lastName, email, phone, isFree, amountCents)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?
+         FROM dtl_clinics c
+        WHERE c.id = ?
+          AND c.cancelledAt IS NULL
+          AND (c.capacity IS NULL
+               OR (SELECT COUNT(*) FROM dtl_clinic_signups g
+                    WHERE g.clinicId = c.id AND g.status <> 'cancelled') < c.capacity)`,
       [
         input.clinicId,
         input.registrationId,
         input.firstName,
         input.lastName,
-        normalizeEmail(input.email),
+        email,
         input.phone,
         input.isFree ? 1 : 0,
         input.amountCents,
+        input.clinicId,
       ]
     );
-    return { added: true };
+    // Nothing inserted means the SELECT matched nothing: the clinic filled up
+    // (or was cancelled) between the page render and this write.
+    if (result.affectedRows === 0) return { added: false, full: true };
+    return { added: true, full: false };
   } catch (error) {
     if (hasMysqlErrorCode(error, "ER_DUP_ENTRY")) {
       // Already on the list, and possibly cancelled earlier. Put them back on
-      // rather than leaving them staring at a form that will not take them.
+      // rather than leaving them staring at a form that will not take them -
+      // and re-state what they pay, because somebody who has bought their
+      // season since signing up as a drop-in is now on the free list and the
+      // coach's sheet has to say so.
       await exec(
-        `UPDATE dtl_clinic_signups SET status = 'reserved' WHERE clinicId = ? AND email = ?`,
-        [input.clinicId, normalizeEmail(input.email)]
+        `UPDATE dtl_clinic_signups
+            SET status = 'reserved', isFree = ?, amountCents = ?, registrationId = ?
+          WHERE clinicId = ? AND email = ?`,
+        [input.isFree ? 1 : 0, input.amountCents, input.registrationId, input.clinicId, email]
       );
-      return { added: false };
+      return { added: false, full: false };
     }
     throw error;
   }
@@ -233,6 +256,35 @@ export async function setClinicCancelled(clinicId: string, cancelled: boolean): 
   await exec(
     `UPDATE dtl_clinics SET cancelledAt = ${cancelled ? "NOW()" : "NULL"} WHERE id = ?`,
     [clinicId]
+  );
+}
+
+export interface ClinicNightOption {
+  id: string;
+  play_date: string;
+  location_name: string;
+  start_time: string;
+}
+
+/** The nights a clinic can be put on: upcoming, not cancelled, still running. */
+export async function nightsForClinicPicker(fromDate: string): Promise<ClinicNightOption[]> {
+  return q<ClinicNightOption>(
+    `SELECT CAST(d.id AS CHAR) AS id, DATE_FORMAT(d.playDate, '%Y-%m-%d') AS play_date,
+            l.name AS location_name, COALESCE(d.startTime, s.startTime) AS start_time
+       FROM dtl_session_dates d
+       JOIN dtl_sessions s ON s.id = d.sessionId
+       JOIN dtl_locations l ON l.id = s.locationId
+      WHERE d.playDate >= ? AND d.status <> 'cancelled' AND s.active = 1
+      ORDER BY d.playDate, l.name
+      LIMIT 200`,
+    [fromDate]
+  );
+}
+
+/** The coaches on file, for the clinic form's picker. */
+export async function coachesForPicker(): Promise<{ id: string; name: string }[]> {
+  return q<{ id: string; name: string }>(
+    `SELECT CAST(id AS CHAR) AS id, name FROM dtl_coaches ORDER BY name`
   );
 }
 

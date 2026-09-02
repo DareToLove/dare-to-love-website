@@ -2,7 +2,7 @@ import { AGE_BRACKETS } from "@/lib/db/types";
 import { CANADIAN_REGIONS, COUNTRIES } from "@/lib/region";
 import { audienceLabel, blastRecipients } from "@/lib/email-blast";
 import { blastAudience, optedOutAddresses, recentBlasts } from "@/lib/queries/email-blasts";
-import { resubscribe, sendBlast } from "./actions";
+import { continueBlast, resubscribe, sendBlast } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +27,10 @@ export default async function AdminEmailPage({
     region?: string;
     country?: string;
     bracket?: string;
+    remaining?: string;
   }>;
 }) {
-  const { error, sent, city, region, country, bracket } = await searchParams;
+  const { error, sent, city, region, country, bracket, remaining } = await searchParams;
   const audience = {
     city: city ?? "",
     region: region ?? "",
@@ -65,6 +66,9 @@ export default async function AdminEmailPage({
       {sent && (
         <p role="status" className="mb-6 border-2 border-ink bg-court p-4 text-lg font-bold">
           Sent to {sent} people.
+          {remaining
+            ? ` ${remaining} still to go - press Continue on the message below. Nobody is emailed twice.`
+            : ""}
         </p>
       )}
 
@@ -138,7 +142,9 @@ export default async function AdminEmailPage({
           </label>
           <input id="confirm" name="confirm" className={inputCls} autoComplete="off" />
           <p className="mt-1 text-base text-ink/70">
-            This goes to {recipients.length} people and cannot be taken back.
+            This goes to {recipients.length} people and cannot be taken back. A long list is sent
+            over several presses - the message below will offer Continue until it is finished, and
+            nobody is emailed twice.
           </p>
         </div>
         <button type="submit" className="mt-4 min-h-12 border-2 border-ink bg-sun px-6 text-lg font-bold">
@@ -164,6 +170,17 @@ export default async function AdminEmailPage({
                 })}
                 {blast.sent_by ? ` · by ${blast.sent_by}` : ""}
               </p>
+              {/* A send stops itself before the function is killed, so a big
+                  list finishes over several presses. Continuing re-reads the
+                  opt-out list and skips everybody already reached. */}
+              {blast.sent_count < blast.recipient_count && (
+                <form action={continueBlast} className="mt-2">
+                  <input type="hidden" name="blastId" value={blast.id} />
+                  <button type="submit" className="min-h-12 border-2 border-ink bg-sun px-4 text-lg font-bold">
+                    Continue sending ({blast.recipient_count - blast.sent_count} left)
+                  </button>
+                </form>
+              )}
             </li>
           ))}
         </ul>

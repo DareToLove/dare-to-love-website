@@ -40,15 +40,22 @@ export function normaliseAddress(email: string): string {
   return String(email ?? "").trim().toLowerCase();
 }
 
-/** Constant-time check, so the signature cannot be guessed a byte at a time. */
+/**
+ * Constant-time check, so the signature cannot be guessed a byte at a time.
+ *
+ * The shape is checked before the bytes are decoded: `Buffer.from` stops at the
+ * first character that is not hex and hands back a short buffer, and
+ * `timingSafeEqual` throws on a length mismatch - which would turn an edited
+ * link into a 500 on a public page rather than into "that link is not ours".
+ */
 export function unsubscribeSignatureValid(
   email: string,
   signature: string,
   secret: string
 ): boolean {
-  const expected = unsubscribeSignature(email, secret);
   const given = String(signature ?? "");
-  if (given.length !== expected.length) return false;
+  if (!/^[0-9a-f]{64}$/.test(given)) return false;
+  const expected = unsubscribeSignature(email, secret);
   return timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(given, "hex"));
 }
 

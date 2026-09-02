@@ -3,8 +3,14 @@
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/Button";
-import { initialGroupState, submitGroupBooking } from "@/app/(public)/group-booking/actions";
-import { groupQuote, groupSavingTotalCents, parseRoster, rosterFrom } from "@/lib/group-booking";
+import { submitGroupBooking } from "@/app/(public)/group-booking/actions";
+import {
+  groupQuote,
+  groupSavingTotalCents,
+  initialGroupState,
+  parseRoster,
+  rosterFrom,
+} from "@/lib/group-booking";
 import { formatPriceWithHst, formatTotalWithHst } from "@/lib/tax";
 import { formatMoney } from "@/lib/money";
 

@@ -12,7 +12,6 @@ import {
   CANADIAN_REGIONS,
   COUNTRIES,
   DEFAULT_COUNTRY,
-  DEFAULT_REGION,
   regionFromCityLabel,
 } from "@/lib/region";
 import { HEARD_ABOUT_OPTIONS } from "@/lib/intake";
@@ -203,7 +202,10 @@ export function RegistrationForm({
   // Province and country. Both follow the city when it is picked from the
   // suggestion list, and both stay editable for anyone the list has never
   // heard of. See src/lib/region.ts.
-  const [region, setRegion] = useState(regionFromCityLabel(opening.city) || DEFAULT_REGION);
+  // Seeded from the city and nothing else. Defaulting this to Ontario would
+  // file somebody in Halifax under Peel without them ever touching the box,
+  // which is the mistake src/lib/region.ts exists to avoid.
+  const [region, setRegion] = useState(regionFromCityLabel(opening.city));
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [emergencyName, setEmergencyName] = useState(opening.emergencyName);
   const [emergencyPhone, setEmergencyPhone] = useState(opening.emergencyPhone);

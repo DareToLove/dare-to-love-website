@@ -175,6 +175,28 @@ export interface LessonRequestInput {
   notes: string;
 }
 
+export interface LessonFormState {
+  problems: string[];
+  values: LessonRequestInput;
+}
+
+export const emptyLessonForm: LessonRequestInput = {
+  optionId: "private-hour",
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  notes: "",
+};
+
+/**
+ * The blank form.
+ *
+ * Here rather than beside the action: a "use server" file may only export async
+ * functions, and the form component needs this value on the client.
+ */
+export const initialLessonState: LessonFormState = { problems: [], values: emptyLessonForm };
+
 /** Everything wrong with a lesson request, so it is fixed in one pass. */
 export function validateLessonRequest(input: LessonRequestInput): string[] {
   const problems: string[] = [];

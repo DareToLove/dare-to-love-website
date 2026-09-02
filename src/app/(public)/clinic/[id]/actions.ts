@@ -1,12 +1,14 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { todayToronto } from "@/lib/dates";
 import {
   clinicFeeFor,
   clinicSignupError,
   validateClinicSignup,
+  type ClinicFormState,
   type ClinicSignupInput,
 } from "@/lib/clinic";
 import {
@@ -15,22 +17,10 @@ import {
   hasSeasonBookingAt,
   signupsForClinic,
 } from "@/lib/queries/clinics";
+import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
+import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { registrationBlock } from "@/lib/sanctions";
 import { sanctionsForEmail } from "@/lib/queries/sanctions";
-
-export interface ClinicFormState {
-  problems: string[];
-  values: ClinicSignupInput;
-}
-
-export const emptyClinicForm: ClinicSignupInput = {
-  firstName: "",
-  lastName: "",
-  email: "",
-  phone: "",
-};
-
-export const initialClinicState: ClinicFormState = { problems: [], values: emptyClinicForm };
 
 /**
  * Signing up for a clinic.
@@ -61,6 +51,11 @@ export async function submitClinicSignup(
   const problems = validateClinicSignup(values);
   if (problems.length > 0) return { problems, values };
 
+  // After validation, so a malformed submission never spends somebody's
+  // allowance, and before the write, which is what the allowance is for.
+  const decision = await hitRateLimit(RATE_LIMITS.publicForm, clientIp(await headers()));
+  if (!decision.allowed) return { problems: [retryMessage(decision.retryAfterSeconds)], values };
+
   const clinic = await clinicById(clinicId);
   if (!clinic) notFound();
 
@@ -77,7 +72,7 @@ export async function submitClinicSignup(
   const registrationId = await hasSeasonBookingAt(values.email, clinic.location_id);
   const isFree = registrationId !== null;
 
-  await addClinicSignup({
+  const result = await addClinicSignup({
     clinicId,
     registrationId,
     firstName: values.firstName,
@@ -87,6 +82,10 @@ export async function submitClinicSignup(
     isFree,
     amountCents: clinicFeeFor(clinic, isFree),
   });
+  // The cap is settled by the insert itself, so the last place can be taken
+  // between the check above and this write. Say so rather than redirecting to
+  // a page that will claim they are on the list.
+  if (result.full) return { problems: ["This clinic filled up while you were signing up."], values };
 
   revalidatePath(`/clinic/${clinicId}`);
   redirect(`/clinic/${clinicId}?joined=${isFree ? "free" : "paid"}`);

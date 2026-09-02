@@ -16,6 +16,7 @@ const clinic = (over: Partial<Clinic> = {}): Clinic => ({
   id: "1",
   session_date_id: "10",
   title: "Third shot drop with Coach Neil",
+  coach_id: null,
   coach_name: "Neil",
   description: null,
   room: "Gym C",

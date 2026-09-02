@@ -20,6 +20,7 @@ export interface Clinic {
   id: string;
   session_date_id: string;
   title: string;
+  coach_id: string | null;
   coach_name: string | null;
   description: string | null;
   room: string;
@@ -108,6 +109,27 @@ export interface ClinicSignupInput {
   email: string;
   phone: string;
 }
+
+export interface ClinicFormState {
+  problems: string[];
+  values: ClinicSignupInput;
+}
+
+export const emptyClinicForm: ClinicSignupInput = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+};
+
+/**
+ * The blank form.
+ *
+ * Here rather than beside the action: a "use server" file may only export async
+ * functions, and the form component needs this value on the client. Same reason
+ * `initialSubState` lives in src/lib/night-sub.ts.
+ */
+export const initialClinicState: ClinicFormState = { problems: [], values: emptyClinicForm };
 
 /** Everything wrong with a sign-up, so the player fixes it in one pass. */
 export function validateClinicSignup(input: ClinicSignupInput): string[] {

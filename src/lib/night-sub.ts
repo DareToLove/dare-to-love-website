@@ -216,7 +216,9 @@ export const subLinkPath = (token: string) => `/sub/${token}`;
 /**
  * Whether a URL segment could be one of our tokens.
  *
- * Checked before the database is asked, the same way confirmation links are:
- * the only person arriving with a malformed token is somebody trying them.
+ * Checked before the database is asked, the same way confirmation links are -
+ * and by the same function, because a sub token *is* one: `createSubInvite`
+ * mints it with `newConfirmationToken()`. Two regexes for one shape is how the
+ * two ends drift apart if the token ever changes.
  */
-export const isSubToken = (value: string) => /^[a-f0-9]{64}$/.test(value);
+export { isConfirmationToken as isSubToken } from "./confirmation-token";

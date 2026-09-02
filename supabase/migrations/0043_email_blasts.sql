@@ -58,3 +58,32 @@ CREATE TABLE IF NOT EXISTS dtl_email_blasts (
   createdAt    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_dtl_email_blasts_created (createdAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- One row per address a blast actually reached.
+--
+-- A send of any size cannot finish inside one serverless request: Resend rate
+-- limits to a couple of messages a second, so eight hundred members is minutes
+-- of work and the function is killed long before that. Without a record of who
+-- has already been reached, the obvious recovery - press Send again - mails
+-- everybody twice, which is the one thing an anti-spam law cares about.
+--
+-- So a send is resumable: each successful message writes a row here, and
+-- continuing a blast skips whoever is already in it. The primary key is the
+-- guard, not a convention.
+CREATE TABLE IF NOT EXISTS dtl_email_blast_sends (
+  blastId   INT NOT NULL,
+  email     VARCHAR(320) NOT NULL,
+  sentAt    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (blastId, email),
+  CONSTRAINT fk_dtl_blast_sends_blast FOREIGN KEY (blastId)
+    REFERENCES dtl_email_blasts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- When the waiver consent request was last emailed to a registrant.
+--
+-- Same problem, smaller: the outstanding list is hundreds of people, the send
+-- cannot finish in one request, and re-pressing the button has to continue
+-- rather than start again. Null means nobody has ever been asked, and those
+-- come first.
+ALTER TABLE dtl_registrations
+  ADD COLUMN consentRequestedAt DATETIME NULL AFTER waiverAcceptedAt;

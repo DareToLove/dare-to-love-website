@@ -109,20 +109,26 @@ export async function recentBlasts(limit = 20): Promise<BlastRecord[]> {
   );
 }
 
-/** Records what was sent, after it was sent. */
-export async function recordBlast(input: {
+/**
+ * Opens a blast before a single message goes out.
+ *
+ * Written first, deliberately. A send of any size is killed by the function
+ * timeout long before it finishes, and a record written only at the end is a
+ * record that never exists for exactly the sends somebody later has to account
+ * for. The counts are updated as it goes.
+ */
+export async function openBlast(input: {
   subject: string;
   body: string;
   audience: BlastAudience;
   recipientCount: number;
-  sentCount: number;
   sentBy: string;
-}): Promise<void> {
-  await exec(
+}): Promise<string> {
+  const result = await exec(
     `INSERT INTO dtl_email_blasts
        (subject, body, audienceCity, audienceRegion, audienceCountry, audienceBracket,
         recipientCount, sentCount, sentBy)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
     [
       input.subject,
       input.body,
@@ -131,8 +137,48 @@ export async function recordBlast(input: {
       input.audience.country ?? "",
       input.audience.bracket ?? "",
       input.recipientCount,
-      input.sentCount,
       input.sentBy,
     ]
   );
+  return String(result.insertId);
+}
+
+/** The addresses this blast has already reached, so a resume skips them. */
+export async function blastSentAddresses(blastId: string): Promise<string[]> {
+  const rows = await q<{ email: string }>(
+    `SELECT email FROM dtl_email_blast_sends WHERE blastId = ?`,
+    [blastId]
+  );
+  return rows.map((row) => row.email);
+}
+
+/**
+ * Records one delivered message and moves the blast's count.
+ *
+ * `INSERT IGNORE` rather than a check: two runs of the same blast overlapping
+ * is the situation this table exists for, and the primary key is what makes a
+ * second attempt at the same address a no-op instead of a second email.
+ */
+export async function recordBlastSend(blastId: string, email: string): Promise<void> {
+  const result = await exec(
+    `INSERT IGNORE INTO dtl_email_blast_sends (blastId, email) VALUES (?, ?)`,
+    [blastId, normaliseAddress(email)]
+  );
+  if (result.affectedRows > 0) {
+    await exec(`UPDATE dtl_email_blasts SET sentCount = sentCount + 1 WHERE id = ?`, [blastId]);
+  }
+}
+
+/** One blast, for the resume path. */
+export async function blastById(blastId: string): Promise<BlastRecord | null> {
+  const rows = await q<BlastRecord>(
+    `SELECT CAST(id AS CHAR) AS id, subject, body,
+            audienceCity AS audience_city, audienceRegion AS audience_region,
+            audienceCountry AS audience_country, audienceBracket AS audience_bracket,
+            recipientCount AS recipient_count, sentCount AS sent_count, sentBy AS sent_by,
+            DATE_FORMAT(createdAt, '%Y-%m-%d %H:%i') AS created_at
+       FROM dtl_email_blasts WHERE id = ?`,
+    [blastId]
+  );
+  return rows[0] ?? null;
 }
