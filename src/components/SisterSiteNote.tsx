@@ -9,12 +9,21 @@ export function SisterSiteNote({
   className = "",
   /** New tab by default so a half-filled registration form is never lost. */
   newTab = true,
+  embedded = false,
 }: {
   className?: string;
   newTab?: boolean;
+  /** Render inside a shared notice panel instead of drawing another box. */
+  embedded?: boolean;
 }) {
   return (
-    <div className={`rounded-xl border-2 border-ink bg-court p-5 text-lg ${className}`}>
+    <div
+      className={`${
+        embedded
+          ? "px-4 py-3 text-base md:px-5"
+          : "rounded-xl border-2 border-ink bg-court p-5 text-lg"
+      } ${className}`}
+    >
       <p>
         <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,{" "}
         <a

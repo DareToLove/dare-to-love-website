@@ -20,15 +20,24 @@ import { PKLBALL_PLUS_URL } from "./SisterSiteNote";
 export function PklPrefillButton({
   sessionId,
   className = "",
+  embedded = false,
 }: {
   sessionId: string;
   className?: string;
+  /** Render inside a shared notice panel instead of drawing another box. */
+  embedded?: boolean;
 }) {
   const href = pklStartUrl(process.env.PKL_DROPIN_START_URL, sessionId);
   if (!href) return null;
 
   return (
-    <div className={`rounded-xl border-2 border-ink bg-court p-5 text-lg ${className}`}>
+    <div
+      className={`${
+        embedded
+          ? "px-4 py-4 text-base md:px-5"
+          : "rounded-xl border-2 border-ink bg-court p-5 text-lg"
+      } ${className}`}
+    >
       <p>
         <strong>Already on PKLball+?</strong> Bring your details across and this form arrives
         mostly filled in. You will sign in on{" "}
@@ -37,11 +46,11 @@ export function PklPrefillButton({
       </p>
       <a
         href={href}
-        className="mt-4 inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-brand-tint"
+        className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-ink bg-white px-4 text-base font-bold hover:bg-brand-tint"
       >
         Fill this in from PKLball+
       </a>
-      <p className="mt-3 text-base text-ink/70">
+      <p className="mt-2 text-sm text-ink/70">
         {/* Said before they go, not after they come back. */}
         We never see your PKLball+ password, and you can change anything that comes across.
       </p>

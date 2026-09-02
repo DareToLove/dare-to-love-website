@@ -62,7 +62,7 @@ export function LessonRequestForm({ defaultOptionId }: { defaultOptionId?: strin
         >
           {LESSON_OPTIONS.map((option) => (
             <option key={option.id} value={option.id}>
-              {option.label} — {formatPriceWithHst(option.priceCents)}
+              {option.label} - {formatPriceWithHst(option.priceCents)}
             </option>
           ))}
         </select>

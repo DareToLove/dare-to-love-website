@@ -325,30 +325,38 @@ export default async function RegisterPage({
           {pklNotice}
         </p>
       )}
-      {/* Offered only to somebody who has not already brought their details
-          across, and only when the integration is configured - a button that
-          leads nowhere is worse than no button. */}
-      {!pklDefaults && pklPrefillConfigured() && (
-        <PklPrefillButton sessionId={sessionId} className="mt-6" />
-      )}
-      {/* An offer, not a gate: the form below works signed out and always
-          will. Booked with us before, on a phone, in a gym doorway - the point
-          is that the next three nights do not mean typing the same eight
-          fields three times. */}
-      {!player && (
-        <p className="mt-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
-          <strong>Booked with us before?</strong>{" "}
-          <a
-            className="font-bold text-brand underline decoration-2 underline-offset-4"
-            href="/account/login"
-          >
-            Sign in
-          </a>{" "}
-          and we will fill this in for you. You do not have to - you can just carry on below.
-        </p>
-      )}
+      {/* These are three related ways to avoid starting from scratch. Keeping
+          them in one panel gives the page one visual landmark instead of three
+          competing cards; the light dividers preserve the separate actions. */}
+      <aside
+        aria-label="Account and PKLball+ options"
+        className="mt-6 divide-y divide-ink/20 overflow-hidden rounded-xl border-2 border-ink bg-court"
+      >
+        {/* Offered only to somebody who has not already brought their details
+            across, and only when the integration is configured - a button that
+            leads nowhere is worse than no button. */}
+        {!pklDefaults && pklPrefillConfigured() && (
+          <PklPrefillButton sessionId={sessionId} embedded />
+        )}
+        {/* An offer, not a gate: the form below works signed out and always
+            will. Booked with us before, on a phone, in a gym doorway - the
+            point is that the next three nights do not mean typing the same
+            eight fields three times. */}
+        {!player && (
+          <p className="px-4 py-3 text-base md:px-5">
+            <strong>Booked with us before?</strong>{" "}
+            <a
+              className="font-bold text-brand underline decoration-2 underline-offset-4"
+              href="/account/login"
+            >
+              Sign in
+            </a>{" "}
+            and we will fill this in for you. You do not have to - you can just carry on below.
+          </p>
+        )}
+        <SisterSiteNote embedded />
+      </aside>
       {attendeeNights.length > 0 && <WhoIsComing nights={attendeeNights} className="mt-6" />}
-      <SisterSiteNote className="mt-6" />
       <div className="mt-8">
         {/* A session the club has closed still shows its schedule and details,
             so someone sent the link can see what they missed and pick another

@@ -13,6 +13,7 @@
     "release:check:full": "node scripts/release-check.mjs --e2e",
     "seed": "tsx scripts/seed.ts",
     "migrate": "tsx scripts/apply-migration.ts",
+    "check:tables": "tsx scripts/check-tables.ts",
     "create-user": "tsx scripts/create-user.ts",
     "sync:status": "tsx scripts/sync-session-status.ts",
     "venues:add": "tsx scripts/add-missing-venues.ts",

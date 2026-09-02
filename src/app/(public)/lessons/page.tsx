@@ -73,7 +73,7 @@ export default async function LessonsPage({
                     <td className="p-3 font-bold">{option.label}</td>
                     <td className="p-3">{formatPriceWithHst(option.priceCents)}</td>
                     <td className="p-3">
-                      {option.lessons > 1 ? formatMoney(perLessonCents(option)) : "—"}
+                      {option.lessons > 1 ? formatMoney(perLessonCents(option)) : "-"}
                     </td>
                     <td className="p-3">{option.includes}</td>
                   </tr>
