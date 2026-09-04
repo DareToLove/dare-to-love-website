@@ -7,15 +7,23 @@ import { SERVICE_TYPES, OTHER_SERVICE_TYPE, SERVICE_TYPE_MAX } from "@/lib/vendo
  * Category dropdown for the partner application. Picking "Other" reveals a text
  * field; the server stores what was typed there instead of the word "Other",
  * so the column never fills up with uncategorised rows.
+ *
+ * `initial` is what a partner editing their details already has on file. Since
+ * an "Other" answer was stored as the words they typed, anything not in the
+ * list is one of those: the dropdown opens on Other with their own wording
+ * beside it, rather than losing it to a blank box.
  */
 export function ServiceTypeField({
   inputCls,
   labelCls,
+  initial = "",
 }: {
   inputCls: string;
   labelCls: string;
+  initial?: string;
 }) {
-  const [picked, setPicked] = useState("");
+  const known = (SERVICE_TYPES as readonly string[]).includes(initial);
+  const [picked, setPicked] = useState(initial ? (known ? initial : OTHER_SERVICE_TYPE) : "");
 
   return (
     <div>
@@ -51,6 +59,7 @@ export function ServiceTypeField({
             name="serviceTypeOther"
             required
             maxLength={SERVICE_TYPE_MAX}
+            defaultValue={known ? "" : initial}
             placeholder="Physiotherapy"
             className={inputCls}
           />

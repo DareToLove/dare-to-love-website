@@ -10,6 +10,7 @@ import { todayToronto } from "@/lib/dates";
 import { bookingUnitLabel, isPriceOptionOnSale } from "@/lib/pricing";
 import { formatTime } from "@/lib/queries/locations";
 import { publicSkillBand } from "@/lib/skill-band";
+import { ForgetSpentPklToken } from "@/components/ForgetSpentPklToken";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
 import type { CourtInfo } from "@/components/BookingSummary";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
@@ -306,6 +307,9 @@ export default async function RegisterPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
+      {/* The token has just been spent. Taking it off the URL is what stops a
+          refresh from reporting the link as already used. */}
+      {pklToken && <ForgetSpentPklToken />}
       <h1 className="font-display text-3xl md:text-4xl uppercase">
         Register: {session.loc_name}
       </h1>

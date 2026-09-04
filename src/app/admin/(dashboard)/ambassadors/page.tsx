@@ -6,6 +6,7 @@ import { getAllowlist, getAllSessionAccess } from "@/lib/queries/session-access"
 import { formatTime } from "@/lib/queries/locations";
 import { publicSiteOrigin } from "@/lib/site-url";
 import { Button } from "@/components/Button";
+import { CopyButton } from "@/components/CopyButton";
 import {
   allowEmail,
   assignAmbassador,
@@ -220,12 +221,12 @@ export default async function AdminAmbassadorsPage({
           </form>
 
           <p className={`${labelCls} mt-6`}>Sign-up link</p>
-          {/* Plain selectable text rather than a copy button: staff send this
-              from whatever they are holding, and a long-press copy works
-              everywhere a clipboard API might not. */}
-          <p className="mt-1 break-all rounded-xl border-2 border-ink bg-white p-4 text-lg">
-            {shareLink}
-          </p>
+          <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-start">
+            <p className="min-w-0 flex-1 select-all break-all rounded-xl border-2 border-ink bg-white p-4 text-lg">
+              {shareLink}
+            </p>
+            {shareLink && <CopyButton value={shareLink} label="Copy link" className="shrink-0" />}
+          </div>
           <form action={replaceGateLink} className="mt-3">
             <input type="hidden" name="sessionId" value={selected.id} />
             <Button type="submit" variant="outline">

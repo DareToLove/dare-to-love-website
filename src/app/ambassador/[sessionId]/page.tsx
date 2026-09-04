@@ -19,6 +19,7 @@ import { formatTime } from "@/lib/queries/locations";
 import { formatDateLong, todayToronto } from "@/lib/dates";
 import { publicSiteOrigin } from "@/lib/site-url";
 import { Button } from "@/components/Button";
+import { CopyButton } from "@/components/CopyButton";
 import {
   allowEmail,
   disallowEmail,
@@ -255,12 +256,12 @@ export default async function AmbassadorSessionPage({
               Send this to your group. It opens the normal sign-up page for this court, which
               nobody else can reach.
             </p>
-            {/* Selectable text rather than a copy button: this has to work on
-                whatever phone an organiser is holding, and a long-press copy
-                works everywhere a clipboard API might not. */}
-            <p className="mt-4 break-all rounded-xl border-2 border-ink bg-court p-4 text-lg">
-              {shareLink}
-            </p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start">
+              <p className="min-w-0 flex-1 select-all break-all rounded-xl border-2 border-ink bg-court p-4 text-lg">
+                {shareLink}
+              </p>
+              {shareLink && <CopyButton value={shareLink} label="Copy link" className="shrink-0" />}
+            </div>
 
             <form action={rotateLink} className="mt-4">
               <input type="hidden" name="sessionId" value={sessionId} />

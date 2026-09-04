@@ -13,6 +13,7 @@ import { homePathFor, isRole, loginPathFor, ROLES, type Role } from "./roles";
 import { isCodeShaped, normalizeCode } from "./player-signin";
 import { authenticationMethodsAllowRole } from "./auth-method";
 import { issuePlayerEmailCode } from "./player-email-code";
+import { ACCOUNT_HINT_COOKIE, ACCOUNT_HINT_MAX_AGE_SECONDS } from "./account-hint";
 
 export async function getSupabaseServer() {
   const cookieStore = await cookies();
@@ -184,6 +185,28 @@ export async function signInAs(role: Role, email: string, password: string): Pro
   await recordSecurityEvent("login.success", { ...actor, actorUserId: u.userId, detail: role });
   if (u.mustChangePassword) redirect("/admin/change-password");
   redirect(homePathFor(role));
+}
+
+/**
+ * Leaves the crumb the header reads to label its button "My Account".
+ *
+ * Display only, and deliberately not httpOnly: the browser has to be able to
+ * read it, and it carries one bit and no identity. See src/lib/account-hint.ts.
+ * Nothing is authorised by it - /account is behind requireRole either way.
+ */
+export async function markAccountHint(on: boolean): Promise<void> {
+  const cookieStore = await cookies();
+  if (on) {
+    cookieStore.set(ACCOUNT_HINT_COOKIE, "1", {
+      httpOnly: false,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: ACCOUNT_HINT_MAX_AGE_SECONDS,
+    });
+  } else {
+    cookieStore.delete(ACCOUNT_HINT_COOKIE);
+  }
 }
 
 export interface SignedInVendor {
@@ -403,6 +426,7 @@ export async function verifyPlayerCode(email: string, code: string): Promise<nev
     actorUserId: u.userId,
     detail: "emailed code",
   });
+  await markAccountHint(true);
   redirect(homePathFor("player"));
 }
 
@@ -441,6 +465,7 @@ export async function signInPlayerWithPassword(email: string, password: string):
     redirect(`${PLAYER_LOGIN}?error=password`);
   }
   await recordSecurityEvent("player.signin", { ...actor, actorUserId: u.userId, detail: "password" });
+  await markAccountHint(true);
   redirect(homePathFor("player"));
 }
 

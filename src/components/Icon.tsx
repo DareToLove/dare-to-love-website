@@ -21,6 +21,7 @@ export type IconName =
   | "close"
   | "plus"
   | "printer"
+  | "copy"
   | "alert";
 
 const paths: Record<IconName, React.ReactNode> = {
@@ -108,6 +109,12 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M7 9V3.5h10V9" />
       <path d="M7 18H5.5A2.5 2.5 0 0 1 3 15.5v-4A2.5 2.5 0 0 1 5.5 9h13a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H17" />
       <rect x="7" y="14.5" width="10" height="6" rx="1" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
+      <path d="M15.5 8.5V6A2 2 0 0 0 13.5 4h-7.5A2 2 0 0 0 4 6v7.5a2 2 0 0 0 2 2h2.5" />
     </>
   ),
   alert: (

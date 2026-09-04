@@ -77,10 +77,22 @@ export async function exchangePklToken(token: string): Promise<PrefillResult> {
     // about the secret or our clock has drifted outside the five-minute window.
     // It must be loud in the log even though the player sees the same sentence
     // as every other failure.
+    // The host is named in the log because two of these statuses are really
+    // one question: is PKL_PREFILL_URL pointing at the deployment that minted
+    // the token? A host that does not serve the route at all answers 404, which
+    // is indistinguishable from a spent token here and reads to the player as
+    // "that link had already been used".
+    const host = new URL(endpoint).host;
     if (failure === "unsigned") {
-      console.error("pkl prefill: PKLball+ rejected our signature - check PKL_WEBHOOK_SECRET");
+      console.error(
+        `pkl prefill: ${host} rejected our signature - check PKL_WEBHOOK_SECRET matches on both sides`
+      );
+    } else if (failure === "expired") {
+      console.warn(
+        `pkl prefill: ${host} says the token is not valid - spent or expired, or ${host} is not the deployment that minted it`
+      );
     } else {
-      console.warn("pkl prefill: exchange failed", response.status, failure);
+      console.warn("pkl prefill: exchange failed", host, response.status, failure);
     }
     return { ok: false, failure };
   }

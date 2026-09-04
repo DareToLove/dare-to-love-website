@@ -7,6 +7,7 @@ import {
 } from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
 import { Button } from "@/components/Button";
+import { CopyButton } from "@/components/CopyButton";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
 
@@ -67,8 +68,13 @@ export default async function ConfirmedPage({
               <strong>daretolovesportsclub@yahoo.com</strong>.
             </li>
             <li>
-              Put this code in the message field:{" "}
-              <strong className="text-2xl">{reg.etransfer_ref}</strong>
+              Put this code in the message field:
+              <span className="mt-2 flex flex-wrap items-center gap-3">
+                <strong className="text-2xl">{reg.etransfer_ref}</strong>
+                {reg.etransfer_ref && (
+                  <CopyButton value={reg.etransfer_ref} label="Copy code" />
+                )}
+              </span>
             </li>
           </ol>
           <p>Your spot is confirmed once the transfer arrives. We&apos;ve also emailed you these instructions.</p>

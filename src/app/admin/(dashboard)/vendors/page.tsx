@@ -94,18 +94,41 @@ export default async function VendorsAdminPage({
       </form>
 
       <h2 className="font-bold text-2xl mb-3">Vendor list</h2>
+      <p className="text-lg mb-3">
+        Closing a partner takes their posts off the Partners page straight away and stops them
+        posting again. Nothing is deleted, so reopening puts it all back.
+      </p>
       <ul className="space-y-2 mb-10">
         {vendors.map((v) => (
-          <li key={v.id} className="border-2 border-ink p-3 text-lg flex flex-wrap justify-between gap-2">
-            <span>
-              <strong>{v.business_name}</strong> · {v.contact_email}
-            </span>
-            <span className={`font-bold ${
-              v.status === "approved" ? "text-go" :
-              v.status === "pending" ? "text-amber-700" : "text-ink/50"
-            }`}>
-              {v.status}
-            </span>
+          <li key={v.id} className="border-2 border-ink p-3 text-lg">
+            <div className="flex flex-wrap justify-between gap-2">
+              <span>
+                <strong>{v.business_name}</strong> · {v.contact_email}
+                {v.phone && <> · {v.phone}</>}
+              </span>
+              <span className={`font-bold ${
+                v.status === "approved" ? "text-go" :
+                v.status === "pending" ? "text-amber-700" : "text-ink/50"
+              }`}>
+                {v.status}
+              </span>
+            </div>
+            {v.service_type && <p className="text-base mt-1">{v.service_type}</p>}
+            {/* An application in the queue above is approved or declined there;
+                this is the switch for a partner already on the books. */}
+            {v.status !== "pending" && (
+              <form action={setVendorStatus} className="mt-2">
+                <input type="hidden" name="vendorId" value={v.id} />
+                <input
+                  type="hidden"
+                  name="status"
+                  value={v.status === "approved" ? "rejected" : "approved"}
+                />
+                <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
+                  {v.status === "approved" ? "Close this account" : "Reopen this account"}
+                </button>
+              </form>
+            )}
           </li>
         ))}
         {vendors.length === 0 && <li className="text-lg">No vendors yet.</li>}

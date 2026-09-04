@@ -10,6 +10,7 @@ import type { SanctionLevel } from "@/lib/sanctions";
 import { formatMoney } from "@/lib/money";
 import { priceBreakdownForMethod } from "@/lib/tax";
 import { formatDateLong, formatTimestampToronto } from "@/lib/dates";
+import { CopyButton } from "@/components/CopyButton";
 
 const KIND_STYLE: Record<MemberNoteKind, string> = {
   note: "border-ink",
@@ -149,13 +150,21 @@ export function MemberRow({
                           </span>
                         </td>
                         <td className="border border-ink p-2">
-                          {r.status === "paid"
-                            ? "Paid"
-                            : r.status === "cancelled"
-                              ? "Cancelled"
-                              : `Pending (${r.payment_method}${
-                                  r.etransfer_ref ? ` ${r.etransfer_ref}` : ""
-                                })`}
+                          {r.status === "paid" ? (
+                            "Paid"
+                          ) : r.status === "cancelled" ? (
+                            "Cancelled"
+                          ) : (
+                            <>
+                              <span>Pending ({r.payment_method})</span>
+                              {r.etransfer_ref && (
+                                <span className="mt-2 flex flex-col items-start gap-2">
+                                  <strong>{r.etransfer_ref}</strong>
+                                  <CopyButton value={r.etransfer_ref} label="Copy ref" />
+                                </span>
+                              )}
+                            </>
+                          )}
                         </td>
                         <td className="border border-ink p-2">
                           {formatTimestampToronto(r.created_at)}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   validateVendorApplication,
+  validateVendorProfile,
   normalizeWebsite,
   normalizeBusinessNumber,
   resolveServiceType,
@@ -168,5 +169,33 @@ describe("normalizeWebsite", () => {
 
   it("rejects unparseable input", () => {
     expect(normalizeWebsite("not a url at all")).toBe(false);
+  });
+});
+
+describe("validateVendorProfile", () => {
+  // The portal edits exactly these fields, so the profile input is the
+  // application minus the two things only given once.
+  const { email, password, confirm, ...profile } = valid;
+
+  it("accepts the business half of a valid application", () => {
+    expect(validateVendorProfile(profile)).toBeNull();
+  });
+
+  it("applies the same business rules the application does", () => {
+    expect(validateVendorProfile({ ...profile, businessName: "  " })).toMatch(/business name/i);
+    expect(validateVendorProfile({ ...profile, phone: "555-0142" })).toMatch(/area code/i);
+    expect(validateVendorProfile({ ...profile, address: "" })).toMatch(/address/i);
+    expect(validateVendorProfile({ ...profile, website: "not a url" })).toMatch(/website/i);
+  });
+
+  it("does not ask a partner editing their details for a password", () => {
+    // The credential fields are absent from the type; this is the behavioural
+    // half of that: nothing in here can fail for want of one.
+    expect(validateVendorProfile(profile)).toBeNull();
+    expect(email && password && confirm).toBeTruthy();
+  });
+
+  it("still refuses an unusable business number", () => {
+    expect(validateVendorProfile({ ...profile, businessNumber: "12345" })).toMatch(/business number/i);
   });
 });

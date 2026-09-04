@@ -7,6 +7,7 @@ import { AGE_BRACKETS } from "@/lib/db/types";
 import { CANADIAN_REGIONS, COUNTRIES } from "@/lib/region";
 import { consentOutstandingCounts } from "@/lib/queries/registrations";
 import { sendConsentRequests } from "./actions";
+import { CopyButton } from "@/components/CopyButton";
 
 export const dynamic = "force-dynamic";
 
@@ -308,7 +309,16 @@ export default async function RegistrationsPage({
                   )}
                   {r.status === "cancelled" && <span className="text-ink/50">Cancelled</span>}
                 </td>
-                <td className="px-2 py-3">{r.etransfer_ref ?? "-"}</td>
+                <td className="px-2 py-3">
+                  {r.etransfer_ref ? (
+                    <div className="flex flex-col items-start gap-2">
+                      <span className="whitespace-nowrap">{r.etransfer_ref}</span>
+                      <CopyButton value={r.etransfer_ref} label="Copy ref" />
+                    </div>
+                  ) : (
+                    "-"
+                  )}
+                </td>
                 <td className="px-2 py-3 whitespace-nowrap">
                   {r.waiver_accepted_at ? (
                     <span className="text-go font-bold">

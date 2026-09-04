@@ -11,8 +11,10 @@ import { describeBooking } from "@/lib/player-bookings";
 import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/Button";
+import { CopyButton } from "@/components/CopyButton";
+import { Icon } from "@/components/Icon";
 import { signOut } from "@/lib/auth-actions";
-import { appointSub, removeSub, setNightRsvp, setPlayerPassword, setRosterVisibility } from "./actions";
+import { setPlayerPassword, setRosterVisibility } from "./actions";
 import { isHiddenFromRosters } from "@/lib/queries/session-attendees";
 import {
   optOutOfMembership,
@@ -24,8 +26,8 @@ import { getMembershipForEmail } from "@/lib/queries/membership-subscriptions";
 import { getMembershipPrice } from "@/lib/queries/membership-price";
 import { getUpcomingNightsForEmail } from "@/lib/queries/night-roster";
 import { formatTime } from "@/lib/queries/locations";
-import { subLinkPath } from "@/lib/night-sub";
 import { publicSiteOrigin } from "@/lib/site-url";
+import { NightSchedule, type ScheduleNight } from "./NightSchedule";
 
 export const metadata: Metadata = {
   title: "My bookings | DARE to LOVE Sports Club",
@@ -34,9 +36,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const TONE: Record<string, string> = {
-  good: "border-go text-go",
-  owing: "border-brand text-brand",
-  off: "border-ink/40 text-ink/60",
+  good: "border-go bg-court text-go",
+  owing: "border-brand bg-brand-tint text-brand-deep",
+  off: "border-ink/30 bg-court/60 text-ink/60",
 };
 
 /**
@@ -95,6 +97,7 @@ export default async function AccountPage({
   const { email } = await requireRole("player");
   // Read once: the sub link is absolute because it is pasted into WhatsApp.
   const siteOrigin = publicSiteOrigin();
+  const today = todayToronto();
   const { password, membership, roster, details, sub } = await searchParams;
 
   /**
@@ -161,7 +164,7 @@ export default async function AccountPage({
         })
       : Promise.resolve([]),
     email
-      ? getUpcomingNightsForEmail(email, { from: todayToronto() }).catch((error) => {
+      ? getUpcomingNightsForEmail(email, { from: today }).catch((error) => {
           console.warn("upcoming nights unavailable", String(error));
           return [];
         })
@@ -188,11 +191,11 @@ export default async function AccountPage({
   // would be told something that is not true of them.
   const isBundler = bookings.some((booking) => booking.kind !== "dropin");
   const bundlerLesson = isBundler
-    ? bundlerLessonState(freeLesson[0], freeLesson[1], todayToronto())
+    ? bundlerLessonState(freeLesson[0], freeLesson[1], today)
     : null;
 
   const liveGiftCodes = giftCodes.filter(
-    (c) => c.active && c.uses_remaining > 0 && (!c.expires_at || c.expires_at >= todayToronto())
+    (c) => c.active && c.uses_remaining > 0 && (!c.expires_at || c.expires_at >= today)
   );
   const shownMembership = membershipOn
     ? describeMembership(subscription, formatDateLong)
@@ -233,442 +236,387 @@ export default async function AccountPage({
           : password === "weak"
             ? "That password was rejected. Try a longer, less common one."
             : null;
+  const hasAccountExtras = Boolean(shownMembership || giftCodes.length > 0 || bundlerLesson);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl md:text-4xl uppercase">My bookings</h1>
-          <p className="mt-2 text-lg text-ink/70 break-words">{email}</p>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12">
+      <header className="overflow-hidden rounded-2xl border-2 border-ink bg-night text-white shadow-[0_12px_0_rgb(199_0_57_/_0.18)]">
+        <div className="flex flex-wrap items-start justify-between gap-5 p-6 sm:p-8">
+          <div>
+            <p className="eyebrow text-sm text-sun">Player account</p>
+            <h1 className="mt-2 font-display text-3xl uppercase sm:text-4xl">My court calendar</h1>
+            <p className="mt-2 break-words text-lg text-white/75">{email}</p>
+          </div>
+          <form action={signOut}>
+            <Button type="submit" variant="ghost">
+              Sign out
+            </Button>
+          </form>
         </div>
-        <form action={signOut}>
-          <Button type="submit" variant="outline">
-            Sign out
-          </Button>
-        </form>
-      </div>
+        <dl className="grid border-t-2 border-white/25 sm:grid-cols-3">
+          <div className="border-b border-white/20 px-6 py-4 sm:border-b-0 sm:border-r sm:px-8">
+            <dt className="eyebrow text-xs text-white/60">Next night</dt>
+            <dd className="mt-1 text-lg font-bold">
+              {upcomingNights[0] ? formatDateLong(upcomingNights[0].play_date) : "Nothing scheduled"}
+            </dd>
+            {upcomingNights[0] && (
+              <dd className="text-base text-white/65">{upcomingNights[0].location}</dd>
+            )}
+          </div>
+          <div className="border-b border-white/20 px-6 py-4 sm:border-b-0 sm:border-r sm:px-8">
+            <dt className="eyebrow text-xs text-white/60">Upcoming</dt>
+            <dd className="mt-1 text-2xl font-bold">{upcomingNights.length}</dd>
+            <dd className="text-base text-white/65">booked {upcomingNights.length === 1 ? "night" : "nights"}</dd>
+          </div>
+          <div className="px-6 py-4 sm:px-8">
+            <dt className="eyebrow text-xs text-white/60">Bookings</dt>
+            <dd className="mt-1 text-2xl font-bold">{bookings.length}</dd>
+            <dd className="text-base text-white/65">on this email address</dd>
+          </div>
+        </dl>
+      </header>
 
-      {passwordMessage && (
-        <p
-          role={password === "saved" ? "status" : "alert"}
-          className={`mt-6 border-2 p-4 text-lg font-bold ${
-            password === "saved" ? "border-go text-go" : "border-brand text-brand"
-          }`}
-        >
-          {passwordMessage}
-        </p>
-      )}
-
-      {details === "saved" && (
-        <p role="status" className="mt-6 border-2 border-go p-4 text-lg font-bold text-go">
-          Saved. Your next booking form will open already filled in.
-        </p>
-      )}
-
-      {membershipMessage && (
-        <p
-          role={membershipMessage.ok ? "status" : "alert"}
-          className={`mt-6 border-2 p-4 text-lg font-bold ${
-            membershipMessage.ok ? "border-go text-go" : "border-brand text-brand"
-          }`}
-        >
-          {membershipMessage.text}
-        </p>
-      )}
-
-      {shownMembership && (
-        <section className="mt-8 rounded-xl border-2 border-ink p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="font-display text-2xl uppercase">Club membership</h2>
-            <span
-              className={`inline-block border-2 px-3 py-1 text-base font-bold ${
-                TONE[shownMembership.tone] ?? TONE.off
+      {(passwordMessage || details === "saved" || membershipMessage || subMessage || rosterMessage) && (
+        <div className="mt-6 space-y-3">
+          {passwordMessage && (
+            <p
+              role={password === "saved" ? "status" : "alert"}
+              className={`rounded-xl border-2 bg-white p-4 text-lg font-bold ${
+                password === "saved" ? "border-go text-go" : "border-brand text-brand"
               }`}
             >
-              {shownMembership.label}
+              {passwordMessage}
+            </p>
+          )}
+          {details === "saved" && (
+            <p role="status" className="rounded-xl border-2 border-go bg-white p-4 text-lg font-bold text-go">
+              Saved. Your next booking form will open already filled in.
+            </p>
+          )}
+          {membershipMessage && (
+            <p
+              role={membershipMessage.ok ? "status" : "alert"}
+              className={`rounded-xl border-2 bg-white p-4 text-lg font-bold ${
+                membershipMessage.ok ? "border-go text-go" : "border-brand text-brand"
+              }`}
+            >
+              {membershipMessage.text}
+            </p>
+          )}
+          {subMessage && (
+            <p role="status" className="rounded-xl border-2 border-go bg-white p-4 text-lg font-bold text-go">
+              {subMessage}
+            </p>
+          )}
+          {rosterMessage && (
+            <p role="status" className="rounded-xl border-2 border-go bg-white p-4 text-lg font-bold text-go">
+              {rosterMessage}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="mt-8">
+        {upcomingNights.length > 0 ? (
+          <NightSchedule
+            today={today}
+            siteOrigin={siteOrigin}
+            nights={upcomingNights.map(
+              (night): ScheduleNight => ({
+                registrationId: night.registration_id,
+                dateId: night.session_date_id,
+                playDate: night.play_date,
+                time:
+                  night.start_time && night.end_time
+                    ? `${formatTime(night.start_time)}–${formatTime(night.end_time)}`
+                    : null,
+                location: night.location,
+                playerName: night.name,
+                rsvp: night.rsvp,
+                kind: night.kind,
+                // The client calendar gets only what it displays. A sub's
+                // private form answers stay on the server.
+                sub: night.sub
+                  ? {
+                      token: night.sub.token,
+                      firstName: night.sub.first_name,
+                      lastName: night.sub.last_name,
+                      filledAt: night.sub.filled_at,
+                    }
+                  : null,
+              })
+            )}
+          />
+        ) : (
+          <section className="rounded-2xl border-2 border-ink bg-court p-6 sm:p-8">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-ink text-white">
+              <Icon name="calendar" className="h-7 w-7" />
             </span>
+            <h2 className="mt-4 font-display text-2xl uppercase">No upcoming nights</h2>
+            <p className="mt-2 max-w-2xl text-lg text-ink/70">
+              When you book your next session, its dates will appear here on your calendar.
+            </p>
+            <Button href="/pickleball" className="mt-5">See the schedule</Button>
+          </section>
+        )}
+      </div>
+
+      <div
+        className={`mt-10 grid gap-8 ${
+          hasAccountExtras ? "xl:grid-cols-[minmax(0,1.55fr)_minmax(20rem,0.85fr)]" : ""
+        }`}
+      >
+        <section className="overflow-hidden rounded-2xl border-2 border-ink bg-white">
+          <div className="flex items-start gap-3 border-b-2 border-ink bg-court p-5 sm:p-6">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-ink text-white">
+              <Icon name="check" className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="font-display text-2xl uppercase">Bookings &amp; payments</h2>
+              <p className="mt-1 text-lg text-ink/70">Everything booked on this email address.</p>
+            </div>
           </div>
 
-          {shownMembership.detail && (
-            <p className="mt-3 text-lg">{shownMembership.detail}</p>
+          {bookings.length === 0 ? (
+            <div className="p-6 text-lg">
+              <p className="font-bold">Nothing booked yet.</p>
+              <p className="mt-2 text-ink/70">Your registrations and payment status will appear here.</p>
+              <Button href="/pickleball" className="mt-5">Find a session</Button>
+            </div>
+          ) : (
+            <ul className="divide-y-2 divide-ink/20">
+              {bookings.map((booking) => {
+                const shown = describeBooking(booking);
+                return (
+                  <li key={booking.id} className="p-5 text-lg sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-display text-xl uppercase sm:text-2xl">{booking.location}</h3>
+                        <p className="mt-1 text-ink/70">
+                          {booking.program} · {booking.package_label} · {formatMoney(booking.amount_cents)}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex min-h-10 items-center rounded-full border-2 px-3 text-base font-bold ${
+                          TONE[shown.tone] ?? TONE.off
+                        }`}
+                      >
+                        {shown.label}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-ink/70">
+                      For <strong className="text-body">{booking.name}</strong> · booked {formatTimestampToronto(booking.created_at)}
+                    </p>
+                    {shown.dates.length > 0 && (
+                      <div className="mt-4 rounded-xl bg-court px-4 py-3">
+                        <p className="text-base font-bold text-ink/70">Included nights</p>
+                        <p className="mt-1">{shown.dates.map((date) => formatDateLong(date)).join(", ")}</p>
+                      </div>
+                    )}
+                    {shown.reference && (
+                      <div className="mt-4 rounded-xl border-2 border-brand bg-brand-tint p-4">
+                        <p><strong>Still to pay.</strong> Use this reference in your e-transfer message:</p>
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          <strong className="text-xl whitespace-nowrap">{shown.reference}</strong>
+                          <CopyButton value={shown.reference} label="Copy reference" />
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
 
-          {shownMembership.canStart && (
-            <>
-              <p className="mt-3 text-lg">
-                {price ? (
+          <p className="border-t-2 border-ink/20 bg-court px-5 py-4 text-lg text-ink/70 sm:px-6">
+            Need to change or cancel a booking?{" "}
+            <a className="font-bold text-ink underline decoration-2 underline-offset-4" href="/contact">
+              Contact the club
+            </a>{" "}
+            and we will sort it out.
+          </p>
+        </section>
+
+        {hasAccountExtras && (
+          <aside className="space-y-6">
+            {shownMembership && (
+              <section className="rounded-2xl border-2 border-ink bg-white p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="eyebrow text-sm text-brand">Club</p>
+                    <h2 className="mt-1 font-display text-2xl uppercase">Membership</h2>
+                  </div>
+                  <span className={`rounded-full border-2 px-3 py-1 text-base font-bold ${TONE[shownMembership.tone] ?? TONE.off}`}>
+                    {shownMembership.label}
+                  </span>
+                </div>
+                {shownMembership.detail && <p className="mt-4 text-lg">{shownMembership.detail}</p>}
+                {shownMembership.canStart && (
                   <>
-                    <strong>{price.name}</strong>: {price.amount}
-                    {price.interval ? ` per ${price.interval}` : ""}, billed automatically.
+                    <p className="mt-4 text-lg">
+                      {price ? (
+                        <><strong>{price.name}</strong>: {price.amount}{price.interval ? ` per ${price.interval}` : ""}, billed automatically.</>
+                      ) : (
+                        <>The exact recurring amount is shown before payment.</>
+                      )}
+                    </p>
+                    <p className="mt-2 text-base text-ink/70">You can opt out any time and keep access through the paid period.</p>
+                    <form action={startMembership} className="mt-5">
+                      <Button type="submit" size="lg">Become a member</Button>
+                    </form>
                   </>
-                ) : (
-                  // The price could not be read from Stripe. Better to say so
-                  // than to show a number this page has made up.
-                  <>Membership is billed automatically. We will show you the exact amount on
-                  the payment page before anything is charged.</>
                 )}
-              </p>
-              <p className="mt-2 text-lg text-ink/70">
-                You can opt out any time from this page, and you keep your membership
-                until the end of the period you have paid for.
-              </p>
-              <form action={startMembership} className="mt-5">
-                <Button type="submit" size="lg">Become a member</Button>
-              </form>
-            </>
-          )}
+                {shownMembership.canCancel && (
+                  <form action={optOutOfMembership} className="mt-5">
+                    <Button type="submit" variant="outline">Opt out: do not renew</Button>
+                  </form>
+                )}
+                {shownMembership.canResume && (
+                  <form action={resumeMembership} className="mt-5">
+                    <Button type="submit">Turn renewals back on</Button>
+                  </form>
+                )}
+              </section>
+            )}
 
-          {/* The opt-out sits beside the status, not behind a support email.
-              A charge that repeats on its own has to be stoppable by the person
-              paying it, in one click, on the page they already know. */}
-          {shownMembership.canCancel && (
-            <form action={optOutOfMembership} className="mt-5">
+            {giftCodes.length > 0 && (
+              <section className="rounded-2xl border-2 border-ink bg-white p-5 sm:p-6">
+                <p className="eyebrow text-sm text-brand">Share the game</p>
+                <h2 className="mt-1 font-display text-2xl uppercase leading-tight">Codes to give away</h2>
+                <p className="mt-3 text-lg text-ink/70">Send one to a new player and their night is on the club.</p>
+                <ul className="mt-5 space-y-3">
+                  {giftCodes.map((code) => {
+                    const expired = Boolean(code.expires_at && code.expires_at < today);
+                    const spent = code.uses_remaining < 1;
+                    const used = !code.active || expired || spent;
+                    return (
+                      <li
+                        key={code.code}
+                        className={`rounded-xl border-2 p-4 ${used ? "border-ink/25 bg-court/60 text-ink/60" : "border-ink bg-court"}`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-display text-xl tracking-wide">{code.code}</span>
+                          <span className="text-base font-bold">
+                            {spent
+                              ? "Used"
+                              : !code.active
+                                ? "Inactive"
+                                : expired
+                                  ? "Expired"
+                                  : code.expires_at
+                                    ? `Until ${formatDateLong(code.expires_at)}`
+                                    : "No expiry"}
+                          </span>
+                        </div>
+                        <CopyButton value={code.code} label="Copy code" className="mt-3 w-full" />
+                      </li>
+                    );
+                  })}
+                </ul>
+                {liveGiftCodes.length > 0 && (
+                  <p className="mt-4 text-base text-ink/70">
+                    {liveGiftCodes.length} of {giftCodes.length} still available.
+                    {liveGiftCodes.some((code) => code.new_players_only) && " For players new to the club."}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {bundlerLesson && (
+              <section className="rounded-2xl border-2 border-ink bg-sun/20 p-5 sm:p-6">
+                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-ink text-white">
+                  <Icon name="spark" className="h-6 w-6" />
+                </div>
+                <h2 className="mt-4 font-display text-2xl uppercase">Your free lesson</h2>
+                <p className="mt-3 text-lg">{bundlerLessonLine(bundlerLesson)}</p>
+                {canClaimBundlerLesson(bundlerLesson) && (
+                  <p className="mt-4 text-lg">
+                    <a className="font-bold underline decoration-2 underline-offset-4" href="/lessons">Ask the club to arrange it</a>{" "}
+                    using this email address.
+                  </p>
+                )}
+              </section>
+            )}
+          </aside>
+        )}
+      </div>
+
+      <section className="mt-10">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-ink text-white">
+            <Icon name="users" className="h-6 w-6" />
+          </span>
+          <div>
+            <p className="eyebrow text-sm text-brand">Account</p>
+            <h2 className="font-display text-2xl uppercase">Details &amp; privacy</h2>
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-6 lg:grid-cols-3 lg:items-start">
+          <section className="rounded-2xl border-2 border-ink bg-white p-5 sm:p-6">
+            <h3 className="font-display text-xl uppercase">Your details</h3>
+            <p className="mt-3 text-lg text-ink/70">
+              {savedDetails
+                ? "Your booking forms open with your saved contact, skill and emergency details."
+                : "Save your contact, skill and emergency details once for faster bookings."}
+            </p>
+            <Link
+              href="/account/details"
+              className="mt-5 inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-court"
+            >
+              {savedDetails ? "Change my details" : "Save my details"}
+            </Link>
+          </section>
+
+          <section className="rounded-2xl border-2 border-ink bg-white p-5 sm:p-6">
+            <h3 className="font-display text-xl uppercase">Who can see me</h3>
+            <p className="mt-3 text-lg text-ink/70">
+              Signed-in members may see only your first name and last initial on session pages—never your contact or health information.
+            </p>
+            <p className="mt-3 text-lg">
+              You are <strong>{hiddenFromRosters ? "not listed" : "listed as first name + initial"}</strong>.
+            </p>
+            <form action={setRosterVisibility} className="mt-5">
+              <input type="hidden" name="hidden" value={hiddenFromRosters ? "0" : "1"} />
               <Button type="submit" variant="outline">
-                Opt out: do not renew
+                {hiddenFromRosters ? "Show my name" : "Do not list my name"}
               </Button>
             </form>
-          )}
+          </section>
 
-          {shownMembership.canResume && (
-            <form action={resumeMembership} className="mt-5">
-              <Button type="submit">Turn renewals back on</Button>
+          <details className="rounded-2xl border-2 border-ink bg-white p-5 sm:p-6">
+            <summary className="cursor-pointer font-display text-xl uppercase">Password</summary>
+            <p className="mt-3 text-lg text-ink/70">Optional. You can always sign in with an emailed code.</p>
+            <form action={setPlayerPassword} data-clarity-mask="true" className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="playerPassword" className="mb-1 block text-lg font-bold">New password</label>
+                <input
+                  id="playerPassword"
+                  name="password"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  className="min-h-12 w-full border-2 border-ink px-4 text-lg"
+                />
+              </div>
+              <div>
+                <label htmlFor="playerPasswordConfirm" className="mb-1 block text-lg font-bold">Confirm password</label>
+                <input
+                  id="playerPasswordConfirm"
+                  name="confirm"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  className="min-h-12 w-full border-2 border-ink px-4 text-lg"
+                />
+              </div>
+              <Button type="submit">Save password</Button>
             </form>
-          )}
-        </section>
-      )}
-
-      {subMessage && (
-        <p role="status" className="mt-6 border-2 border-go p-4 text-lg font-bold text-go">
-          {subMessage}
-        </p>
-      )}
-
-      {rosterMessage && (
-        <p role="status" className="mt-6 border-2 border-go p-4 text-lg font-bold text-go">
-          {rosterMessage}
-        </p>
-      )}
-
-      {upcomingNights.length > 0 && (
-        <section id="nights" className="mt-8 rounded-xl border-2 border-ink p-5">
-          <h2 className="font-display text-2xl uppercase">Your next nights</h2>
-          <p className="mt-3 text-lg">
-            Let the group know whether you are coming. It helps whoever arranges the court set
-            out the right number, and you can change your mind any time.
-          </p>
-          <ul className="mt-5 divide-y-2 divide-ink">
-            {upcomingNights.map((night) => (
-              <li
-                key={`${night.registration_id}-${night.session_date_id}`}
-                className="flex flex-wrap items-center justify-between gap-3 py-4"
-              >
-                <div>
-                  <p className="text-lg font-bold">
-                    {formatDateLong(night.play_date)} &middot; {night.location}
-                  </p>
-                  <p className="text-lg text-ink/70">
-                    {night.start_time && night.end_time
-                      ? `${formatTime(night.start_time)}–${formatTime(night.end_time)} · `
-                      : ""}
-                    for {night.name}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Each button posts the answer it stands for, and posts
-                      "none" when it is already the current answer, so tapping
-                      the same one twice takes the answer back rather than
-                      leaving a member unable to undo a mis-tap. */}
-                  <form action={setNightRsvp}>
-                    <input type="hidden" name="registrationId" value={night.registration_id} />
-                    <input type="hidden" name="dateId" value={night.session_date_id} />
-                    <input type="hidden" name="answer" value={night.rsvp === "in" ? "none" : "in"} />
-                    <Button type="submit" variant={night.rsvp === "in" ? "dark" : "outline"}>
-                      {night.rsvp === "in" ? "Coming ✓" : "I am coming"}
-                    </Button>
-                  </form>
-                  <form action={setNightRsvp}>
-                    <input type="hidden" name="registrationId" value={night.registration_id} />
-                    <input type="hidden" name="dateId" value={night.session_date_id} />
-                    <input type="hidden" name="answer" value={night.rsvp === "out" ? "none" : "out"} />
-                    <Button type="submit" variant={night.rsvp === "out" ? "dark" : "outline"}>
-                      {night.rsvp === "out" ? "Not coming ✓" : "Cannot make it"}
-                    </Button>
-                  </form>
-                </div>
-
-                {/* The sub, for bundlers only. A drop-in who cannot come has
-                    held nothing back from anybody and simply comes off the
-                    list; a bundler's seat stays sold, which is why the club
-                    asks them to find their own replacement. */}
-                {night.kind !== "dropin" && (
-                  <div className="w-full">
-                    {night.sub && night.sub.filled_at ? (
-                      <div className="rounded-lg border-2 border-go bg-court p-4">
-                        <p className="text-lg font-bold">
-                          {night.sub.first_name} {night.sub.last_name} is covering this night.
-                        </p>
-                        <p className="text-lg">
-                          They gave us their own details and signed the waiver, so there is
-                          nothing else for you to do. The list will show your name with theirs
-                          beside it.
-                        </p>
-                        <form action={removeSub} className="mt-3">
-                          <input type="hidden" name="registrationId" value={night.registration_id} />
-                          <input type="hidden" name="dateId" value={night.session_date_id} />
-                          <Button type="submit" variant="outline">
-                            They can no longer come
-                          </Button>
-                        </form>
-                      </div>
-                    ) : night.sub ? (
-                      <div className="rounded-lg border-2 border-ink p-4">
-                        <p className="text-lg font-bold">
-                          Waiting for your sub to fill this in.
-                        </p>
-                        <p className="mt-1 text-lg">
-                          Send them this link. They answer a few questions and sign the waiver,
-                          and the seat is theirs for the night.
-                        </p>
-                        {/* Selectable text rather than a copy button: this has
-                            to work on whatever phone somebody is holding, and a
-                            long-press copy works where a clipboard API may not. */}
-                        <p className="mt-3 break-all rounded-lg border-2 border-ink bg-court p-3 text-lg">
-                          {`${siteOrigin}${subLinkPath(night.sub.token)}`}
-                        </p>
-                        <form action={removeSub} className="mt-3">
-                          <input type="hidden" name="registrationId" value={night.registration_id} />
-                          <input type="hidden" name="dateId" value={night.session_date_id} />
-                          <Button type="submit" variant="outline">
-                            Cancel this link
-                          </Button>
-                        </form>
-                      </div>
-                    ) : (
-                      <form action={appointSub}>
-                        <input type="hidden" name="registrationId" value={night.registration_id} />
-                        <input type="hidden" name="dateId" value={night.session_date_id} />
-                        <Button type="submit" variant="outline">
-                          Find a sub for this night
-                        </Button>
-                        <span className="ml-3 text-lg">
-                          Your seat stays yours. We give you a link to send to whoever is taking
-                          it, and they fill in their own details.
-                        </span>
-                      </form>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* The opt-out for the player-facing attendee list. Stated as what other
-          members see, not as a setting name, because the question somebody
-          actually has is "who can see me". */}
-      {giftCodes.length > 0 && (
-        <section className="mt-8 rounded-xl border-2 border-ink p-5">
-          <h2 className="font-display text-2xl uppercase leading-[1.05]">Codes to give away</h2>
-          <p className="mt-3 text-lg">
-            Your bundle came with these. Give one to someone who has never played with us and their
-            night is on the club - they type it into the registration form where it asks for a code.
-          </p>
-          <ul className="mt-5 space-y-3">
-            {giftCodes.map((c) => {
-              const expired = Boolean(c.expires_at && c.expires_at < todayToronto());
-              const spent = c.uses_remaining < 1;
-              const used = !c.active || expired || spent;
-              return (
-                <li
-                  key={c.code}
-                  className={`flex flex-wrap items-baseline justify-between gap-3 border-2 p-4 ${
-                    used ? "border-ink/40 bg-court/40 text-ink/60" : "border-ink"
-                  }`}
-                >
-                  <span className="font-display text-2xl tracking-wide">{c.code}</span>
-                  <span className="text-lg">
-                    {spent
-                      ? "Used - thank you"
-                      : !c.active
-                        ? "No longer active"
-                        : expired
-                          ? `Expired ${formatDateLong(c.expires_at!)}`
-                          : c.expires_at
-                            ? `Good until ${formatDateLong(c.expires_at)}`
-                            : "No expiry"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {liveGiftCodes.length > 0 && (
-            <p className="mt-4 text-lg text-ink/70">
-              {liveGiftCodes.length} of {giftCodes.length} still to give away.
-              {liveGiftCodes.some((c) => c.new_players_only) &&
-                " They only work for someone the club has not registered before - that is the point of them."}
-            </p>
-          )}
-        </section>
-      )}
-
-      {bundlerLesson && (
-        <section className="mt-8 rounded-xl border-2 border-ink p-5">
-          <h2 className="font-display text-2xl uppercase">Your free lesson</h2>
-          <p className="mt-3 text-lg">{bundlerLessonLine(bundlerLesson)}</p>
-          {canClaimBundlerLesson(bundlerLesson) && (
-            <p className="mt-3 text-lg">
-              <a className="font-bold underline decoration-2 underline-offset-4" href="/lessons">
-                Ask the club to arrange it
-              </a>{" "}
-              using this email address.
-            </p>
-          )}
-        </section>
-      )}
-
-      <section className="mt-8 rounded-xl border-2 border-ink p-5">
-        <h2 className="font-display text-2xl uppercase">Your details</h2>
-        <p className="mt-3 text-lg">
-          {savedDetails
-            ? "Saved. Every booking form you open starts with these answers, and you can change any of them before you pay."
-            : "Save your name, phone, date of birth, skill level and emergency contact once, and every booking form opens already filled in."}
-        </p>
-        <Link
-          href="/account/details"
-          className="mt-5 inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-court"
-        >
-          {savedDetails ? "Change my details" : "Save my details"}
-        </Link>
-      </section>
-
-      <section className="mt-8 rounded-xl border-2 border-ink p-5">
-        <h2 className="font-display text-2xl uppercase">Appearing on session pages</h2>
-        <p className="mt-3 text-lg">
-          So people know who they will be playing with, signed-in club members can see
-          who has booked a night, shown as a first name and last initial, like
-          &ldquo;Jane D.&rdquo; Never your email address, phone number or anything else,
-          and never to anyone who is not signed in.
-        </p>
-        <p className="mt-3 text-lg">
-          Right now you are{" "}
-          <strong>{hiddenFromRosters ? "not listed" : "listed as “first name + initial”"}</strong>.
-          This covers everyone booked on this email address.
-        </p>
-        <form action={setRosterVisibility} className="mt-5">
-          {/* The state being asked for, not a toggle: a double submit on a slow
-              connection must not flip the preference back. */}
-          <input type="hidden" name="hidden" value={hiddenFromRosters ? "0" : "1"} />
-          <Button type="submit" variant="outline">
-            {hiddenFromRosters ? "Show my name to other members" : "Do not list my name"}
-          </Button>
-        </form>
-      </section>
-
-      <details className="mt-8 rounded-xl border-2 border-ink p-5">
-        <summary className="cursor-pointer text-lg font-bold">Set or change my password</summary>
-        <p className="mt-3 text-lg text-ink/70">
-          Optional. You can always keep signing in with an emailed code instead.
-        </p>
-        <form action={setPlayerPassword} data-clarity-mask="true" className="mt-5 space-y-4">
-          <div>
-            <label htmlFor="playerPassword" className="mb-1 block text-lg font-bold">
-              New password
-            </label>
-            <input
-              id="playerPassword"
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              className="min-h-12 w-full border-2 border-ink px-4 text-lg"
-            />
-          </div>
-          <div>
-            <label htmlFor="playerPasswordConfirm" className="mb-1 block text-lg font-bold">
-              Confirm new password
-            </label>
-            <input
-              id="playerPasswordConfirm"
-              name="confirm"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              className="min-h-12 w-full border-2 border-ink px-4 text-lg"
-            />
-          </div>
-          <Button type="submit" size="lg">Save password</Button>
-        </form>
-      </details>
-
-      {bookings.length === 0 ? (
-        <div className="mt-8 rounded-xl border-2 border-ink bg-court p-6 text-xl">
-          <p>
-            <strong>Nothing booked on this address yet.</strong>
-          </p>
-          <p className="mt-3 text-lg">
-            When you book, it will show up here - and the form will already know your details.
-          </p>
-          <Button href="/pickleball" size="lg" className="mt-5">
-            See the schedule
-          </Button>
+          </details>
         </div>
-      ) : (
-        <ul className="mt-8 space-y-5">
-          {bookings.map((b) => {
-            const shown = describeBooking(b);
-            return (
-              <li key={b.id} className="rounded-xl border-2 border-ink p-5 text-lg">
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <h2 className="font-display text-2xl uppercase">{b.location}</h2>
-                  <span
-                    className={`inline-block border-2 px-3 py-1 text-base font-bold ${
-                      TONE[shown.tone] ?? TONE.off
-                    }`}
-                  >
-                    {shown.label}
-                  </span>
-                </div>
-                <p className="mt-1 text-ink/70">
-                  {b.program} · {b.package_label} · {formatMoney(b.amount_cents)}
-                </p>
-                <p className="mt-1 text-ink/70">
-                  Booked for <strong>{b.name}</strong> on{" "}
-                  {formatTimestampToronto(b.created_at)}
-                </p>
-                {shown.dates.length > 0 && (
-                  <p className="mt-3">
-                    <strong>Your nights:</strong>{" "}
-                    {shown.dates.map((d) => formatDateLong(d)).join(", ")}
-                  </p>
-                )}
-                {shown.reference && (
-                  // Shown only while the money is outstanding: see
-                  // describeBooking(). This is the whole reason a player who
-                  // has lost the confirmation email comes to this page.
-                  <p className="mt-3 rounded-xl border-2 border-brand bg-brand-tint p-4">
-                    <strong>Still to pay.</strong> Send your e-transfer and put this reference in
-                    the message: <strong className="whitespace-nowrap">{shown.reference}</strong>
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {/* Out of scope on purpose: changing or cancelling a booking touches
-          capacity, refunds and drop-in code burn-down - real money logic, and
-          its own piece of work. Until then, say who to ask. */}
-      <p className="mt-10 text-lg text-ink/70">
-        Need to change or cancel something? Please{" "}
-        <a className="font-bold underline decoration-2 underline-offset-4" href="/contact">
-          get in touch
-        </a>{" "}
-        and we will sort it out.
-      </p>
+      </section>
     </div>
   );
 }

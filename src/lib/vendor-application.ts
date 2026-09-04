@@ -1,15 +1,27 @@
-export interface VendorApplicationInput {
+/**
+ * The details a partner gives about their business, which they can change later
+ * from the portal. Everything here is theirs to correct - a phone number, a new
+ * website, a description that has gone stale - and none of it is a credential.
+ */
+export interface VendorProfileInput {
   businessName: string;
   serviceType: string;
   serviceTypeOther: string;
   contactName: string;
-  email: string;
   phone: string;
   website: string;
   address: string;
   serviceArea: string;
   businessNumber: string;
   description: string;
+}
+
+/**
+ * An application: the same business details, plus the two things only ever
+ * given once, at the door.
+ */
+export interface VendorApplicationInput extends VendorProfileInput {
+  email: string;
   password: string;
   confirm: string;
 }
@@ -89,14 +101,19 @@ export function normalizeBusinessNumber(raw: string): string | null | false {
   return false;
 }
 
-/** Returns null when valid, otherwise a user-facing error message. */
-export function validateVendorApplication(i: VendorApplicationInput): string | null {
+/**
+ * The business details, checked on their own.
+ *
+ * Split out from the application because the portal lets a partner edit exactly
+ * these fields afterwards, and a second copy of the rules is how the form that
+ * accepts a business and the form that edits it end up disagreeing about what a
+ * valid business is. Returns null when valid, otherwise a user-facing message.
+ */
+export function validateVendorProfile(i: VendorProfileInput): string | null {
   if (!i.businessName.trim()) return "Please enter your business name.";
   if (resolveServiceType(i.serviceType, i.serviceTypeOther) === false)
     return "Please choose the type of service you provide.";
   if (!i.contactName.trim()) return "Please enter a contact name.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email.trim()))
-    return "Please enter a valid email address.";
   if (i.phone.replace(/\D/g, "").length < 10)
     return "Please enter a business phone number with area code.";
   if (!i.address.trim()) return "Please enter your business address.";
@@ -112,6 +129,15 @@ export function validateVendorApplication(i: VendorApplicationInput): string | n
     return `Please keep the description shorter than ${DESCRIPTION_MAX} characters.`;
   if (normalizeWebsite(i.website) === false)
     return "That website address doesn't look right. Try something like example.com.";
+  return null;
+}
+
+/** Returns null when valid, otherwise a user-facing error message. */
+export function validateVendorApplication(i: VendorApplicationInput): string | null {
+  const problem = validateVendorProfile(i);
+  if (problem) return problem;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email.trim()))
+    return "Please enter a valid email address.";
   if (i.password.length < 8) return "Please choose a password with at least 8 characters.";
   if (i.password !== i.confirm) return "The two passwords don't match.";
   return null;

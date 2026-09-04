@@ -15,6 +15,7 @@ import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/date
 import { ageOn } from "@/lib/dob";
 import { MEMBER_NOTE_KINDS, type MemberNoteKind } from "@/lib/db/types";
 import { normalizeEmail, normalizeName } from "@/lib/member-key";
+import { CopyButton } from "@/components/CopyButton";
 
 export const dynamic = "force-dynamic";
 
@@ -285,11 +286,21 @@ export default async function MemberPage({
                   </span>
                 </td>
                 <td className="border border-ink p-2 text-lg">
-                  {r.status === "paid"
-                    ? "Paid"
-                    : r.status === "cancelled"
-                      ? "cancelled"
-                      : `pending (${r.payment_method}${r.etransfer_ref ? ` ${r.etransfer_ref}` : ""})`}
+                  {r.status === "paid" ? (
+                    "Paid"
+                  ) : r.status === "cancelled" ? (
+                    "Cancelled"
+                  ) : (
+                    <>
+                      <span>Pending ({r.payment_method})</span>
+                      {r.etransfer_ref && (
+                        <span className="mt-2 flex flex-col items-start gap-2">
+                          <strong>{r.etransfer_ref}</strong>
+                          <CopyButton value={r.etransfer_ref} label="Copy ref" />
+                        </span>
+                      )}
+                    </>
+                  )}
                 </td>
                 <td className="border border-ink p-2 text-base">
                   {formatTimestampToronto(r.created_at)}

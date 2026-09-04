@@ -14,6 +14,7 @@
  */
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
+import type { RowDataPacket } from "mysql2/promise";
 import { scriptMysql } from "./mysql";
 
 for (const file of [".env.local", ".env"]) {
@@ -62,18 +63,18 @@ const EXPECTED_COLUMNS: { table: string; column: string; migration: string; brea
 async function main() {
   const db = scriptMysql();
 
-  const [tableRows] = await db.query<any[]>(
+  const [tableRows] = await db.query<(RowDataPacket & { TABLE_NAME: string })[]>(
     `SELECT TABLE_NAME FROM information_schema.TABLES
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'dtl\\_%'`
   );
-  const present = new Set(tableRows.map((row: any) => String(row.TABLE_NAME)));
+  const present = new Set(tableRows.map((row) => String(row.TABLE_NAME)));
 
-  const [columnRows] = await db.query<any[]>(
+  const [columnRows] = await db.query<(RowDataPacket & { TABLE_NAME: string; COLUMN_NAME: string })[]>(
     `SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'dtl\\_%'`
   );
   const columns = new Set(
-    columnRows.map((row: any) => `${row.TABLE_NAME}.${row.COLUMN_NAME}`)
+    columnRows.map((row) => `${row.TABLE_NAME}.${row.COLUMN_NAME}`)
   );
 
   const missingTables = EXPECTED.filter((item) => !present.has(item.table));

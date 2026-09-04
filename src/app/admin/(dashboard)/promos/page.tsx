@@ -3,6 +3,7 @@ import { listPromoCodes } from "@/lib/queries/promo-codes";
 import { describePromo } from "@/lib/promo-code";
 import { todayToronto } from "@/lib/dates";
 import { createPromo, togglePromo } from "./actions";
+import { CopyButton } from "@/components/CopyButton";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +122,7 @@ export default async function PromosPage({
                   <tr key={p.id} className="border-b border-ink/15 align-top">
                     <td className="py-2">
                       <strong>{p.code}</strong>
+                      <CopyButton value={p.code} label="Copy code" className="mt-2" />
                       {p.note && <span className="block text-base text-ink/60">{p.note}</span>}
                     </td>
                     <td className="py-2">{describePromo(p)}</td>

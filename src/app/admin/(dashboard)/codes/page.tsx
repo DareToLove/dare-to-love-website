@@ -1,6 +1,7 @@
 import { listDropinCodes } from "@/lib/queries/dropin-codes";
 import { todayToronto } from "@/lib/dates";
 import { addDropinCodeUses, createDropinCode, setDropinCodeActive } from "./actions";
+import { CopyButton } from "@/components/CopyButton";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +81,10 @@ export default async function CodesPage({
           return (
             <li key={c.id} className={`border-2 p-4 ${dead ? "border-ink/40 bg-court/40" : "border-ink"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <strong className="text-xl">{c.code}</strong>
+                <span className="flex flex-wrap items-center gap-2">
+                  <strong className="text-xl">{c.code}</strong>
+                  <CopyButton value={c.code} label="Copy code" />
+                </span>
                 <span className={`font-bold ${dead ? "text-ink/60" : "text-go"}`}>
                   {!c.active
                     ? "Off"
