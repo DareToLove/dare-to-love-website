@@ -5,6 +5,9 @@ import { requireAmbassadorFor } from "@/lib/auth";
 import { getAmbassadorSessions } from "@/lib/queries/ambassadors";
 import { getAllowlist, getSessionAccess } from "@/lib/queries/session-access";
 import { dropInPriceCents, getNightRoster, getSessionNights } from "@/lib/queries/night-roster";
+import { checkinTokenFor, walkinsForNight } from "@/lib/queries/checkin";
+import { qrSvg } from "@/lib/qr";
+import { QrPanel } from "@/components/QrPanel";
 import { NightList } from "@/components/NightList";
 import { buildNightList, nightListHeading, nightListIsOpen } from "@/lib/night-list";
 import { CLUB_EMAIL } from "@/lib/club";
@@ -60,6 +63,7 @@ export default async function AmbassadorSessionPage({
   );
   const selected = nights.find((n) => n.id === date) ?? nights[0] ?? null;
   const roster = selected ? await getNightRoster(sessionId, selected) : [];
+  const walkins = selected ? await walkinsForNight(selected.id) : [];
   const summary = summariseNight(roster);
 
   /**
@@ -76,6 +80,10 @@ export default async function AmbassadorSessionPage({
   const unpaid = unpaidLabel(summary);
 
   const shareLink = access ? `${publicSiteOrigin()}/register/${sessionId}?k=${access.token}` : null;
+  const shareQr = shareLink ? await qrSvg(shareLink) : null;
+  // Every court gets one, private or not: attendance is not a private-group thing.
+  const attendLink = `${publicSiteOrigin()}/attend/${sessionId}?k=${await checkinTokenFor(sessionId)}`;
+  const attendQr = await qrSvg(attendLink);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
@@ -239,10 +247,43 @@ export default async function AmbassadorSessionPage({
                     ))}
                   </ul>
                 )}
+
+                {/* People who scanned the door QR with no booking here. Real
+                    players at an ambassador's court more often than not, and
+                    the ones to collect a drop-in from. */}
+                {walkins.length > 0 && (
+                  <>
+                    <h4 className="mt-6 font-display text-lg uppercase">
+                      Walk-ins ({walkins.length})
+                    </h4>
+                    <ul className="mt-2 divide-y-2 divide-ink/20">
+                      {walkins.map((w) => (
+                        <li key={w.email} className="flex flex-wrap items-baseline gap-x-3 py-2 text-lg">
+                          <span className="font-bold">{w.name}</span>
+                          <span className="text-ink/70">{w.email}</span>
+                          <span className="ml-auto text-ink/70">Scanned in ✓</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </div>
             )}
           </>
         )}
+      </section>
+
+      {/* ------------------------------------------------------------------ *
+          Attendance by QR
+          ------------------------------------------------------------------ */}
+      <section className="mt-12">
+        <h2 className="font-display text-2xl uppercase">Attendance QR code</h2>
+        <p className="mt-2 text-lg">
+          Print this and put it on the door. Anyone who scans it is marked here for that
+          night - members straight away, everyone else after typing a name and email. It
+          only works on a game day, so one printout lasts the season.
+        </p>
+        <QrPanel svg={attendQr} title={`${session.location_name} attendance`} url={attendLink} summary="Show attendance QR code" />
       </section>
 
       {/* ------------------------------------------------------------------ *
@@ -262,6 +303,9 @@ export default async function AmbassadorSessionPage({
               </p>
               {shareLink && <CopyButton value={shareLink} label="Copy link" className="shrink-0" />}
             </div>
+            {shareQr && shareLink && (
+              <QrPanel svg={shareQr} title={`${session.location_name} sign-up`} url={shareLink} />
+            )}
 
             <form action={rotateLink} className="mt-4">
               <input type="hidden" name="sessionId" value={sessionId} />

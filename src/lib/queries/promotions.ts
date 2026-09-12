@@ -81,6 +81,28 @@ export async function livePromotionFor(kind: PriceKind, today: string): Promise<
 }
 
 /**
+ * Every promotion running today, newest first.
+ *
+ * `livePromotionFor` answers "does this purchase earn codes", one kind at a
+ * time, which is the question the payment path asks. A page showing what is on
+ * offer asks the other one - what is running at all - and asking it once beats
+ * a query per package.
+ */
+export async function listLivePromotions(today: string): Promise<Promotion[]> {
+  const rows = await q<Promotion>(
+    `SELECT ${PROMO_COLS}
+       FROM dtl_code_promotions p
+      WHERE active = 1
+        AND (startsAt IS NULL OR startsAt <= ?)
+        AND (endsAt IS NULL OR endsAt >= ?)
+        AND (codesExpireAt IS NULL OR codesExpireAt >= ?)
+      ORDER BY createdAt DESC`,
+    [today, today, today]
+  );
+  return rows.map(toPromotion);
+}
+
+/**
  * What kind of thing a registration bought.
  *
  * The registration row stores the price option it chose, not the kind - so this

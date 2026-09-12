@@ -20,6 +20,13 @@ export interface SessionCardData {
   nextDate: string | null;
   photoUrl: string | null;
   entryNotes: string | null;
+  /**
+   * Whether a full card may offer "Join drop-in list". A public court always
+   * may - drop-ins open when a bundler skips a night. A private court may only
+   * when the club has switched it on: its ambassador decides who plays, and a
+   * button to a page that turns the visitor away is worse than no button.
+   */
+  dropinsOffered: boolean;
 }
 
 const DAY_LABELS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -46,6 +53,9 @@ interface SessionRow {
   loc_photo_url: string | null;
   loc_entry_notes: string | null;
   status: string;
+  /** 1 when a gate row exists for this session - the court belongs to a group. */
+  gated: number;
+  allow_dropins: number | null;
 }
 
 /**
@@ -61,10 +71,12 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
               s.capacity, s.status,
               l.name AS loc_name, l.address AS loc_address, l.city AS loc_city,
               l.lat AS loc_lat, l.lng AS loc_lng, l.defaultCapacity AS loc_default_capacity,
-              l.photoUrl AS loc_photo_url, l.entryNotes AS loc_entry_notes
+              l.photoUrl AS loc_photo_url, l.entryNotes AS loc_entry_notes,
+              (a.id IS NOT NULL) AS gated, a.allowDropins AS allow_dropins
          FROM dtl_sessions s
          JOIN dtl_locations l ON l.id = s.locationId
          JOIN dtl_programs p ON p.id = s.programId
+         LEFT JOIN dtl_session_access a ON a.sessionId = s.id
         WHERE p.slug = ? AND s.active = 1`,
       [slug]
     );
@@ -131,11 +143,14 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
       priceFromCents: priceFrom,
       // A court the club has closed for the season reads as full here, whatever
       // the capacity maths says. Without this the finder card offers a Register
-      // button that lands on a page saying the session is full.
-      spotsLeftNext: s.status === "full" ? 0 : left,
+      // button that lands on a page saying the session is full. A private
+      // group's court is the same to the public: full, never "private" - the
+      // card does not say whose court it is, only that there is no room.
+      spotsLeftNext: s.status === "full" || s.gated ? 0 : left,
       nextDate: next?.play_date ?? null,
       photoUrl: s.loc_photo_url ?? null,
       entryNotes: s.loc_entry_notes ?? null,
+      dropinsOffered: !s.gated || Boolean(s.allow_dropins),
     };
   });
 }

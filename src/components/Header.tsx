@@ -13,6 +13,7 @@ const NAV = [
   { href: "/basketball", label: "Basketball" },
   // SUMMER CAMP PAGE OFF - { href: "/summer-camp", label: "Summer Camp" },
   { href: "/lessons", label: "Lessons" },
+  { href: "/coaches", label: "Coaches" },
   { href: "/events", label: "Events" },
   { href: "/who-we-are", label: "Our Story" },
   { href: "/volunteer", label: "Volunteer" },

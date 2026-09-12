@@ -62,3 +62,26 @@ export function programChip(slug: string, name?: string): ProgramChip {
 
 /** Every known program, for a calendar legend. */
 export const PROGRAM_CHIPS = Object.entries(CHIPS).map(([slug, chip]) => ({ slug, ...chip }));
+
+/**
+ * The "what to bring" line on a confirmation, by sport.
+ *
+ * It said "a paddle if you have one" to everybody, and a basketball parent
+ * read that as somebody else's email. The club lends paddles and racquets;
+ * it does not lend basketballs, and the gym has those anyway.
+ */
+export function whatToBring(programSlug: string): string {
+  switch (programSlug) {
+    case "pickleball":
+      return "indoor court shoes, water, and a paddle if you have one (we have loaners).";
+    case "badminton":
+      return "indoor court shoes, water, and a racquet if you have one (we have loaners).";
+    default:
+      return "indoor court shoes and water.";
+  }
+}
+
+/** PKLball+ lists the club's pickleball courts and nothing else. */
+export function onSisterSite(programSlug: string): boolean {
+  return programSlug === "pickleball";
+}

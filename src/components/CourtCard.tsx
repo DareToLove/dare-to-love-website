@@ -61,20 +61,30 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
             {s.priceFromCents > 0 && <span className="text-base font-normal">+ tax</span>}
           </p>
           <div className="mt-1">
-            <AvailabilityBadge spots={s.spotsLeftNext} openLabel="Open" />
+            <AvailabilityBadge
+              spots={s.spotsLeftNext}
+              openLabel="Open"
+              fullLabel={s.dropinsOffered ? undefined : "Full"}
+            />
           </div>
         </div>
         <div className="relative z-10 shrink-0 text-right">
           {tier === "low" && (
             <p className="mb-1 text-sm font-bold uppercase tracking-wide text-[#8a5a00]">Filling fast</p>
           )}
-          <Button
-            href={`/register/${s.sessionId}`}
-            size="lg"
-            variant={full ? "outline" : "primary"}
-          >
-            {full ? "Join drop-in list" : "Register"}
-          </Button>
+          {full && !s.dropinsOffered ? (
+            /* The page behind the button would only say "full" back. The link
+               on the venue name still opens it for the schedule. */
+            <p className="text-lg font-bold text-ink/70">No drop-ins</p>
+          ) : (
+            <Button
+              href={`/register/${s.sessionId}`}
+              size="lg"
+              variant={full ? "outline" : "primary"}
+            >
+              {full ? "Join drop-in list" : "Register"}
+            </Button>
+          )}
         </div>
       </div>
     </article>

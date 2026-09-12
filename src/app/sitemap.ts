@@ -23,6 +23,7 @@ const ROUTES: { path: string; changeFrequency: MetadataRoute.Sitemap[number]["ch
   { path: "/basketball", changeFrequency: "monthly", priority: 0.8 },
   { path: "/events", changeFrequency: "weekly", priority: 0.8 },
   { path: "/lessons", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/coaches", changeFrequency: "weekly", priority: 0.7 },
   { path: "/group-booking", changeFrequency: "monthly", priority: 0.7 },
   { path: "/faq", changeFrequency: "monthly", priority: 0.7 },
   { path: "/who-we-are", changeFrequency: "yearly", priority: 0.6 },

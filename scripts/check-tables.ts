@@ -12,19 +12,11 @@
  * checked too, for the two tables an ALTER added rather than a CREATE - a
  * present-but-old table is exactly what breaks registration.
  */
-import { existsSync, readFileSync } from "fs";
-import { resolve } from "path";
+import { loadScriptEnv } from "./load-env";
 import type { RowDataPacket } from "mysql2/promise";
 import { scriptMysql } from "./mysql";
 
-for (const file of [".env.local", ".env"]) {
-  const envPath = resolve(process.cwd(), file);
-  if (!existsSync(envPath)) continue;
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (match && !process.env[match[1]]) process.env[match[1]] = match[2];
-  }
-}
+loadScriptEnv();
 
 /** Table, and the migration that creates it, newest work first. */
 const EXPECTED: { table: string; migration: string; breaks: string }[] = [
@@ -43,6 +35,8 @@ const EXPECTED: { table: string; migration: string; breaks: string }[] = [
   { table: "dtl_coach_assignments", migration: "0004_dare_booking_mysql.sql", breaks: "/admin/coaches" },
   { table: "dtl_night_subs", migration: "0038_night_subs.sql", breaks: "the sub link" },
   { table: "dtl_member_sanctions", migration: "0037_member_sanctions.sql", breaks: "bans and warnings" },
+  // Not dtl_memberships, which is PKLball+'s despite the prefix.
+  { table: "dtl_membership_subscriptions", migration: "0026_membership_subscriptions.sql", breaks: "/account once STRIPE_MEMBERSHIP_PRICE_ID is set, and the subscription webhook" },
 ];
 
 /** Columns an ALTER added to a table that already existed. */

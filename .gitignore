@@ -34,6 +34,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...except the template. AGENTS.md and TODO.md both point at it as the list of
+# every key this app needs, and a clone that does not have it makes both wrong.
+# It holds placeholders and public URLs only; nothing here goes in it.
+!.env.example
 
 # vercel
 .vercel

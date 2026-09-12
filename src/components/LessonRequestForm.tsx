@@ -6,10 +6,7 @@ import { Button } from "@/components/Button";
 import { submitLessonRequest } from "@/app/(public)/lessons/actions";
 import { initialLessonState, LESSON_OPTIONS } from "@/lib/lessons";
 import { formatPriceWithHst } from "@/lib/tax";
-
-const inputCls =
-  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
-const labelCls = "block font-bold text-lg mb-1";
+import { inputCls, labelCls, sectionCls, textareaCls } from "@/components/form-styles";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -34,7 +31,7 @@ export function LessonRequestForm({ defaultOptionId }: { defaultOptionId?: strin
   const v = state.values;
 
   return (
-    <form action={formAction} className="mt-6 space-y-5">
+    <form action={formAction} className={`${sectionCls} mt-6 space-y-5`}>
       {state.problems.length > 0 && (
         <div role="alert" className="rounded-lg border-2 border-brand bg-brand-tint px-4 py-3 text-lg">
           <p className="font-bold">
@@ -108,7 +105,7 @@ export function LessonRequestForm({ defaultOptionId }: { defaultOptionId?: strin
         </label>
         <textarea id="notes" name="notes" rows={4} defaultValue={v.notes}
           placeholder="Which nights suit you, who else is in your group, what you want to work on."
-          className="w-full rounded-lg border-2 border-ink bg-white p-3 text-lg" />
+          className={textareaCls} />
       </div>
 
       <SubmitButton />

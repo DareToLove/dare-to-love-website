@@ -117,12 +117,12 @@ function Slots({
         <li key={s.number} className="flex gap-3 text-lg">
           <span className="w-8 shrink-0 text-right font-bold tabular-nums">{s.number}.</span>
           {s.empty ? (
-            <span className="text-ink/50">&mdash; open, needs a sub</span>
+            <span className="text-ink/70">&mdash; open, needs a sub</span>
           ) : (
             <span>
               {s.label}
               {showPaid && s.paid && <span className="font-bold text-go"> &middot; paid</span>}
-              {showPaid && !s.paid && <span className="text-ink/60"> &middot; still to pay</span>}
+              {showPaid && !s.paid && <span className="text-ink/70"> &middot; still to pay</span>}
             </span>
           )}
         </li>

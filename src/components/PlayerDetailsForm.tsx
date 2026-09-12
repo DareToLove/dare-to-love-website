@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import { CityField } from "./CityField";
 import { DobField } from "./DobField";
 import { SkillLevelSelect } from "./SkillLevelSelect";
+import { inputCls, labelCls } from "./form-styles";
 
 /**
  * The details a player saves once on their account.
@@ -42,10 +43,6 @@ export function PlayerDetailsForm({
   const [dob, setDob] = useState(initial.dob);
   const [skillLevel, setSkillLevel] = useState(initial.skillLevel);
   const [city, setCity] = useState(initial.city);
-
-  const inputCls =
-    "w-full min-h-12 border-2 border-ink px-4 text-lg bg-white placeholder:text-ink/50";
-  const labelCls = "block font-bold text-lg mb-1";
 
   return (
     <form action={action} data-clarity-mask="true" className="space-y-6">

@@ -39,16 +39,41 @@ export async function getDateAttendees(sessionDateId: string): Promise<DateAtten
 /**
  * Cancel or restore a night. The target status is explicit rather than a
  * toggle, so a double-tap can't undo what the first tap did.
+ *
+ * A cancellation may carry a reason - snow, a school event, a broken boiler.
+ * It is optional, because the night still has to be cancellable at 6pm from a
+ * phone, but when it is given it goes into the players' email as well as onto
+ * the night, since "why?" is the reply the club gets to every cancellation.
+ *
+ * Restoring clears it. A reason left on a night that is back on would show up
+ * next to a game that is being played.
  */
 export async function setSessionDateStatus(formData: FormData) {
-  await requireRole("admin");
+  const staff = await requireRole("admin");
   const id = String(formData.get("sessionDateId"));
   const status = String(formData.get("status")) === "cancelled" ? "cancelled" : "available";
   const notify = formData.get("notifyPlayers") === "on";
+  // Trimmed to the column's width here rather than truncated by MySQL, which in
+  // non-strict mode would save a silently shortened reason.
+  const reason =
+    status === "cancelled"
+      ? String(formData.get("reason") ?? "").trim().slice(0, 300)
+      : "";
+
+  // Who took the night out and when. Staff are asked both a week later, and
+  // until now the answer was whoever remembered. Cleared by a restore, like the
+  // reason: a name against a night that is back on reads as an accusation.
+  const cancelledBy = status === "cancelled" ? (staff.email ?? "") : "";
+  const cancelledAt = status === "cancelled" ? new Date() : null;
 
   const roster = notify && status === "cancelled" ? await getRosterForSessionDate(id) : null;
 
-  const res = await exec(`UPDATE dtl_session_dates SET status = ? WHERE id = ?`, [status, id]);
+  const res = await exec(
+    `UPDATE dtl_session_dates
+        SET status = ?, cancelReason = ?, cancelledBy = ?, cancelledAt = ?
+      WHERE id = ?`,
+    [status, reason, cancelledBy, cancelledAt, id]
+  );
   if (res.affectedRows > 0 && roster) {
     // A full court is 20+ serial Resend round trips; the night is already
     // cancelled, so staff get their page back and the notices go out after.
@@ -63,7 +88,8 @@ export async function setSessionDateStatus(formData: FormData) {
               player.name.split(" ")[0],
               roster.locationName,
               dateLabel,
-              roster.timeLabel
+              roster.timeLabel,
+              reason
             )
           );
         } catch (e) {

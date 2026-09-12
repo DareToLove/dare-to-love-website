@@ -3,6 +3,7 @@ import { signIn } from "./actions";
 import { Button } from "@/components/Button";
 import { retryMessageFromParam } from "@/lib/rate-limit";
 import { SignInLogo } from "@/components/SignInLogo";
+import { inputCls, labelCls, sectionCls } from "@/components/form-styles";
 
 export const metadata: Metadata = { title: "Partner sign in | DARE to LOVE Sports Club" };
 
@@ -30,16 +31,16 @@ export default async function VendorLoginPage({
             : "Wrong email or password. Please try again."}
         </p>
       )}
-      <form action={signIn} className="space-y-6">
+      <form action={signIn} className={`${sectionCls} space-y-6`}>
         <div>
-          <label htmlFor="email" className="block font-bold text-lg mb-1">Email</label>
+          <label htmlFor="email" className={labelCls}>Email</label>
           <input id="email" name="email" type="email" required autoComplete="email"
-            className="w-full min-h-12 border-2 border-ink px-4 text-lg" />
+            className={inputCls} />
         </div>
         <div>
-          <label htmlFor="password" className="block font-bold text-lg mb-1">Password</label>
+          <label htmlFor="password" className={labelCls}>Password</label>
           <input id="password" name="password" type="password" required autoComplete="current-password"
-            className="w-full min-h-12 border-2 border-ink px-4 text-lg" />
+            className={inputCls} />
         </div>
         <Button type="submit" size="lg" className="w-full">Sign in</Button>
       </form>

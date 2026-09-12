@@ -5,6 +5,7 @@ import { SignInLogo } from "@/components/SignInLogo";
 import { currentPlayer } from "@/lib/auth";
 import { CODE_LENGTH, playerSignInMessage } from "@/lib/player-signin";
 import { sendCode } from "../actions";
+import { inputCls, labelCls, sectionCls } from "@/components/form-styles";
 
 export const metadata: Metadata = { title: "Sign up | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -31,17 +32,17 @@ export default async function PlayerSignupPage({
           {message}
         </p>
       )}
-      <form action={sendCode} data-clarity-mask="true" className="space-y-6">
+      <form action={sendCode} data-clarity-mask="true" className={`${sectionCls} space-y-6`}>
         <input type="hidden" name="source" value="signup" />
         <div>
-          <label htmlFor="email" className="block font-bold text-lg mb-1">Your email</label>
+          <label htmlFor="email" className={labelCls}>Your email</label>
           <input
             id="email"
             name="email"
             type="email"
             required
             autoComplete="email"
-            className="w-full min-h-12 border-2 border-ink px-4 text-lg"
+            className={inputCls}
           />
         </div>
         <Button type="submit" size="lg" className="w-full">Email me a code</Button>

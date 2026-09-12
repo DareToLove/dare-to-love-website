@@ -237,6 +237,7 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
   const gate = await assertGateAllows(input.sessionId, {
     presented: isGateToken(input.gateToken) ? input.gateToken : null,
     email: input.email,
+    priceKind: priceOption.kind,
   });
   if (!gate.allowed) {
     await recordSecurityEvent("gate.rejected", {
@@ -247,7 +248,7 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
     return {
       ok: false,
       error:
-        "This court is booked by a private group. Please use the sign-up link your organiser sent you.",
+        "This session is full. If you play here with a group, please use the sign-up link your organiser sent you.",
     };
   }
 

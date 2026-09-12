@@ -5,6 +5,7 @@ import { SignInLogo } from "@/components/SignInLogo";
 import { currentPlayer } from "@/lib/auth";
 import { CODE_LENGTH, playerSignInMessage } from "@/lib/player-signin";
 import { sendCode, verifyCode } from "../actions";
+import { inputCls, labelCls, sectionCls } from "@/components/form-styles";
 
 export const metadata: Metadata = {
   title: "Enter your code | DARE to LOVE Sports Club",
@@ -66,10 +67,10 @@ export default async function VerifyCodePage({
         </p>
       )}
 
-      <form action={verifyCode} data-clarity-mask="true" className="space-y-6">
+      <form action={verifyCode} data-clarity-mask="true" className={`${sectionCls} space-y-6`}>
         <input type="hidden" name="email" value={address} />
         <div>
-          <label htmlFor="code" className="block font-bold text-lg mb-1">
+          <label htmlFor="code" className={labelCls}>
             {CODE_LENGTH}-digit code
           </label>
           <input
@@ -82,7 +83,7 @@ export default async function VerifyCodePage({
             autoComplete="one-time-code"
             maxLength={CODE_LENGTH + 2}
             placeholder="12345678"
-            className="w-full min-h-12 border-2 border-ink px-4 text-2xl tracking-[0.4em]"
+            className={`${inputCls} text-2xl tracking-[0.4em]`}
           />
         </div>
         <Button type="submit" size="lg" className="w-full">

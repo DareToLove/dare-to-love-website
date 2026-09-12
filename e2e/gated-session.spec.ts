@@ -63,18 +63,18 @@ test("a gated court opens for the group's link and for nobody else", async ({ pa
   // Without the link: the notice, and no form. Signed in as an admin here,
   // which is the point - the gate is about the link, not about privilege.
   await page.goto(barePath);
-  await expect(page.getByText(/booked by a private group/i)).toBeVisible();
+  await expect(page.getByText(/full for the season/i)).toBeVisible();
   await expect(page.getByRole("button", { name: PAYMENT_BUTTONS })).toHaveCount(0);
 
   // A wrong token of the right shape is refused the same way, so the check is
   // the value and not merely the presence of a parameter.
   await page.goto(`${barePath}?k=${"0".repeat(64)}`);
-  await expect(page.getByText(/booked by a private group/i)).toBeVisible();
+  await expect(page.getByText(/full for the season/i)).toBeVisible();
   await expect(page.getByRole("button", { name: PAYMENT_BUTTONS })).toHaveCount(0);
 
   // With the link: the ordinary registration page.
   await page.goto(sharePath);
-  await expect(page.getByText(/booked by/i)).toHaveCount(0);
+  await expect(page.getByText(/full for the season/i)).toHaveCount(0);
   await expect(page.getByRole("button", { name: PAYMENT_BUTTONS }).first()).toBeVisible();
 
   // Put it back, so the suite leaves the schedule as it found it. Straight to

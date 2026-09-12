@@ -5,6 +5,7 @@ import {
   canClaimBundlerLesson,
   LESSON_OPTIONS,
   lessonOption,
+  lessonValue,
   PAID_LESSON_OPTIONS,
   perLessonCents,
   validateLessonExpiry,
@@ -129,5 +130,45 @@ describe("validateLessonRequest", () => {
     expect(validateLessonRequest({ ...good, notes: "x".repeat(2001) })).toEqual([
       "Keep the note under 2000 characters.",
     ]);
+  });
+});
+
+describe("lessonValue", () => {
+  const option = (id: string) => lessonOption(id)!;
+
+  it("measures a package against the same number of single lessons", () => {
+    // Six lessons in a group of eight is $140; six singles is 6 x $39 = $234.
+    expect(lessonValue(option("group8-6"))).toEqual({
+      perLessonCents: 2_333,
+      anchorCents: 23_400,
+      savingCents: 9_400,
+    });
+  });
+
+  it("saves more the bigger the group, which is the point of showing it", () => {
+    const four = lessonValue(option("group4-6")).savingCents!;
+    const six = lessonValue(option("group6-6")).savingCents!;
+    const eight = lessonValue(option("group8-6")).savingCents!;
+    expect(four).toBeLessThan(six);
+    expect(six).toBeLessThan(eight);
+  });
+
+  it("does not put a saving on a single lesson", () => {
+    expect(lessonValue(option("group4-dropin"))).toEqual({
+      perLessonCents: 3_900,
+      anchorCents: null,
+      savingCents: null,
+    });
+  });
+
+  it("does not compare one-to-one coaching with a group lesson", () => {
+    // A different product, not a dearer version of the same one.
+    expect(lessonValue(option("private-hour")).savingCents).toBeNull();
+  });
+
+  it("stays quiet about a package that costs more than the singles", () => {
+    expect(
+      lessonValue({ ...option("group4-6"), priceCents: 30_000 }).savingCents
+    ).toBeNull();
   });
 });

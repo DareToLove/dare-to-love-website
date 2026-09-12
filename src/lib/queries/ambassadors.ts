@@ -25,6 +25,15 @@ export interface AmbassadorAssignment {
   session_id: string;
   email: string;
   name: string;
+  /**
+   * What this person is on this court - "Court captain", "Group organiser",
+   * "School contact". Kept apart from `name` so a list can print both, and
+   * empty whenever nobody has been given one, which is most of them.
+   *
+   * Per assignment rather than per person: somebody can be the captain of one
+   * court and simply a helper on another.
+   */
+  title: string;
   user_id: string | null;
   created_at: string;
 }
@@ -34,11 +43,12 @@ interface RawAssignment {
   session_id: number;
   email: string;
   name: string;
+  title: string;
   user_id: string | null;
   created_at: string;
 }
 
-const SELECT_ASSIGNMENT = `SELECT id, sessionId AS session_id, email, name,
+const SELECT_ASSIGNMENT = `SELECT id, sessionId AS session_id, email, name, title,
                                   supabaseUserId AS user_id, createdAt AS created_at
                              FROM dtl_session_ambassadors`;
 
@@ -48,6 +58,7 @@ function toAssignment(raw: RawAssignment): AmbassadorAssignment {
     session_id: String(raw.session_id),
     email: raw.email,
     name: raw.name,
+    title: raw.title,
     user_id: raw.user_id,
     created_at: raw.created_at,
   };
@@ -142,22 +153,22 @@ export async function getAllAmbassadors(): Promise<AmbassadorAssignment[]> {
  * Names an ambassador for a session.
  *
  * Idempotent on (session, address): naming the same person twice updates the
- * name they are listed under rather than failing, because the second attempt is
- * almost always somebody fixing a typo in the first.
+ * name and title they are listed under rather than failing, because the second
+ * attempt is almost always somebody fixing a typo in the first.
  *
  * This does not create their account. An administrator makes that separately,
  * with `profiles.role = 'ambassador'`; the two meet at their first sign-in.
  */
 export async function addAmbassador(
   sessionId: string,
-  { email, name }: { email: string; name: string }
+  { email, name, title = "" }: { email: string; name: string; title?: string }
 ): Promise<void> {
   const normalized = normalizeEmail(email);
   if (!normalized) return;
   await exec(
-    `INSERT INTO dtl_session_ambassadors (sessionId, email, name) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE name = VALUES(name)`,
-    [sessionId, normalized, name.trim().slice(0, 200)]
+    `INSERT INTO dtl_session_ambassadors (sessionId, email, name, title) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE name = VALUES(name), title = VALUES(title)`,
+    [sessionId, normalized, name.trim().slice(0, 200), title.trim().slice(0, 120)]
   );
 }
 

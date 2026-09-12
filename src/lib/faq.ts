@@ -33,7 +33,7 @@ export const FAQS: FaqEntry[] = [
   {
     question: "Why is there a card processing fee?",
     answer:
-      "Card payments carry a processing fee, capped at 2.4% and shown before you pay. Paying by e-transfer avoids it. The fee is charged before HST because the fee is itself taxable.",
+      "Card payments carry a processing fee, capped at 2.4% and shown before you pay. Paying by e-transfer avoids it. The fee is charged before HST because the fee itself is taxable.",
   },
   {
     question: "Can I get a refund if I cannot make it?",

@@ -110,6 +110,17 @@ textarea {
   outline-offset: 2px;
 }
 
+/* In-page links - the registration form's "go and fix this" links, the mobile
+   "continue to payment" bar, "sign up" on the volunteer page - teleport by
+   default, and the page that lands looks like a different page. Animating the
+   trip shows which way it moved. Off for anyone who has asked for less motion,
+   which is why it is not simply set on html. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -130,6 +141,23 @@ textarea {
   footer,
   .no-print {
     display: none !important;
+  }
+
+  /* A QR poster prints on its own: with a code panel open, everything else on
+     the page goes. visibility rather than display so the sheet keeps its box.
+     ponytail: two panels open at once print on top of each other; close one. */
+  body:has(.qr-panel[open]) * {
+    visibility: hidden;
+  }
+  body:has(.qr-panel[open]) .qr-sheet,
+  body:has(.qr-panel[open]) .qr-sheet * {
+    visibility: visible;
+  }
+  body:has(.qr-panel[open]) .qr-sheet {
+    position: fixed;
+    inset: 0;
+    padding: 3rem;
+    text-align: center;
   }
 
   /* Printed reports go to the club's board and to grant funders, so they have

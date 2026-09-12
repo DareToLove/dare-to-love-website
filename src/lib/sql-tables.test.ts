@@ -121,16 +121,25 @@ describe("this repo only touches its own tables", () => {
 
   function sourceFiles(dir: string): string[] {
     const entries: string[] = [];
-    for (const entry of readdirSync(dir)) {
-      if (SKIP_DIRS.has(entry)) continue;
-      const full = path.join(dir, entry);
-      if (statSync(full).isDirectory()) entries.push(...sourceFiles(full));
-      else if (/\.(ts|tsx)$/.test(entry) && !/\.test\.tsx?$/.test(entry)) entries.push(full);
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory() || (entry.isSymbolicLink() && statSync(full).isDirectory())) {
+        entries.push(...sourceFiles(full));
+      } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+        entries.push(full);
+      }
     }
     return entries;
   }
 
   const files = SCANNED.flatMap((dir) => sourceFiles(path.join(ROOT, dir)));
+  // Both assertions inspect the same source snapshot, avoiding a second read
+  // and SQL extraction of every file during the boundary check.
+  const sources = files.map((file) => ({
+    relative: path.relative(ROOT, file).replace(/\\/g, "/"),
+    statements: extractSqlStrings(readFileSync(file, "utf8")),
+  }));
 
   it("scans a meaningful number of files", () => {
     // A broken walk would make every assertion below vacuously true.
@@ -140,7 +149,7 @@ describe("this repo only touches its own tables", () => {
   it("actually finds this repo's SQL and the tables in it", () => {
     // Likewise: if extraction silently stopped working, the guard below would
     // pass by finding nothing at all rather than by finding nothing wrong.
-    const statements = files.flatMap((file) => extractSqlStrings(readFileSync(file, "utf8")));
+    const statements = sources.flatMap((source) => source.statements);
     const tables = new Set(statements.flatMap((sql) => tablesReferenced(sql).map((t) => t.name)));
 
     expect(statements.length).toBeGreaterThan(50);
@@ -151,9 +160,7 @@ describe("this repo only touches its own tables", () => {
   it("names no table belonging to PKLball+", () => {
     const offences: string[] = [];
 
-    for (const file of files) {
-      const relative = path.relative(ROOT, file).replace(/\\/g, "/");
-      const statements = extractSqlStrings(readFileSync(file, "utf8"));
+    for (const { relative, statements } of sources) {
       for (const table of statements.flatMap((sql) => foreignTables(sql))) {
         if (table.dynamic) {
           if (!ALLOWED_DYNAMIC.has(relative)) {

@@ -1,12 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { gateVerdict, isGateToken, type GateAccess } from "./session-gate";
+import { dropinsOpenToPublic, gateVerdict, isGateToken, type GateAccess } from "./session-gate";
 
 const TOKEN = "a".repeat(64);
 const OTHER = "b".repeat(64);
 
 function access(overrides: Partial<GateAccess> = {}): GateAccess {
-  return { token: TOKEN, require_sign_in: false, require_allowlist: false, ...overrides };
+  return {
+    token: TOKEN,
+    require_sign_in: false,
+    require_allowlist: false,
+    allow_dropins: false,
+    ...overrides,
+  };
 }
+
+describe("dropinsOpenToPublic", () => {
+  it("lets a visitor with no link buy a night only when the club switched drop-ins on", () => {
+    expect(dropinsOpenToPublic(access({ allow_dropins: true }), "needs_token")).toBe(true);
+    expect(dropinsOpenToPublic(access(), "needs_token")).toBe(false);
+    expect(dropinsOpenToPublic(null, "open")).toBe(false);
+  });
+
+  it("never downgrades a group member who failed a later check", () => {
+    // They hold the link; what they are missing is an account or a place on
+    // the allow list, and the notice for that is the right answer.
+    expect(dropinsOpenToPublic(access({ allow_dropins: true }), "needs_signin")).toBe(false);
+    expect(dropinsOpenToPublic(access({ allow_dropins: true }), "not_allowed")).toBe(false);
+  });
+});
 
 describe("gateVerdict", () => {
   it("opens a session that has no access row", () => {

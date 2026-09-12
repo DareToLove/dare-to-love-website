@@ -5,7 +5,7 @@ type Variant = "primary" | "outline" | "ghost" | "dark" | "soft";
 type Size = "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-bold border-2 transition-all " +
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-bold border-2 transition-all " +
   "focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
 
 const variants: Record<Variant, string> = {

@@ -13,10 +13,7 @@ import {
 } from "@/lib/group-booking";
 import { formatPriceWithHst, formatTotalWithHst } from "@/lib/tax";
 import { formatMoney } from "@/lib/money";
-
-const inputCls =
-  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
-const labelCls = "block font-bold text-lg mb-1";
+import { inputCls, labelCls, sectionCls, textareaCls } from "@/components/form-styles";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -53,7 +50,7 @@ export function GroupBookingForm({ sessions }: { sessions: GroupSessionOption[] 
   const quote = groupQuote(people);
 
   return (
-    <form action={formAction} className="mt-6 space-y-5">
+    <form action={formAction} className={`${sectionCls} mt-6 space-y-5`}>
       {state.problems.length > 0 && (
         <div role="alert" className="rounded-lg border-2 border-brand bg-brand-tint px-4 py-3 text-lg">
           <p className="font-bold">
@@ -167,7 +164,7 @@ export function GroupBookingForm({ sessions }: { sessions: GroupSessionOption[] 
           Anything else (optional)
         </label>
         <textarea id="notes" name="notes" rows={3} defaultValue={v.notes}
-          className="w-full rounded-lg border-2 border-ink bg-white p-3 text-lg" />
+          className={textareaCls} />
       </div>
 
       <SubmitButton />

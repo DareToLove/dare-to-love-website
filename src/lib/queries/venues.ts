@@ -1,9 +1,10 @@
 import "server-only";
 import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
-import { q, withTransaction } from "@/lib/db/mysql";
+import { one, q, withTransaction } from "@/lib/db/mysql";
 import { mergeNights, seasonDates } from "@/lib/venue-dates";
 import { seasonPriceLabel } from "@/lib/season-label";
 import { validateNewVenue, type NewVenueInput } from "@/lib/venue-validate";
+import { confirmsVenueDelete, venueDeletePhrase } from "@/lib/venue-delete";
 
 export type { NewVenueInput };
 
@@ -161,4 +162,107 @@ export async function listPrograms(): Promise<{ slug: string; name: string }[]> 
   return q<{ slug: string; name: string }>(
     `SELECT slug, name FROM dtl_programs WHERE active = 1 ORDER BY name`
   );
+}
+
+export type DeleteVenueResult =
+  | { ok: true; venueName: string; nights: number }
+  | { ok: false; error: string };
+
+/**
+ * Removing a venue from the schedule outright.
+ *
+ * Distinct from cancelling, which is what staff do to a night that is not being
+ * played: a cancelled night stays on the calendar and keeps its roster. This is
+ * for the other case - a court entered by mistake, a gym that fell through
+ * before anyone registered, a duplicate of one already on the site - where
+ * leaving it there and crossed out is worse than it never having existed.
+ *
+ * Two guards, both here rather than in the button:
+ *
+ * 1. The typed phrase, checked again server-side. `confirmsVenueDelete` is the
+ *    same function the dialog uses to enable its button, so the two cannot
+ *    disagree about what counts as confirmation.
+ * 2. Registrations. `dtl_registrations.sessionId` is the one foreign key to
+ *    `dtl_sessions` with no `ON DELETE CASCADE`, so InnoDB would refuse this
+ *    anyway - but it would refuse with ER_ROW_IS_REFERENCED_2 half-way through
+ *    the transaction. Counting first turns that into a sentence naming the
+ *    number of people who have bought this court.
+ *
+ * Everything else that hangs off the session - prices, play dates, the access
+ * gate and its allow list, the ambassadors, seat holds, RSVPs, attendance,
+ * coach assignments - cascades from this one DELETE.
+ *
+ * The location row goes too, but only when nothing else is using it: two sports
+ * out of the same school are two sessions on one `dtl_locations` row, and
+ * deleting the Tuesday pickleball must not take the Thursday basketball's
+ * address with it.
+ */
+export async function deleteVenue(
+  sessionId: string,
+  typedConfirmation: string
+): Promise<DeleteVenueResult> {
+  const session = await one<{ location_id: number; venue_name: string }>(
+    `SELECT s.locationId AS location_id, l.name AS venue_name
+       FROM dtl_sessions s
+       JOIN dtl_locations l ON l.id = s.locationId
+      WHERE s.id = ?`,
+    [sessionId]
+  );
+  if (!session) return { ok: false, error: "That venue is no longer on the schedule." };
+
+  if (!confirmsVenueDelete(typedConfirmation, session.venue_name)) {
+    return {
+      ok: false,
+      error: `Nothing was deleted. To delete this venue, type "${venueDeletePhrase(
+        session.venue_name
+      )}" exactly.`,
+    };
+  }
+
+  const booked = await one<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM dtl_registrations WHERE sessionId = ?`,
+    [sessionId]
+  );
+  const count = booked?.c ?? 0;
+  if (count > 0) {
+    return {
+      ok: false,
+      error:
+        `${count} ${count === 1 ? "person has" : "people have"} registered for ` +
+        `${session.venue_name}, so it cannot be deleted. Cancel its nights instead - ` +
+        `that keeps the bookings and tells the players.`,
+    };
+  }
+
+  // Counted before the delete, only so the confirmation can say how much went.
+  const dates = await one<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM dtl_session_dates WHERE sessionId = ?`,
+    [sessionId]
+  );
+  const nights = dates?.c ?? 0;
+
+  try {
+    return await withTransaction(async (conn: PoolConnection) => {
+      await conn.query(`DELETE FROM dtl_sessions WHERE id = ?`, [sessionId]);
+
+      // Only when this was the last session at that address. Checked inside the
+      // transaction, after the session is gone, so a second sport added at the
+      // same school mid-delete is still counted.
+      await conn.query(
+        `DELETE FROM dtl_locations
+          WHERE id = ? AND NOT EXISTS (
+            SELECT 1 FROM dtl_sessions WHERE locationId = ?
+          )`,
+        [session.location_id, session.location_id]
+      );
+
+      return { ok: true as const, venueName: session.venue_name, nights };
+    });
+  } catch (e) {
+    console.error("deleteVenue failed", e);
+    return {
+      ok: false,
+      error: "Something went wrong deleting that venue. Nothing was removed.",
+    };
+  }
 }

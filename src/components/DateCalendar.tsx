@@ -71,7 +71,7 @@ export function DateCalendar({
 
       <div role="group" aria-label={m.label} className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAY_HEADERS.map((w) => (
-          <span key={w} aria-hidden="true" className="text-sm font-bold text-ink/50">
+          <span key={w} aria-hidden="true" className="text-sm font-bold text-ink/70">
             {w}
           </span>
         ))}
@@ -94,7 +94,9 @@ export function DateCalendar({
             `${formatDateLong(tile.date)}, ${tile.timeLabel ?? timeLabel}` +
             (tile.dinkAndDash ? ", Dink & Dash tournament night" : "") +
             (!tile.available
-              ? `, ${tile.unavailableReason === "cancelled" ? "cancelled" : "full"}`
+              ? tile.unavailableReason === "cancelled"
+                ? `, cancelled${tile.cancelReason ? ` - ${tile.cancelReason}` : ""}`
+                : ", full"
               : tile.spotsLeft <= 5
                 ? `, ${tile.spotsLeft} spots left`
                 : "");

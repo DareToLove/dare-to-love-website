@@ -157,7 +157,7 @@ export function LocationFinder({
           <div className="relative w-full">
             <Icon
               name="search"
-              className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink/50"
+              className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink/70"
             />
             <input
               id="court-search"
@@ -166,7 +166,7 @@ export function LocationFinder({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search by ${itemLabel} or city`}
-              className="min-h-12 w-full border-2 border-ink bg-white pl-11 pr-4 text-lg placeholder:text-ink/50"
+              className="min-h-12 w-full border-2 border-ink bg-white pl-11 pr-4 text-lg placeholder:text-ink/65"
             />
           </div>
           {query !== "" && (

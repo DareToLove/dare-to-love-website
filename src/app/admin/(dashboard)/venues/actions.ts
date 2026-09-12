@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { createVenue } from "@/lib/queries/venues";
+import { createVenue, deleteVenue } from "@/lib/queries/venues";
 import type { NewVenueInput } from "@/lib/venue-validate";
 import type { ExtraNight } from "@/lib/venue-dates";
 
@@ -74,4 +74,42 @@ export async function addVenue(formData: FormData) {
   revalidatePath("/pickleball");
   revalidatePath("/basketball");
   redirect(`/admin/calendar?added=${result.nights}`);
+}
+
+/**
+ * Deletes a venue outright - the location, its season, its prices and every
+ * play date - once the admin has typed the confirmation phrase.
+ *
+ * Separate from cancelling on purpose, and the two must not be reachable by the
+ * same reflex: cancelling a night is the everyday control on the calendar
+ * square, and this is a phrase typed into a dialog. `deleteVenue` re-checks the
+ * phrase and refuses outright if anybody has registered - see
+ * src/lib/queries/venues.ts.
+ */
+export async function removeVenue(formData: FormData) {
+  await requireRole("admin");
+  const sessionId = String(formData.get("sessionId") ?? "").trim();
+  const typed = String(formData.get("confirmation") ?? "");
+  if (!sessionId) return;
+
+  const result = await deleteVenue(sessionId, typed);
+  if (!result.ok) {
+    // Back to the court that was being deleted, which still exists to go back to.
+    redirect(
+      `/admin/calendar?session=${encodeURIComponent(sessionId)}&error=${encodeURIComponent(
+        result.error
+      )}`
+    );
+  }
+
+  // The same pages addVenue revalidates: a deleted court has to leave the
+  // public schedule as promptly as a new one arrives on it.
+  revalidatePath("/admin/calendar");
+  revalidatePath("/admin/ambassadors");
+  revalidatePath("/pickleball/schedule");
+  revalidatePath("/pickleball");
+  revalidatePath("/basketball");
+  redirect(
+    `/admin/calendar?deleted=${encodeURIComponent(result.venueName)}&nights=${result.nights}`
+  );
 }

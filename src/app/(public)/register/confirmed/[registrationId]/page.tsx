@@ -10,6 +10,7 @@ import { Button } from "@/components/Button";
 import { CopyButton } from "@/components/CopyButton";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { SisterSiteNote } from "@/components/SisterSiteNote";
+import { onSisterSite, whatToBring } from "@/lib/programs";
 
 export const metadata: Metadata = {
   title: "Registration confirmed | DARE to LOVE Sports Club",
@@ -51,7 +52,7 @@ export default async function ConfirmedPage({
       </h1>
 
       <div className="mt-8 border-2 border-ink p-6 text-lg space-y-2">
-        <p className="font-bold text-xl">{summary.locationName}</p>
+        <p className="font-bold text-xl">{summary.locationName} · {summary.programName}</p>
         <p>{summary.dayLabel} · {summary.timeLabel}</p>
         <p>{summary.address}{summary.entryNotes ? ` · ${summary.entryNotes}` : ""}</p>
         <p>Package: {summary.packageLabel}, {money}</p>
@@ -88,10 +89,10 @@ export default async function ConfirmedPage({
       )}
 
       <div className="mt-8 text-lg space-y-2">
-        <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one (we have loaners).</p>
+        <p><strong>What to bring:</strong> {whatToBring(summary.programSlug)}</p>
       </div>
 
-      <SisterSiteNote className="mt-8" newTab={false} />
+      {onSisterSite(summary.programSlug) && <SisterSiteNote className="mt-8" newTab={false} />}
 
       <div className="mt-10">
         <Button href="/" variant="outline" size="lg">Back to home</Button>

@@ -11,10 +11,7 @@ import {
   NAME_MAX,
   initialContactState,
 } from "@/lib/contact-inquiry";
-
-const inputCls =
-  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
-const labelCls = "block font-bold text-lg mb-1";
+import { inputCls, labelCls, textareaCls } from "@/components/form-styles";
 
 /**
  * The submit button, split out only so it can read useFormStatus - that hook
@@ -146,7 +143,7 @@ export function ContactForm() {
           maxLength={MESSAGE_MAX}
           defaultValue={v.message}
           placeholder="Tell us which program or location you're asking about."
-          className={`${inputCls} min-h-40 py-3 leading-relaxed`}
+          className={`${textareaCls} min-h-40 leading-relaxed`}
         />
       </div>
 

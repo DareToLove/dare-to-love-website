@@ -149,7 +149,12 @@ export default async function AdminAmbassadorsPage({
                       {runBy.length === 0 ? (
                         <span className="text-ink/70">Nobody</span>
                       ) : (
-                        runBy.map((a) => a.name || a.email).join(", ")
+                        runBy.map((a) => (
+                          <span key={a.id} className="block">
+                            {a.name || a.email}
+                            {a.title && <span className="text-ink/70"> - {a.title}</span>}
+                          </span>
+                        ))
                       )}
                     </td>
                   </tr>
@@ -257,6 +262,18 @@ export default async function AdminAmbassadorsPage({
               />
               <span>Only the addresses on the allow list below can sign up.</span>
             </label>
+            <label className="flex items-start gap-3 text-lg">
+              <input
+                type="checkbox"
+                name="allowDropins"
+                defaultChecked={gate.allow_dropins}
+                className="mt-1 h-6 w-6"
+              />
+              <span>
+                Offer drop-ins to the public. Off, this court shows as full on the finder with
+                no drop-in button.
+              </span>
+            </label>
             <Button type="submit" variant="outline">
               Save checks
             </Button>
@@ -346,6 +363,11 @@ export default async function AdminAmbassadorsPage({
 
       <section className="mt-8">
         <h2 className="font-display text-2xl uppercase">Run by</h2>
+        <p className="mt-2 max-w-2xl text-lg">
+          The title is what this person is on this court - court captain, group organiser,
+          school contact. It is optional, and it belongs to the assignment rather than to
+          the person, so somebody can be the captain of one court and a helper on another.
+        </p>
         {runBy.length === 0 ? (
           <p className="mt-3 text-lg text-ink/70">Nobody assigned.</p>
         ) : (
@@ -368,6 +390,19 @@ export default async function AdminAmbassadorsPage({
                         name="name"
                         defaultValue={a.name}
                         maxLength={200}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`title-${a.id}`} className={labelCls}>
+                        Title
+                      </label>
+                      <input
+                        id={`title-${a.id}`}
+                        name="title"
+                        defaultValue={a.title}
+                        maxLength={120}
+                        placeholder="e.g. Court captain"
                         className={inputCls}
                       />
                     </div>
@@ -414,6 +449,18 @@ export default async function AdminAmbassadorsPage({
               Name
             </label>
             <input id="new-name" name="name" className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="new-title" className={labelCls}>
+              Title
+            </label>
+            <input
+              id="new-title"
+              name="title"
+              maxLength={120}
+              placeholder="e.g. Court captain"
+              className={inputCls}
+            />
           </div>
           <div>
             <label htmlFor="new-email" className={labelCls}>

@@ -1,15 +1,20 @@
 import { PageHero } from "@/components/PageHero";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { pageMetadata } from "@/lib/seo";
-import { LESSON_OPTIONS, PAID_LESSON_OPTIONS, perLessonCents } from "@/lib/lessons";
-import { formatPriceWithHst } from "@/lib/tax";
+import { LESSON_OPTIONS, PAID_LESSON_OPTIONS, lessonValue } from "@/lib/lessons";
+import { formatTotalWithHst } from "@/lib/tax";
 import { formatMoney } from "@/lib/money";
 import { LessonRequestForm } from "@/components/LessonRequestForm";
+import { PriceCard } from "@/components/PriceCard";
+import { Icon } from "@/components/Icon";
+import { listLivePromotions } from "@/lib/queries/promotions";
+import { promotionOffer } from "@/lib/promotions";
+import { formatDateLong, todayToronto } from "@/lib/dates";
 
 export const metadata = pageMetadata({
   title: "Lessons",
   description:
-    "Pickleball lessons in Mississauga, Brampton and Bolton: $75 an hour one to one, group lessons from $39, and six-lesson packages from $140 a person.",
+    "Pickleball lessons in Mississauga, Brampton and Bolton: $75 a lesson one to one, group lessons from $39, and six-lesson packages from $140 a person.",
   path: "/lessons",
   image: "/og/pickleball.jpg",
   imageAlt: "A coach teaching a pickleball lesson on an indoor court",
@@ -20,11 +25,45 @@ export const dynamic = "force-dynamic";
  * What a lesson costs, and how to ask for one.
  *
  * Every price is per person and pre-tax, the way the club quotes them, with the
- * with-tax figure beside it because that is what somebody actually sends. The
- * per-lesson column is there to make the group packages make sense: eight
- * people at $140 is $23.33 a lesson against $33.33 in a group of four, and that
- * gap is the reason to fill the group.
+ * with-tax figure beside it because that is what somebody actually sends.
+ *
+ * The five options were one table, and the table was the problem: a $39 single
+ * lesson sat in the same column as a $200 package of six, so the cheapest-
+ * looking row was the dearest way to take six lessons. They are split here into
+ * what they actually are - lessons bought one at a time, and packages of six -
+ * and each package says what the same six lessons would cost singly. Eight
+ * people at $140 is $23.33 a lesson against $39 one at a time, and that gap is
+ * the reason to fill the group, but only if somebody reads it without doing
+ * arithmetic first.
  */
+/**
+ * The one card that gets the badge: the biggest saving on the list.
+ *
+ * Named rather than computed. Which option the club wants pushed is theirs to
+ * decide, and a badge that moves on its own the next time a price is edited is
+ * a badge nobody chose.
+ */
+const BEST_VALUE_ID = "group8-6";
+
+/**
+ * The two things being sold, kept apart.
+ *
+ * Six lessons and one lesson are not two points on the same scale, and putting
+ * them in one list is what made the old table read as though $39 undercut $140.
+ */
+const LESSON_GROUPS = [
+  {
+    heading: "One lesson at a time",
+    blurb: "Book a single lesson, on its own.",
+    options: PAID_LESSON_OPTIONS.filter((option) => option.lessons === 1),
+  },
+  {
+    heading: "Packages of six",
+    blurb: "Six lessons, paid for together. The bigger the group, the less each person pays.",
+    options: PAID_LESSON_OPTIONS.filter((option) => option.lessons > 1),
+  },
+];
+
 export default async function LessonsPage({
   searchParams,
 }: {
@@ -32,6 +71,14 @@ export default async function LessonsPage({
 }) {
   const { sent } = await searchParams;
   const freeLesson = LESSON_OPTIONS.find((option) => option.format === "bundler-free")!;
+
+  // What a bundler gets besides the lesson. Read live rather than written into
+  // the copy: a campaign the club ends, or edits to four codes, changes this
+  // paragraph the moment it is saved, and a page promising codes that are no
+  // longer minted is a promise somebody will hold the club to.
+  const bundlerPromotions = (await listLivePromotions(todayToronto())).filter(
+    (promo) => promo.trigger_kind === "season" || promo.trigger_kind === "session"
+  );
 
   return (
     <>
@@ -56,43 +103,78 @@ export default async function LessonsPage({
             </p>
           )}
 
-          <div className="overflow-x-auto rounded-xl border-2 border-ink bg-white">
-            <table className="w-full text-lg">
-              <caption className="sr-only">Lesson prices, per person, before tax</caption>
-              <thead>
-                <tr className="border-b-2 border-ink text-left">
-                  <th className="p-3">Lesson</th>
-                  <th className="p-3">Price each</th>
-                  <th className="p-3">Per lesson</th>
-                  <th className="p-3">What you get</th>
-                </tr>
-              </thead>
-              <tbody>
-                {PAID_LESSON_OPTIONS.map((option) => (
-                  <tr key={option.id} className="border-b border-ink/15 last:border-b-0">
-                    <td className="p-3 font-bold">{option.label}</td>
-                    <td className="p-3">{formatPriceWithHst(option.priceCents)}</td>
-                    <td className="p-3">
-                      {option.lessons > 1 ? formatMoney(perLessonCents(option)) : "-"}
-                    </td>
-                    <td className="p-3">{option.includes}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {LESSON_GROUPS.map((group) => (
+            <section key={group.heading} className="mb-10 last:mb-0">
+              <h2 className="font-display text-2xl uppercase">{group.heading}</h2>
+              <p className="mt-1 mb-6 text-lg text-ink/70">{group.blurb}</p>
+              <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {group.options.map((option) => {
+                  const value = lessonValue(option);
+                  return (
+                    <PriceCard
+                      key={option.id}
+                      name={option.label}
+                      meta={option.groupSize ? `${option.groupSize} players` : "Just you and the coach"}
+                      badge={option.id === BEST_VALUE_ID ? "Best value" : null}
+                      price={formatMoney(option.priceCents)}
+                      priceNote="per person + HST"
+                      anchor={
+                        value.anchorCents
+                          ? `${formatMoney(value.anchorCents)} as ${option.lessons} single lessons`
+                          : null
+                      }
+                      saving={
+                        value.savingCents ? `Save ${formatMoney(value.savingCents)} a person` : null
+                      }
+                      features={[
+                        option.includes,
+                        ...(option.lessons > 1
+                          ? [`${formatMoney(value.perLessonCents)} a lesson`]
+                          : []),
+                        `${formatTotalWithHst(option.priceCents)} with tax`,
+                      ]}
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
 
           <p className="mt-3 text-lg">
-            Prices are per person. One to one is $75 an hour, which is a 45&ndash;60 minute lesson
-            and 45&ndash;60 minutes of play.
+            One to one is $75 a lesson: a 45&ndash;60 minute lesson and 45&ndash;60 minutes of play.
           </p>
 
-          <div className="mt-8 rounded-xl border-2 border-ink bg-court p-5">
-            <h2 className="font-display text-2xl uppercase">{freeLesson.label}</h2>
+          <div className="mt-8 rounded-xl border-2 border-ink bg-court p-5 sm:p-6">
+            <h2 className="font-display text-2xl uppercase">What bundlers get</h2>
             <p className="mt-2 text-lg">
-              Bundlers get a group lesson free. {freeLesson.includes}. Ask below using the email you
-              registered with, and the club will arrange it. One per bundler.
+              A bundler is anybody who books a season or a session package instead of paying night
+              by night.
             </p>
+            <ul className="mt-4 space-y-4 text-lg">
+              <li className="flex items-start gap-2.5">
+                <Icon name="check" className="mt-1.5 h-5 w-5 shrink-0" />
+                <span>
+                  <strong>{freeLesson.label}, free.</strong> {freeLesson.includes}. Ask below using
+                  the email you registered with and the club will arrange it. One per bundler.
+                </span>
+              </li>
+              {bundlerPromotions.map((promo) => {
+                const offer = promotionOffer(promo, formatDateLong);
+                return (
+                  <li key={promo.id} className="flex items-start gap-2.5">
+                    <Icon name="spark" className="mt-1.5 h-5 w-5 shrink-0" />
+                    <span>
+                      <strong>{promo.name}.</strong> {offer.long}
+                      {offer.terms.length > 0 && (
+                        <span className="mt-1 block text-base text-ink/70">
+                          {offer.terms.join(" ")}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
           <h2 className="mt-10 font-display text-2xl uppercase">Ask about a lesson</h2>

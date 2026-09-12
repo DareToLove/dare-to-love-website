@@ -242,7 +242,7 @@ function NightDialog({
               )}
             </div>
             {night.kind !== "dropin" && (
-              <p className="mt-4 text-base text-ink/65">
+              <p className="mt-4 text-base text-ink/70">
                 Your booking remains yours. A substitute receives a private link to add their own
                 details and waiver.
               </p>
@@ -402,7 +402,7 @@ export function NightSchedule({
                     <span
                       key={iso}
                       aria-current={isToday ? "date" : undefined}
-                      className="relative flex min-h-16 items-start justify-end bg-white p-2 text-base text-ink/45 sm:min-h-24 sm:p-3"
+                      className="relative flex min-h-16 items-start justify-end bg-white p-2 text-base text-ink/70 sm:min-h-24 sm:p-3"
                     >
                       <span
                         className={
@@ -445,7 +445,7 @@ export function NightSchedule({
                         />
                       ))}
                       {dayNights.length > 3 && (
-                        <span className="text-xs leading-none text-ink/65">+{dayNights.length - 3}</span>
+                        <span className="text-xs leading-none text-ink/70">+{dayNights.length - 3}</span>
                       )}
                     </span>
                   </button>
@@ -489,7 +489,7 @@ export function NightSchedule({
                       <span className="min-w-0">
                         <span className="block text-base font-bold text-brand-deep">{date.short}</span>
                         <span className="mt-1 block text-lg font-bold leading-tight">{night.location}</span>
-                        <span className="mt-1 block text-base text-ink/65">
+                        <span className="mt-1 block text-base text-ink/70">
                           {night.time ?? "Time to be confirmed"}
                         </span>
                       </span>

@@ -5,6 +5,7 @@ import { SignInLogo } from "@/components/SignInLogo";
 import { currentPlayer } from "@/lib/auth";
 import { CODE_LENGTH, playerSignInMessage } from "@/lib/player-signin";
 import { signInWithPassword } from "../actions";
+import { inputCls, labelCls, sectionCls } from "@/components/form-styles";
 
 export const metadata: Metadata = { title: "Sign in | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -28,7 +29,6 @@ export default async function PlayerLoginPage({
   if (await currentPlayer()) redirect("/account");
   const { error, wait } = await searchParams;
   const message = playerSignInMessage(error, wait);
-  const inputCls = "w-full min-h-12 border-2 border-ink px-4 text-lg";
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
@@ -43,9 +43,9 @@ export default async function PlayerLoginPage({
         </p>
       )}
 
-      <form action={signInWithPassword} data-clarity-mask="true" className="space-y-6">
+      <form action={signInWithPassword} data-clarity-mask="true" className={`${sectionCls} space-y-6`}>
         <div>
-          <label htmlFor="email" className="block font-bold text-lg mb-1">
+          <label htmlFor="email" className={labelCls}>
             Email
           </label>
           <input
@@ -58,7 +58,7 @@ export default async function PlayerLoginPage({
           />
         </div>
         <div>
-          <label htmlFor="password" className="block font-bold text-lg mb-1">
+          <label htmlFor="password" className={labelCls}>
             Password
           </label>
           <input

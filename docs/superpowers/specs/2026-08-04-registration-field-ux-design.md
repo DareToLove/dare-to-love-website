@@ -1,7 +1,9 @@
 # Registration form field UX: date of birth, skill level, city
 
 Date: 2026-08-04
-Status: approved, not yet implemented
+Status: implemented. `DobField.tsx` is the typed day/year with `autocomplete="bday-*"`,
+`SkillLevelSelect.tsx` the explaining picker, `CityField.tsx` the type-ahead that
+replaced postal code. Confirmed 2026-09-04.
 
 ## Problem
 

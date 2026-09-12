@@ -4,24 +4,34 @@ What this repository still owes. The club-side launch checklist — live Stripe
 keys, Resend verification, DNS, the registrant import, real photos, waiver
 review — is in `README.md` and is not repeated here.
 
-Last reviewed 2026-08-29, against the database and the branches as they stood
-that day. Every migration in `supabase/migrations` was audited against the live
-Aiven schema that day and no gap remains: every `dtl_` table the files declare
-exists, with every column they add.
+Last reviewed 2026-09-04. `npm run check:tables` was re-run against the live
+Aiven schema that day: 48 `dtl_` tables, nothing missing - every table and
+column this app reads is there, so no MySQL migration is outstanding. The one
+migration still to apply is Postgres-side and is listed below.
 
 ## Before the next deploy
 
-- [ ] **Apply `supabase/migrations/0034_waiver_consent_record.sql` before
-      deploying the code that reads it.** It adds `dtl_registrations.
-      waiverAcceptedAt`, which the registration insert, the admin registrations
-      list and the CSV export all now select. A deploy that lands first takes
-      registration and the admin roster down with `ER_BAD_FIELD_ERROR`.
-      `npm run migrate -- 0034_waiver_consent_record.sql --dry-run` first.
-- [ ] After it is applied: Admin → Registrations shows how many registrants
-      have no waiver or media consent on file (imported rows, mostly). They
-      have to be sent the terms, waiver and media consent and have to accept
-      before they play — Lillian, 2026-08-29. Nothing here sends that request
-      yet; the list and the CSV export of it are the tooling that exists.
+- [ ] **Apply `supabase/migrations/0046_rls_postgres.sql`** - Postgres only, so
+      not `npm run migrate` and **not** `supabase db push`, which would try to
+      run this directory's MySQL files against Postgres. Copy it into the
+      dashboard SQL editor and run it:
+      `Get-Content supabase/migrations/0046_rls_postgres.sql | Set-Clipboard`.
+      It re-asserts RLS on every table in `public`, revokes the `anon` and
+      `authenticated` grants, and tries to install an event trigger so a new
+      table cannot arrive without RLS - that last part needs superuser, which
+      Supabase's `postgres` role is not, so it may report `NOT installed` in a
+      notice and leave everything else applied. Safe to re-run. It deliberately
+      does not `FORCE`, which would lock the table owner, and so the SQL editor
+      itself, out of `profiles` - including the ambassador `insert` below.
+      Afterwards both of these should return no rows:
+      `select tablename from pg_tables where schemaname='public' and rowsecurity is false;`
+      and `select table_name, grantee from information_schema.role_table_grants
+      where table_schema='public' and grantee in ('anon','authenticated');`
+- [ ] Admin → Registrations shows how many registrants have no waiver or media
+      consent on file (imported rows, mostly). They have to be sent the terms,
+      waiver and media consent and have to accept before they play — Lillian,
+      2026-08-29. Nothing here sends that request yet; the list and the CSV
+      export of it are the tooling that exists.
 
 - [ ] Create the ambassador accounts in Supabase - Authentication → Add user,
       then `insert into profiles (user_id, role) values ('<uuid>', 'ambassador')`
@@ -64,7 +74,13 @@ service credential.
       push the end date out or drop the filter, and set it in PKLball+.
 - [ ] `PKL_WEBHOOK_SECRET`, `PKL_PREFILL_URL`, `PKL_DROPIN_START_URL` — the
       PKLball+ integration. Run one sync against Aiven afterwards and read back
-      the logged payment and price-kind values before trusting it.
+      the logged payment and price-kind values before trusting it. The local
+      `.env` was corrected on 2026-09-04 (`PKL_DROPIN_START_URL` had its key
+      pasted twice, which makes `pklStartUrl()` return null and the PKLball+
+      button silently never render; `PKL_PREFILL_URL` pointed at the wrong
+      path). **Check Vercel for the same two**, since nothing reads the local
+      file in production and neither fault raises an error - the feature just
+      is not there.
 - [ ] `PKL_APP_IOS_URL` / `PKL_APP_ANDROID_URL` — the store listings. Until they
       are real https URLs the app links are left out rather than shown broken.
 - [ ] `CRON_SECRET` — without it the scheduled roster and birthday routes refuse
@@ -72,6 +88,14 @@ service credential.
 - [ ] `STRIPE_MEMBERSHIP_PRICE_ID` — and settle HST with the bookkeeper first. A
       subscription bills straight off the Stripe Price and nothing in this app
       adds tax to it, so a pre-tax amount undercharges every member every month.
+      `docs/handoff/stripe-membership-setup.md` is the whole job written out for
+      whoever holds the Stripe dashboard, and it carries two steps not repeated
+      here: the endpoint needs four more webhook events
+      (`customer.subscription.created/updated/deleted`, `invoice.payment_failed`),
+      and there is no self-serve card-update flow, so Stripe's hosted billing
+      portal wants configuring before the first renewal cycle. Migration 0026 is
+      already applied - `dtl_membership_subscriptions` is on the database and
+      `npm run check:tables` now watches it.
 
 ## Decisions still open
 
@@ -120,6 +144,10 @@ this one:
 Removed from this list because the code moved past them, recorded so they are
 not raised again as gaps:
 
+- `0034_waiver_consent_record.sql` is applied. It was listed as a pre-deploy
+  blocker until 2026-09-04, when `npm run check:tables` found
+  `dtl_registrations.waiverAcceptedAt` present along with every other column
+  the app reads. No MySQL migration is outstanding.
 - The emergency contact, allergy and medical fields shipped with the
   registration form and are on `dtl_registrations`; there is no separate
   "Part 2" form to rebuild.

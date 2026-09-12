@@ -1,5 +1,12 @@
 import { q } from "@/lib/db/mysql";
-import { upsertCoach, deleteCoach, toggleAssignment } from "./actions";
+import {
+  approveCoachReview,
+  deleteCoach,
+  deleteCoachReview,
+  toggleAssignment,
+  upsertCoach,
+} from "./actions";
+import { pendingReviews } from "@/lib/queries/coaches";
 import { formatTime } from "@/lib/queries/locations";
 import { todayToronto } from "@/lib/dates";
 import type { Coach } from "@/lib/db/types";
@@ -23,9 +30,13 @@ export default async function CoachesPage({
 }) {
   const { coach: coachId, session: sessionId } = await searchParams;
 
-  const coaches = await q<Coach>(
-    `SELECT CAST(id AS CHAR) AS id, name, email, phone FROM dtl_coaches ORDER BY name`
-  );
+  const coaches = (
+    await q<Omit<Coach, "listed"> & { listed: number }>(
+      `SELECT CAST(id AS CHAR) AS id, name, email, phone, photoUrl, bio, listed
+         FROM dtl_coaches ORDER BY name`
+    )
+  ).map((c) => ({ ...c, listed: Boolean(c.listed) }));
+  const reviews = await pendingReviews();
   const sessions = await q<SessionRow>(
     `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, l.name AS location_name
        FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
@@ -60,21 +71,48 @@ export default async function CoachesPage({
       <h1 className="font-display text-3xl uppercase mb-6">Coaches</h1>
 
       <h2 className="font-bold text-2xl mb-3">Add coach</h2>
-      <form action={upsertCoach} className="flex flex-wrap gap-3 mb-10">
-        <input name="name" placeholder="Name" required className={inputCls} />
-        <input name="email" placeholder="Email" type="email" className={inputCls} />
-        <input name="phone" placeholder="Phone" className={inputCls} />
-        <button className="min-h-12 px-5 border-2 border-ink bg-brand text-white font-bold text-lg">Add</button>
-      </form>
+      <CoachForm inputCls={inputCls} />
+
+      {reviews.length > 0 && (
+        <section className="mb-10 max-w-2xl">
+          <h2 className="font-bold text-2xl mb-3">Reviews waiting ({reviews.length})</h2>
+          <p className="mb-3 text-lg">
+            Nothing shows on /coaches until you approve it. Delete what should not go up.
+          </p>
+          <ul className="space-y-2">
+            {reviews.map((r) => (
+              <li key={r.id} className="border-2 border-ink p-3 text-lg">
+                <p>
+                  <strong>{r.coach_name}</strong> · {r.rating}/5 · {r.author_name}{" "}
+                  <span className="text-ink/70">{r.author_email} · {r.created_at}</span>
+                </p>
+                {r.body && <p className="mt-1 whitespace-pre-line">{r.body}</p>}
+                <span className="mt-2 flex gap-2">
+                  <form action={approveCoachReview}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <button className="min-h-10 px-3 border-2 border-ink bg-brand text-white font-bold">Approve</button>
+                  </form>
+                  <form action={deleteCoachReview}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <button className="min-h-10 px-3 border-2 border-brand text-brand font-bold hover:bg-brand hover:text-white">Delete</button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <h2 className="font-bold text-2xl mb-3">Coach list</h2>
       <ul className="space-y-2 mb-10 max-w-2xl">
         {coaches.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-3 border-2 border-ink p-3 text-lg">
+          <li key={c.id} className="border-2 border-ink p-3 text-lg">
+           <div className="flex items-center justify-between gap-3">
             <span>
               <strong>{c.name}</strong>
               {c.email && <span className="text-ink/70"> · {c.email}</span>}
               {c.phone && <span className="text-ink/70"> · {c.phone}</span>}
+              {!c.listed && <span className="ml-2 border-2 border-ink px-1 text-sm font-bold uppercase">Not on /coaches</span>}
             </span>
             <span className="flex gap-2">
               <a href={`/admin/coaches?coach=${c.id}${selSession ? `&session=${selSession.id}` : ""}`}
@@ -88,6 +126,11 @@ export default async function CoachesPage({
                 </button>
               </form>
             </span>
+           </div>
+           <details className="mt-2">
+             <summary className="cursor-pointer select-none font-bold">Edit profile</summary>
+             <CoachForm inputCls={inputCls} coach={c} />
+           </details>
           </li>
         ))}
         {coaches.length === 0 && <li className="text-lg">No coaches yet.</li>}
@@ -132,5 +175,41 @@ export default async function CoachesPage({
         </div>
       )}
     </div>
+  );
+}
+
+/** Add and edit are one form: the public profile fields are the same either way. */
+function CoachForm({ inputCls, coach }: { inputCls: string; coach?: Coach }) {
+  return (
+    <form action={upsertCoach} className="mb-6 flex max-w-2xl flex-col gap-3">
+      {coach && <input type="hidden" name="id" value={coach.id} />}
+      <div className="flex flex-wrap gap-3">
+        <input name="name" placeholder="Name" required defaultValue={coach?.name} className={inputCls} />
+        <input name="email" placeholder="Email" type="email" defaultValue={coach?.email} className={inputCls} />
+        <input name="phone" placeholder="Phone" defaultValue={coach?.phone} className={inputCls} />
+      </div>
+      <input
+        name="photoUrl"
+        type="url"
+        placeholder="Photo URL (https://...)"
+        defaultValue={coach?.photoUrl ?? ""}
+        className={inputCls}
+      />
+      <textarea
+        name="bio"
+        placeholder="A paragraph for the coaches page: what they teach, who they coach, how long they have played."
+        rows={4}
+        maxLength={2000}
+        defaultValue={coach?.bio}
+        className="border-2 border-ink px-3 py-2 text-lg"
+      />
+      <label className="flex items-center gap-3 text-lg">
+        <input type="checkbox" name="listed" defaultChecked={coach?.listed} className="h-6 w-6" />
+        Show on the public coaches page
+      </label>
+      <button className="min-h-12 self-start border-2 border-ink bg-brand px-5 text-lg font-bold text-white">
+        {coach ? "Save" : "Add"}
+      </button>
+    </form>
   );
 }

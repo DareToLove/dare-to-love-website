@@ -8,10 +8,7 @@ import { SkillLevelSelect } from "@/components/SkillLevelSelect";
 import { submitSub } from "@/app/(public)/sub/[token]/actions";
 import { initialSubState, type SubField } from "@/lib/night-sub";
 import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } from "@/lib/waiver";
-
-const inputCls =
-  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
-const labelCls = "block font-bold text-lg mb-1";
+import { inputCls, labelCls, sectionCls, textareaCls } from "@/components/form-styles";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -54,7 +51,7 @@ export function SubForm({ token }: { token: string }) {
     errorFor(field) ? { "aria-invalid": true as const, "aria-describedby": `error-${field}` } : {};
 
   return (
-    <form action={formAction} className="mt-6 space-y-6">
+    <form action={formAction} className={`${sectionCls} mt-6 space-y-6`}>
       <input type="hidden" name="token" value={token} />
 
       {/* Inside the form: somebody moving through with a screen reader should
@@ -234,7 +231,7 @@ export function SubForm({ token }: { token: string }) {
               id="medicalNotes"
               name="medicalNotes"
               rows={3}
-              className={`${inputCls} min-h-24 py-3`}
+              className={`${textareaCls} min-h-24`}
               placeholder="Asthma, inhaler in my bag. Heart condition. Diabetic."
               defaultValue={v.medicalNotes}
               autoComplete="off"
@@ -262,7 +259,7 @@ export function SubForm({ token }: { token: string }) {
               type="checkbox"
               name="waiver"
               defaultChecked={v.waiverAccepted}
-              className="mt-1 h-6 w-6 accent-[#e22b2b]"
+              className="mt-1 h-6 w-6 accent-brand"
               {...problemProps("waiver")}
             />
             <span>I have read the waiver and media consent, and I agree.</span>

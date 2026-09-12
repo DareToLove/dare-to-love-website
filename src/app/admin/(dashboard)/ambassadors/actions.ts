@@ -15,6 +15,7 @@ import {
   openGate,
   removeFromAllowlist,
   rotateGateToken,
+  setGateDropins,
   setGateLabel,
   setGateRequirements,
 } from "@/lib/queries/session-access";
@@ -53,12 +54,16 @@ export async function assignAmbassador(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
   if (!sessionId || !email) return;
 
-  await addAmbassador(sessionId, { email, name: String(formData.get("name") ?? "") });
+  await addAmbassador(sessionId, {
+    email,
+    name: String(formData.get("name") ?? ""),
+    title: String(formData.get("title") ?? ""),
+  });
   revalidatePath("/admin/ambassadors");
 }
 
 /**
- * Corrects one assignment's name, address, or both.
+ * Corrects one assignment's name, title, address, or any of them together.
  *
  * Which write that is depends on whether the address moved, and
  * `planAmbassadorEdit` decides - see src/lib/ambassador-edit.ts for why a move
@@ -70,6 +75,7 @@ export async function editAmbassador(formData: FormData) {
   const oldEmail = String(formData.get("oldEmail") ?? "").trim();
   const email = String(formData.get("email") ?? "");
   const name = String(formData.get("name") ?? "");
+  const title = String(formData.get("title") ?? "");
   if (!sessionId || !oldEmail) return;
 
   const assigned = (await getAmbassadorsForSession(sessionId)).map((a) => a.email);
@@ -83,7 +89,7 @@ export async function editAmbassador(formData: FormData) {
   // The moved row starts with no Supabase account: a different address is a
   // different sign-in, and the two meet again at that person's next sign-in,
   // exactly as they did the first time.
-  await addAmbassador(sessionId, { email, name });
+  await addAmbassador(sessionId, { email, name, title });
   if (plan.kind === "move") await removeAmbassador(sessionId, oldEmail);
   revalidatePath("/admin/ambassadors");
 }
@@ -146,7 +152,14 @@ export async function setGateOptions(formData: FormData) {
     requireSignIn: formData.get("requireSignIn") !== null,
     requireAllowlist: formData.get("requireAllowlist") !== null,
   });
+  // Selling drop-ins on a private court is the club's call, not the group's,
+  // which is why this checkbox is here and not on /ambassador.
+  await setGateDropins(sessionId, formData.get("allowDropins") !== null);
   revalidatePath("/admin/ambassadors");
+  // The finder cards carry the answer.
+  revalidatePath("/pickleball");
+  revalidatePath("/basketball");
+  revalidatePath("/group-booking");
 }
 
 /**

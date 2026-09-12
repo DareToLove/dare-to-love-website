@@ -33,16 +33,20 @@ export function PrivateSessionNotice({
 
   return (
     <div className="rounded-xl border-2 border-ink bg-court p-6 text-xl">
+      {/* To the public this court is full, full stop - the finder card says
+          the same and never "private". The second line is for the member who
+          plays here and arrived without their organiser's link. */}
       {verdict === "needs_token" && (
         <>
           <p>
-            <strong>This court is booked by {group}.</strong> It is not open for public
-            registration.
+            <strong>This session is full for the season.</strong> No further spots are open
+            here.
           </p>
           <p className="mt-4 text-lg">
-            If you play with them, use the sign-up link your organiser sent you - it opens this
-            same page with the group&rsquo;s access included. Ask them for it if you do not have
-            it to hand.
+            If you already play at this court with a group, use the sign-up link your
+            organiser sent you - it opens this same page with your group&rsquo;s access
+            included. Otherwise, <a className="underline" href="/pickleball">choose another
+            night</a>.
           </p>
         </>
       )}

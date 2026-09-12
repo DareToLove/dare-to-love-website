@@ -22,20 +22,14 @@
  * src/lib/sql-tables.test.ts enforces at build time, applied here at the one
  * moment it could actually destroy that app's data.
  */
+import { loadScriptEnv } from "./load-env";
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import mysql from "mysql2/promise";
 import { foreignTables } from "../src/lib/sql-tables";
 import { normalizeCaCert } from "../src/lib/db-ssl";
 
-for (const file of [".env.local", ".env"]) {
-  const envPath = resolve(process.cwd(), file);
-  if (!existsSync(envPath)) continue;
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (match && !process.env[match[1]]) process.env[match[1]] = match[2];
-  }
-}
+loadScriptEnv();
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");

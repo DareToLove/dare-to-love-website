@@ -512,10 +512,15 @@ export async function sessionSummaryFor(
     name: string;
     address: string;
     entry_notes: string;
+    program_slug: string;
+    program_name: string;
   }>(
     `SELECT s.weekday, s.startTime AS start_time, s.endTime AS end_time,
-            l.name, l.address, l.entryNotes AS entry_notes
-       FROM dtl_sessions s JOIN dtl_locations l ON l.id = s.locationId
+            l.name, l.address, l.entryNotes AS entry_notes,
+            p.slug AS program_slug, p.name AS program_name
+       FROM dtl_sessions s
+       JOIN dtl_locations l ON l.id = s.locationId
+       JOIN dtl_programs p ON p.id = s.programId
       WHERE s.id = ?`,
     [registration.session_id]
   );
@@ -526,6 +531,8 @@ export async function sessionSummaryFor(
   );
   return {
     locationName: s.name,
+    programSlug: s.program_slug,
+    programName: s.program_name,
     address: `${s.address}`,
     entryNotes: s.entry_notes,
     dayLabel: DAY_LABELS[s.weekday],

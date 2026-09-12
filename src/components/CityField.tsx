@@ -83,7 +83,7 @@ export function CityField({
   return (
     <div ref={wrapRef}>
       <label htmlFor="city" className={labelCls}>
-        City <span className="font-normal text-ink/60">(optional)</span>
+        City <span className="font-normal text-ink/70">(optional)</span>
       </label>
       <input
         id="city"

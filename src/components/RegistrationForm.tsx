@@ -23,6 +23,7 @@ import { formatMoney } from "@/lib/money";
 import { formatCardFeeNote } from "@/lib/tax";
 import { discountCents } from "@/lib/promo-code";
 import { BookingSummary, type CourtInfo } from "./BookingSummary";
+import { inputCls, labelCls, sectionCls, textareaCls } from "./form-styles";
 import { DateCalendar } from "./DateCalendar";
 import {
   checkDropinCode,
@@ -55,6 +56,12 @@ export interface PriceChoice {
   window_end: string | null;
   sale_start: string | null;
   sale_end: string | null;
+  /**
+   * What buying this package also earns, when a campaign is running on it -
+   * "Comes with 5 codes to give away". Worked out on the server from the live
+   * promotion, because whether a campaign is on is not the browser's to decide.
+   */
+  offer?: string | null;
 }
 
 export interface DateTile {
@@ -64,6 +71,8 @@ export interface DateTile {
   spotsLeft: number;
   /** Why the tile is unavailable, so the UI can name the reason instead of relying on color alone. Null when available. */
   unavailableReason: "full" | "cancelled" | null;
+  /** What staff typed when they cancelled the night. Null when nobody wrote one. */
+  cancelReason: string | null;
   /** Set only when this night was moved off the session's usual time. */
   timeLabel: string | null;
   /** A Dink & Dash mini-tournament night rather than ordinary open play. */
@@ -116,6 +125,36 @@ const FIELD_ANCHORS: Record<RegistrationField, { label: string; href: string }> 
   paymentMethod: { label: "How you'd like to pay", href: "#payment" },
 };
 
+/**
+ * A consistent visual landmark for each part of the registration flow.
+ * The real fieldset legend stays available to assistive technology; this is
+ * the larger, easier-to-scan version people see while moving down the page.
+ */
+function StepHeading({
+  number,
+  title,
+  description,
+}: {
+  number: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="mb-6 flex items-start gap-4">
+      <span
+        aria-hidden="true"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand font-display text-xl text-white shadow-[0_3px_0_#101a34]"
+      >
+        {number}
+      </span>
+      <div>
+        <h2 className="font-display text-2xl uppercase leading-none sm:text-3xl">{title}</h2>
+        <p className="mt-2 text-base leading-relaxed text-ink/70 sm:text-lg">{description}</p>
+      </div>
+    </div>
+  );
+}
+
 export function RegistrationForm({
   sessionId,
   prices,
@@ -129,6 +168,7 @@ export function RegistrationForm({
   initialDates = [],
   initialPriceId,
   gateToken = null,
+  whosPlaying = null,
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -175,6 +215,13 @@ export function RegistrationForm({
   initialDates?: string[];
   /** The package to open on, when the link that got here implies one. */
   initialPriceId?: string;
+  /**
+   * The "who's playing" panel, rendered by the page and shown under the booking
+   * summary. It arrives finished because the names in it are members-only: this
+   * is a client component, and attendee data has no business being serialised
+   * into the browser for a guest to read out of the payload.
+   */
+  whosPlaying?: React.ReactNode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -634,14 +681,41 @@ export function RegistrationForm({
     });
   }
 
-  const inputCls =
-    "w-full min-h-12 border-2 border-ink px-4 text-lg bg-white placeholder:text-ink/50";
-  const labelCls = "block font-bold text-lg mb-1";
+  /**
+   * Where the answers on this form came from, in one sentence used in both
+   * places that say it. Ordered the way the values themselves are ranked in
+   * `opening`: a booking taken here beats the account, which beats PKLball+'s
+   * copy of the same answers. Naming a different source than the one the values
+   * came from is worse than naming none.
+   */
+  const prefillSourceLine =
+    people.length > 0
+      ? "Filled in from your last booking."
+      : savedDefaults
+        ? "Filled in from the details on your account."
+        : "Filled in from your PKLball+ account.";
 
   return (
-    <div className="lg:grid lg:grid-cols-5 lg:items-start lg:gap-10">
-      <aside className="mb-8 lg:order-2 lg:col-span-2 lg:sticky lg:top-[var(--header-h)] lg:mb-0">
+    <div className="lg:grid lg:grid-cols-5 lg:items-start lg:gap-8 xl:gap-12">
+      {/* The whole column scrolls, not the panels inside it.
+          It sticks beside the form, so on a laptop the booking summary plus an
+          open list of players is taller than the screen. One scroller for the
+          column means everything in it can be reached by scrolling over it,
+          and nothing inside has to fight the page for the wheel.
+          `tabIndex` because a scrollable region has to be reachable by keyboard
+          as well as by pointer; the label says what it is once you land there.
+          Below `lg` this is an ordinary block above the form: the page scrolls,
+          and a phone must never have a scrollbox inside a scrolling page. */}
+      <aside
+        tabIndex={0}
+        aria-label="Your booking"
+        className="mb-8 lg:order-2 lg:col-span-2 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:mb-0 lg:max-h-[calc(100vh-var(--header-h)-3rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1"
+      >
         <BookingSummary court={court} selection={selection} unit={unit} />
+        {/* Rendered by the page, not here: who is playing is members-only data
+            and this is a client component. Passing the finished panel keeps the
+            names on the server side of that line. */}
+        {whosPlaying}
       </aside>
 
       {/* data-clarity-mask: session replay must never capture a player's name,
@@ -649,7 +723,7 @@ export function RegistrationForm({
       <form
         onSubmit={(e) => e.preventDefault()}
         data-clarity-mask="true"
-        className="space-y-10 pb-24 lg:order-1 lg:col-span-3 lg:pb-0"
+        className="space-y-6 pb-24 lg:order-1 lg:col-span-3 lg:pb-0"
       >
       <SeatHoldBanner
         expiresAtMs={holdExpiresAt}
@@ -664,22 +738,27 @@ export function RegistrationForm({
       )}
 
       {/* Package */}
-      <fieldset id="package" tabIndex={-1}>
-        <legend className="font-display text-2xl uppercase mb-4">1. Choose your package</legend>
+      <fieldset id="package" tabIndex={-1} className={sectionCls}>
+        <legend className="sr-only">1. Choose your package</legend>
+        <StepHeading
+          number="1"
+          title="Choose your package"
+          description={`Join for the season, or choose only the ${unit}s that work for you.`}
+        />
         <div className="space-y-3">
           {prices.map((p) => (
             <label
               key={p.id}
-              className={`relative flex items-center gap-4 cursor-pointer text-lg ${
+              className={`relative flex cursor-pointer items-center gap-4 rounded-xl border-2 p-4 text-lg transition duration-200 sm:p-5 ${
                 priceId === p.id
-                  ? "border-4 border-brand bg-brand/5 p-[14px]"
-                  : "border-2 border-ink p-4"
+                  ? "border-brand bg-brand-tint/60 shadow-[0_6px_18px_rgb(226_43_43_/_0.14)] ring-2 ring-brand/20"
+                  : "border-ink/25 bg-white hover:-translate-y-0.5 hover:border-ink/60 hover:shadow-md"
               }`}
             >
               {priceId === p.id && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-3 -right-3 flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-brand text-lg font-bold leading-none text-white"
+                  className="absolute -right-2.5 -top-2.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand text-lg font-bold leading-none text-white shadow-md"
                 >
                   <Icon name="check" className="h-5 w-5" />
                 </span>
@@ -689,17 +768,27 @@ export function RegistrationForm({
                 name="package"
                 checked={priceId === p.id}
                 onChange={() => choosePackage(p.id)}
-                className="h-6 w-6 accent-[#e22b2b]"
+                className="h-6 w-6 accent-brand"
               />
-              <span className="flex-1">
-                <strong>{p.label}</strong>
+              <span className="min-w-0 flex-1">
+                <strong className="block leading-tight">{p.label}</strong>
                 {p.window_start && p.window_end && (
-                  <span className="block text-ink/70">
+                  <span className="mt-1 block text-base text-ink/70">
                     {formatDateLong(p.window_start)} – {formatDateLong(p.window_end)}
                   </span>
                 )}
+                {/* The campaign, on the option it applies to. The notice above
+                    the form says it in full; this is what stops somebody
+                    picking a different package without knowing what it costs
+                    them. */}
+                {p.offer && (
+                  <span className="mt-2 flex items-start gap-1.5 text-base font-bold">
+                    <Icon name="spark" className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{p.offer}</span>
+                  </span>
+                )}
               </span>
-              <strong className="text-xl text-right shrink-0">
+              <strong className="shrink-0 text-right text-xl">
                 {formatMoney(p.amount_cents)}
                 {p.kind === "dropin" ? `/${unit}` : ""}
                 {p.amount_cents > 0 && <span className="block text-sm font-normal">+tax</span>}
@@ -720,11 +809,11 @@ export function RegistrationForm({
               />
             </div>
 
-            <div className="mt-6 max-w-md">
+            <div className="mt-6 rounded-xl bg-court/50 p-4 sm:p-5">
               <label htmlFor="dropinCode" className={labelCls}>
                 Have a code? (optional)
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   id="dropinCode"
                   className={inputCls}
@@ -745,7 +834,7 @@ export function RegistrationForm({
                   // Two "Apply" buttons sit on this page now, so each says which
                   // one it is to anyone navigating by button rather than by eye.
                   aria-label="Apply drop-in code"
-                  className="min-h-12 shrink-0 border-2 border-ink px-5 text-lg font-bold hover:bg-court disabled:border-ink/30 disabled:text-ink/30"
+                  className="min-h-12 shrink-0 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-ink hover:text-white disabled:border-ink/20 disabled:bg-white disabled:text-ink/30"
                 >
                   {codePending ? "Checking…" : "Apply"}
                 </button>
@@ -769,31 +858,32 @@ export function RegistrationForm({
       {/* About you */}
       {/* Typing your name is the other way to commit to a night: a season
           package has no date to click, so this is where its hold starts. */}
-      <fieldset onFocus={() => setCommitted(true)}>
-        <legend className="font-display text-2xl uppercase mb-4">2. About you</legend>
+      <fieldset onFocus={() => setCommitted(true)} className={sectionCls}>
+        <legend className="sr-only">2. About you</legend>
+        <StepHeading
+          number="2"
+          title="About you"
+          description="Tell us who is playing and how to reach you about this booking."
+        />
 
-        {/* Brought across from PKLball+. Said out loud, because a form that
+        {/* Where the answers came from. Said out loud, because a form that
             fills itself in without explanation is unsettling, and because the
             player is the only one who knows whether the phone number is still
-            right. Every box below is theirs to change. */}
-        {pklDefaults ? (
-          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
+            right. Every box below is theirs to change.
+
+            Only while the fields are open. Folded, the summary card below says
+            the same thing over the values it is describing, and two boxes
+            saying "filled in from..." one above the other said it twice - in
+            two different ways, since this one named the account and that one
+            named the last booking. */}
+        {detailsOpen && (pklDefaults || savedDefaults) && (
+          <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5 text-lg">
             <p>
-              <strong>Filled in from your PKLball+ account.</strong> Please check it over - you can
-              change anything here, and what you submit is what we use.
+              <strong>{prefillSourceLine}</strong> Please check it over - you can change anything
+              here, and what you submit is what we use.
             </p>
           </div>
-        ) : savedDefaults ? (
-          /* Same reason as above: a form that fills itself in without saying so
-             is unsettling, and only the player knows whether what they saved
-             months ago is still true. */
-          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
-            <p>
-              <strong>Filled in from the details on your account.</strong> Please check it over -
-              you can change anything here, and what you submit is what we use.
-            </p>
-          </div>
-        ) : null}
+        )}
 
         {/* The household picker. One email covers several people - a parent
             enters their own address for each of their kids - so the address
@@ -802,7 +892,7 @@ export function RegistrationForm({
             further down are never filled in: they are asked fresh every time,
             on purpose. */}
         {pickerPeople.length > 0 && (detailsOpen || pickerPeople.length > 1) && (
-          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5">
+          <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5">
             <p className={labelCls}>Who is this booking for?</p>
             <div className="mt-2 flex flex-wrap gap-3">
               {pickerPeople.map((person) => (
@@ -811,7 +901,7 @@ export function RegistrationForm({
                   type="button"
                   onClick={() => choosePerson(person)}
                   aria-pressed={bookingFor === person.nameKey}
-                  className={`min-h-12 border-2 px-5 text-lg font-bold ${
+                  className={`min-h-12 rounded-full border-2 px-5 text-lg font-bold transition ${
                     bookingFor === person.nameKey
                       ? "border-brand bg-brand text-white"
                       : "border-ink bg-white hover:bg-brand-tint"
@@ -824,7 +914,7 @@ export function RegistrationForm({
                 type="button"
                 onClick={chooseSomeoneElse}
                 aria-pressed={bookingFor === ""}
-                className={`min-h-12 border-2 px-5 text-lg font-bold ${
+                className={`min-h-12 rounded-full border-2 px-5 text-lg font-bold transition ${
                   bookingFor === ""
                     ? "border-brand bg-brand text-white"
                     : "border-ink bg-white hover:bg-brand-tint"
@@ -849,7 +939,7 @@ export function RegistrationForm({
             phone number that changed over the summer is exactly what this card
             exists to catch. */}
         {!detailsOpen && (
-          <div className="mb-6 rounded-xl border-2 border-ink bg-court p-5">
+          <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5">
             <p className={labelCls}>Booking for</p>
             <p className="mt-1 text-lg">{summary.person}</p>
             {summary.emergency && (
@@ -858,9 +948,7 @@ export function RegistrationForm({
               </p>
             )}
             <p className="mt-3 text-lg">
-              {people.length > 0
-                ? "Filled in from your last booking. Please check it is still right."
-                : "Filled in from the details on your account. Please check it is still right."}
+              {prefillSourceLine} Please check it is still right.
             </p>
             {/* Two ways out of the summary, because they are different
                 intentions. A signed-in member booking their own night should
@@ -874,14 +962,14 @@ export function RegistrationForm({
               <button
                 type="button"
                 onClick={() => setDetailsOpen(true)}
-                className="min-h-12 border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-brand-tint"
+                className="min-h-12 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-brand-tint"
               >
                 Change these details
               </button>
               <button
                 type="button"
                 onClick={chooseSomeoneElse}
-                className="min-h-12 border-2 border-ink bg-white px-5 text-lg font-bold hover:bg-brand-tint"
+                className="min-h-12 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-brand-tint"
               >
                 Booking for someone else
               </button>
@@ -890,7 +978,7 @@ export function RegistrationForm({
         )}
 
         {detailsOpen && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div id="field-firstName">
             <label htmlFor="firstName" className={labelCls}>First name</label>
             <input id="firstName" className={inputCls} value={firstName}
@@ -951,7 +1039,7 @@ export function RegistrationForm({
           </div>
           <div id="field-region">
             <label htmlFor="region" className={labelCls}>
-              Province or state <span className="font-normal text-ink/60">(optional)</span>
+              Province or state <span className="font-normal text-ink/70">(optional)</span>
             </label>
             <select
               id="region"
@@ -972,7 +1060,7 @@ export function RegistrationForm({
           </div>
           <div id="field-country">
             <label htmlFor="country" className={labelCls}>
-              Country <span className="font-normal text-ink/60">(optional)</span>
+              Country <span className="font-normal text-ink/70">(optional)</span>
             </label>
             <select
               id="country"
@@ -990,7 +1078,7 @@ export function RegistrationForm({
           </div>
           <div id="field-heardAbout">
             <label htmlFor="heardAbout" className={labelCls}>
-              How did you hear about us? <span className="font-normal text-ink/60">(optional)</span>
+              How did you hear about us? <span className="font-normal text-ink/70">(optional)</span>
             </label>
             <select
               id="heardAbout"
@@ -1013,17 +1101,22 @@ export function RegistrationForm({
       {/* Everyone gives one, not only youth players: the club plays in school
           gyms with no staff on site after hours, and the roster the coach
           carries is the only place this number will ever be looked up. */}
-      <fieldset onFocus={() => setCommitted(true)}>
-        <legend className="font-display text-2xl uppercase mb-4">
+      <fieldset onFocus={() => setCommitted(true)} className={sectionCls}>
+        <legend className="sr-only">
           {detailsOpen ? "3. Emergency contact and health" : "3. Health"}
         </legend>
+        <StepHeading
+          number="3"
+          title={detailsOpen ? "Emergency contact & health" : "Health"}
+          description="This information stays private and helps our team respond safely if you need support."
+        />
         {detailsOpen && (
         <>
-        <p className="text-lg mb-4 text-ink/70">
+        <p className="mb-5 rounded-xl bg-court/50 p-4 text-lg text-ink/70">
           Someone we can reach if you get hurt while you&apos;re playing. Please don&apos;t use your
           own number.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div id="field-emergencyName">
             <label htmlFor="emergencyName" className={labelCls}>Contact name</label>
             <input
@@ -1079,18 +1172,23 @@ export function RegistrationForm({
         <details
           open={healthOpen}
           onToggle={(e) => setHealthOpen(e.currentTarget.open)}
-          className={detailsOpen ? "mt-8 border-t-2 border-ink/20 pt-6" : ""}
+          className={`group overflow-hidden rounded-xl border border-ink/15 bg-court/40 ${detailsOpen ? "mt-7" : ""}`}
         >
-          <summary className="cursor-pointer text-lg font-bold">
-            Anything the coach should know if you need help on the court?
+          <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-lg font-bold sm:px-5">
+            <span>Anything the coach should know if you need help on the court?</span>
+            <Icon
+              name="chevron"
+              className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
+            />
           </summary>
-          <p className="text-lg mb-4 mt-3 text-ink/70">
-            Both are optional, and only our staff see them.
-          </p>
-          <div className="space-y-4">
+          <div className="border-t border-ink/15 bg-white px-4 pb-5 pt-4 sm:px-5">
+            <p className="mb-4 text-lg text-ink/70">
+              Both are optional, and only our staff see them.
+            </p>
+            <div className="space-y-5">
             <div id="field-allergies">
               <label htmlFor="allergies" className={labelCls}>
-                Allergies <span className="font-normal text-ink/60">(optional)</span>
+                Allergies <span className="font-normal text-ink/70">(optional)</span>
               </label>
               <input
                 id="allergies"
@@ -1107,11 +1205,11 @@ export function RegistrationForm({
             <div id="field-medicalNotes">
               <label htmlFor="medicalNotes" className={labelCls}>
                 Medical conditions or medications{" "}
-                <span className="font-normal text-ink/60">(optional)</span>
+                <span className="font-normal text-ink/70">(optional)</span>
               </label>
               <textarea
                 id="medicalNotes"
-                className={`${inputCls} min-h-24 py-3`}
+                className={`${textareaCls} min-h-24`}
                 value={medicalNotes}
                 maxLength={MEDICAL_NOTES_MAX}
                 rows={3}
@@ -1122,42 +1220,59 @@ export function RegistrationForm({
               />
               {fieldError("medicalNotes")}
             </div>
+            </div>
           </div>
         </details>
       </fieldset>
 
       {/* Waiver */}
-      <fieldset>
-        <legend className="font-display text-2xl uppercase mb-4">4. Waiver</legend>
-        <p className="text-lg mb-3">{WAIVER_SUMMARY}</p>
-        <details className="mb-4 border-2 border-ink p-4">
-          <summary className="cursor-pointer font-bold text-lg">Read the full waiver</summary>
-          <div className="mt-3 space-y-3 text-base">
+      <fieldset className={sectionCls}>
+        <legend className="sr-only">4. Waiver</legend>
+        <StepHeading
+          number="4"
+          title="Waiver"
+          description="Please review the participation and media terms before continuing."
+        />
+        <p className="mb-4 text-lg leading-relaxed">{WAIVER_SUMMARY}</p>
+        <details className="group mb-5 overflow-hidden rounded-xl border border-ink/20 bg-court/40">
+          <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-lg font-bold sm:px-5">
+            <span>Read the full waiver</span>
+            <Icon
+              name="chevron"
+              className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <div className="space-y-3 border-t border-ink/15 bg-white px-4 pb-5 pt-4 text-base leading-relaxed sm:px-5">
             <p>{WAIVER_TEXT}</p>
             <p>{MEDIA_CONSENT_TEXT}</p>
             <p>{REFUND_POLICY_TEXT}</p>
           </div>
         </details>
         <div id="field-waiver">
-          <label className="flex items-start gap-3 text-lg cursor-pointer">
+          <label className="flex cursor-pointer items-start gap-4 rounded-xl border-2 border-ink/20 bg-court/50 p-4 text-lg transition hover:border-ink/50 sm:p-5">
             <input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)}
-              className="mt-1 h-6 w-6 accent-[#e22b2b]" {...problemProps("waiver")} />
-            <span>I have read the waiver and media consent, and I agree.</span>
+              className="mt-1 h-6 w-6 accent-brand" {...problemProps("waiver")} />
+            <span className="font-bold">I have read the waiver and media consent, and I agree.</span>
           </label>
           {fieldError("waiver")}
         </div>
       </fieldset>
 
       {/* Payment */}
-      <fieldset id="payment" tabIndex={-1}>
-        <legend className="font-display text-2xl uppercase mb-4">5. Pay & finish</legend>
+      <fieldset id="payment" tabIndex={-1} className={`${sectionCls} border-brand/35`}>
+        <legend className="sr-only">5. Pay and finish</legend>
+        <StepHeading
+          number="5"
+          title="Pay & finish"
+          description="Choose your payment method. We will email your confirmation immediately."
+        />
         {/* Promo codes apply to any package, so this sits outside the drop-in
             branch that holds the free-nights code box. */}
-        <div className="mb-6 max-w-md">
+        <div className="mb-6 rounded-xl bg-court/50 p-4 sm:p-5">
           <label htmlFor="promoCode" className={labelCls}>
             Promo code? (optional)
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
               id="promoCode"
               className={inputCls}
@@ -1176,7 +1291,7 @@ export function RegistrationForm({
               onClick={applyPromo}
               disabled={promoPending || !promoInput.trim() || !hasPriceableSelection}
               aria-label="Apply promo code"
-              className="min-h-12 shrink-0 border-2 border-ink px-5 text-lg font-bold hover:bg-court disabled:border-ink/30 disabled:text-ink/30"
+              className="min-h-12 shrink-0 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-ink hover:text-white disabled:border-ink/20 disabled:bg-white disabled:text-ink/30"
             >
               {promoPending ? "Checking…" : "Apply"}
             </button>
@@ -1193,7 +1308,7 @@ export function RegistrationForm({
           )}
         </div>
 
-        <p className="text-2xl mb-6">
+        <p className="mb-6 rounded-xl bg-ink px-5 py-4 text-xl text-white sm:text-2xl">
           {hasPriceableSelection ? (
             <>
               Total: <strong>{formatMoney(payable)}{payable > 0 ? " +tax" : ""}</strong>
@@ -1212,7 +1327,7 @@ export function RegistrationForm({
             ref={problemSummary}
             tabIndex={-1}
             role="alert"
-            className="mb-6 border-2 border-brand p-5"
+            className="mb-6 rounded-xl border-2 border-brand bg-brand-tint/40 p-5"
           >
             <p className="text-lg font-bold text-brand">
               {problems.length === 1
@@ -1233,7 +1348,7 @@ export function RegistrationForm({
           </div>
         )}
         {error && (
-          <p role="alert" className="mb-4 border-2 border-brand text-brand font-bold p-4 text-lg">
+          <p role="alert" className="mb-4 rounded-xl border-2 border-brand bg-brand-tint/40 p-4 text-lg font-bold text-brand">
             {error}
           </p>
         )}
@@ -1243,7 +1358,7 @@ export function RegistrationForm({
           </Button>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
                 {pending ? "One moment…" : "Pay by Interac e-Transfer"}
               </Button>
@@ -1263,7 +1378,7 @@ export function RegistrationForm({
       </form>
 
       {price && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t-2 border-ink bg-white p-3 lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t-2 border-ink bg-white/95 p-3 shadow-[0_-8px_30px_rgb(16_35_63_/_0.15)] backdrop-blur lg:hidden">
           <p className="text-lg font-bold">
             {hasPriceableSelection
               ? `Total: ${formatMoney(payable)}${payable > 0 ? " +tax" : ""}`
@@ -1271,7 +1386,7 @@ export function RegistrationForm({
           </p>
           <a
             href="#payment"
-            className="inline-flex min-h-12 items-center border-2 border-ink bg-brand px-5 text-lg font-bold text-white"
+            className="inline-flex min-h-12 items-center rounded-xl border-2 border-ink bg-brand px-5 text-lg font-bold text-white shadow-sm"
           >
             {payable === 0 ? "Continue to registration" : "Continue to payment"}
           </a>

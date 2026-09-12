@@ -1,3 +1,4 @@
+import { esc } from "./email/html";
 import { createHmac, timingSafeEqual } from "crypto";
 
 /**
@@ -129,8 +130,6 @@ export interface ClubIdentity {
  * has to remember is a footer that is eventually forgotten.
  */
 export function blastFooterHtml(club: ClubIdentity, unsubscribeUrl: string): string {
-  const esc = (value: string) =>
-    value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   return `
   <hr style="margin:32px 0;border:none;border-top:1px solid #ddd">
   <p style="font-size:13px;color:#555">

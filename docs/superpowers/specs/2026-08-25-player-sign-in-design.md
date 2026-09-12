@@ -1,7 +1,8 @@
 # Player sign-in
 
 **Date:** 2026-08-25
-**Status:** approved, not built
+**Status:** built. `src/lib/auth.ts` holds the roles and guards, `/account/login`,
+`/account/signup` and `/account/verify` the pages. Confirmed 2026-09-04.
 
 ## The problem
 

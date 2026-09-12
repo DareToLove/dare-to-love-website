@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { unsubscribeSignatureValid } from "@/lib/email-blast";
 import { isOptedOut } from "@/lib/queries/email-blasts";
 import { unsubscribe } from "./actions";
+import { inputCls, labelCls } from "@/components/form-styles";
 
 export const metadata: Metadata = {
   title: "Unsubscribe | DARE to LOVE Sports Club",
@@ -67,14 +68,14 @@ export default async function UnsubscribePage({
           <form action={unsubscribe} className="mt-6">
             <input type="hidden" name="email" value={e} />
             <input type="hidden" name="token" value={t} />
-            <label className="block text-lg font-bold" htmlFor="reason">
+            <label className={labelCls} htmlFor="reason">
               Anything you want to tell the club? (optional)
             </label>
             <input
               id="reason"
               name="reason"
               maxLength={255}
-              className="mt-1 w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg"
+              className={inputCls}
             />
             <button
               type="submit"

@@ -25,6 +25,8 @@ export interface GateAccess {
   token: string;
   require_sign_in: boolean;
   require_allowlist: boolean;
+  /** The club has opened this court's spare nights to public drop-ins. */
+  allow_dropins: boolean;
 }
 
 export interface GateInput {
@@ -78,6 +80,20 @@ export function gateVerdict({
   if (access.require_allowlist && emailAllowed === false) return "not_allowed";
 
   return "open";
+}
+
+/**
+ * Whether a visitor the gate turned away may still buy single nights.
+ *
+ * A gated court is full to the public, and stays so for season packages: the
+ * group holds the court. Drop-ins are different money on different nights,
+ * and when the club switches them on, somebody without the link gets the form
+ * with only the drop-in package on it. Only the no-link case: a group's own
+ * member who failed the sign-in or allow-list check is told about that, not
+ * quietly downgraded to a drop-in.
+ */
+export function dropinsOpenToPublic(access: GateAccess | null, verdict: GateVerdict): boolean {
+  return verdict === "needs_token" && Boolean(access?.allow_dropins);
 }
 
 /**

@@ -8,7 +8,7 @@
  *
  * | Format                     | Price       |
  * |----------------------------|-------------|
- * | One to one, per hour       | $75         |
+ * | One to one, per lesson     | $75         |
  * | Group of 4, drop-in lesson | $39 + tax   |
  * | Group of 4, 6 lessons      | $200 + tax  |
  * | Group of 6, 6 lessons      | $160 + tax  |
@@ -45,7 +45,7 @@ export const LESSON_OPTIONS: LessonOption[] = [
   {
     id: "private-hour",
     format: "private",
-    label: "One to one, per hour",
+    label: "One to one, per lesson",
     priceCents: 7_500,
     groupSize: null,
     lessons: 1,
@@ -94,7 +94,7 @@ export const LESSON_OPTIONS: LessonOption[] = [
     priceCents: 0,
     groupSize: null,
     lessons: 1,
-    includes: "Free for bundlers. Date and location to be arranged",
+    includes: "Date and location to be arranged",
   },
 ];
 
@@ -108,7 +108,7 @@ export const PAID_LESSON_OPTIONS = LESSON_OPTIONS.filter(
 );
 
 /**
- * What a package costs per lesson, for the comparison the table is for.
+ * What a package costs per lesson, for the comparison the page is for.
  *
  * A group of eight at $140 is $23.33 a lesson against $33.33 in a group of
  * four, and that difference is the reason to fill the group - but only if it
@@ -116,6 +116,54 @@ export const PAID_LESSON_OPTIONS = LESSON_OPTIONS.filter(
  */
 export function perLessonCents(option: LessonOption): number {
   return Math.round(option.priceCents / Math.max(1, option.lessons));
+}
+
+/**
+ * The single lesson every package is measured against.
+ *
+ * It is the only thing on the list anybody can buy one at a time, so it is the
+ * only honest answer to "what would I pay otherwise". Deliberately looked up by
+ * id rather than by taking the cheapest single lesson: if the club adds another
+ * one-off rate later, which one anchors the packages is a decision for them and
+ * should show up here as an edit, not as a number that silently changes.
+ */
+const ANCHOR_ID = "group4-dropin";
+
+export interface LessonValue {
+  /** Price of one lesson inside the package. */
+  perLessonCents: number;
+  /** What the same number of single lessons would cost, or null if not comparable. */
+  anchorCents: number | null;
+  /** Anchor minus price. Null when there is nothing to compare or nothing saved. */
+  savingCents: number | null;
+}
+
+/**
+ * What a lesson option is worth against buying single lessons.
+ *
+ * Only packages get a saving. A single lesson has nothing to compare with, and
+ * one-to-one coaching is a different product rather than a cheaper or dearer
+ * version of the same one - putting a "saving" on either would be inventing a
+ * comparison the club does not make.
+ *
+ * A package that costs more than the singles it replaces returns no saving
+ * rather than a negative one. That is not a hypothetical: the club sets these
+ * prices by hand and a group package priced above six drop-ins is a typo the
+ * page should stay quiet about, not advertise backwards.
+ */
+export function lessonValue(option: LessonOption): LessonValue {
+  const perLesson = perLessonCents(option);
+  const anchor = LESSON_OPTIONS.find((o) => o.id === ANCHOR_ID);
+  if (!anchor || option.lessons <= 1 || option.format !== "group-package") {
+    return { perLessonCents: perLesson, anchorCents: null, savingCents: null };
+  }
+  const anchorCents = anchor.priceCents * option.lessons;
+  const saving = anchorCents - option.priceCents;
+  return {
+    perLessonCents: perLesson,
+    anchorCents,
+    savingCents: saving > 0 ? saving : null,
+  };
 }
 
 export type BundlerLessonState =

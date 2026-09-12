@@ -6,6 +6,7 @@ import { submitVolunteerApplication } from "./actions";
 import { AVAILABILITY_MAX, EXPERIENCE_MAX, VOLUNTEER_ROLES } from "@/lib/volunteer-application";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { pageMetadata } from "@/lib/seo";
+import { inputCls, labelCls, sectionCls, textareaCls } from "@/components/form-styles";
 
 export const metadata = pageMetadata({
   title: "Volunteer",
@@ -22,11 +23,6 @@ const STEPS = [
   ["02", "Meet the team", "Our Volunteer Committee will arrange a short call or meeting."],
   ["03", "Get ready", "Complete free Safe Sport Training and provide a Vulnerable Sector Check."],
 ];
-
-const inputCls =
-  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg " +
-  "focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
-const labelCls = "block font-bold text-lg mb-1";
 
 export default async function VolunteerPage({
   searchParams,
@@ -107,7 +103,7 @@ export default async function VolunteerPage({
                 <form
                   action={submitVolunteerApplication}
                   data-clarity-mask="true"
-                  className="mt-6 max-w-3xl space-y-6 rounded-2xl border-2 border-ink bg-white p-6 md:p-8"
+                  className={`${sectionCls} mt-6 max-w-3xl space-y-6`}
                 >
                   <div className="grid gap-6 sm:grid-cols-2">
                     <div>
@@ -142,17 +138,17 @@ export default async function VolunteerPage({
 
                   <div>
                     <label className={labelCls} htmlFor="availability">
-                      When you&rsquo;re free <span className="font-normal text-ink/60">(optional)</span>
+                      When you&rsquo;re free <span className="font-normal text-ink/70">(optional)</span>
                     </label>
                     <input id="availability" name="availability" maxLength={AVAILABILITY_MAX}
                       placeholder="Tuesday and Thursday evenings" className={inputCls} />
                   </div>
                   <div>
                     <label className={labelCls} htmlFor="experience">
-                      Anything else we should know? <span className="font-normal text-ink/60">(optional)</span>
+                      Anything else we should know? <span className="font-normal text-ink/70">(optional)</span>
                     </label>
                     <textarea id="experience" name="experience" rows={4} maxLength={EXPERIENCE_MAX}
-                      className="w-full rounded-lg border-2 border-ink bg-white px-4 py-3 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2" />
+                      className={textareaCls} />
                   </div>
 
                   {/* Honeypot: hidden from people, catnip for bots. */}

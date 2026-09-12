@@ -198,6 +198,10 @@ export interface Coach {
   name: string;
   email: string;
   phone: string;
+  /** What /coaches shows. `listed` off keeps the row and their assigned nights, off the page. */
+  photoUrl: string | null;
+  bio: string;
+  listed: boolean;
 }
 
 export type VendorStatus = "pending" | "approved" | "rejected";

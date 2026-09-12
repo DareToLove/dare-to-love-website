@@ -21,10 +21,13 @@ import { getPeopleForEmail } from "@/lib/queries/players";
 import { pklFailureMessage, prefillDefaultsFrom, type PklPrefillDefaults } from "@/lib/pkl-prefill";
 import { exchangePklToken, pklPrefillConfigured } from "@/lib/pkl-prefill-server";
 import { PklPrefillButton } from "@/components/PklPrefillButton";
-import { WhoIsComing, type AttendeeNight } from "@/components/WhoIsComing";
+import { WhoIsComing, WhoIsComingLocked, type AttendeeNight } from "@/components/WhoIsComing";
 import { PrivateSessionNotice } from "@/components/PrivateSessionNotice";
+import { PromotionNotice } from "@/components/PromotionNotice";
+import { listLivePromotions } from "@/lib/queries/promotions";
+import { promotionOffer } from "@/lib/promotions";
 import { verdictForVisitor } from "@/lib/queries/session-access";
-import { isGateToken } from "@/lib/session-gate";
+import { isGateToken, dropinsOpenToPublic } from "@/lib/session-gate";
 import { isBookableBy } from "@/lib/session-date-status";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { clientIp } from "@/lib/rate-limit";
@@ -100,10 +103,11 @@ export default async function RegisterPage({
     start_time: string | null;
     end_time: string | null;
     dink_and_dash: number;
+    cancel_reason: string;
   }>(
     `SELECT CAST(id AS CHAR) AS id, playDate AS play_date, status,
             startTime AS start_time, endTime AS end_time,
-            isDinkAndDash AS dink_and_dash
+            isDinkAndDash AS dink_and_dash, cancelReason AS cancel_reason
        FROM dtl_session_dates
       WHERE sessionId = ? AND playDate >= ?
       ORDER BY playDate LIMIT 30`,
@@ -152,7 +156,10 @@ export default async function RegisterPage({
   });
   // Past the gate, and only then, the nights the club closed to the public open
   // up. Read once here so the tiles and the form agree on it.
-  const throughGate = verdict === "open" && access !== null;
+  // A public visitor on a court the club opened to drop-ins gets the same
+  // nights a link-holder does, with only the drop-in package to buy them with.
+  const dropinsPublic = dropinsOpenToPublic(access, verdict);
+  const throughGate = (verdict === "open" && access !== null) || dropinsPublic;
 
   // Logged only when a token was actually presented and did not match. Logging
   // every visit with no token at all would let one crawler on a public URL write
@@ -179,6 +186,10 @@ export default async function RegisterPage({
       available,
       spotsLeft: left,
       unavailableReason: available ? null : d.status === "cancelled" ? "cancelled" : "full",
+      // The club is asked "why?" after every cancellation. Staff already type
+      // the answer when they call a night off; this is the same sentence on the
+      // square the player is looking at.
+      cancelReason: d.status === "cancelled" ? d.cancel_reason || null : null,
       timeLabel:
         d.start_time && d.end_time
           ? `${formatTime(d.start_time)}–${formatTime(d.end_time)}`
@@ -195,10 +206,31 @@ export default async function RegisterPage({
        FROM dtl_price_options WHERE sessionId = ?`,
     [sessionId]
   );
-  const prices: PriceChoice[] = priceRows.filter((p) => isPriceOptionOnSale(p, today));
+  const onSale = priceRows.filter((p) => isPriceOptionOnSale(p, today));
+
+  // What the club is giving away today. Read once for the page: the notice
+  // above the form lists them all, and each package carries the line for its
+  // own kind, so a player never has to work out which offer applies to what
+  // they are about to click.
+  const livePromotions = await listLivePromotions(today);
+  const offerByKind = new Map(
+    livePromotions.map((promo) => [promo.trigger_kind, promotionOffer(promo, formatDateLong).short])
+  );
+  const prices: PriceChoice[] = onSale
+    .filter((p) => !dropinsPublic || p.kind === "dropin")
+    .map((p) => ({
+      ...p,
+      offer: offerByKind.get(p.kind) ?? null,
+    }));
   // Stable order: season, sessions, dropin
   const kindOrder = { season: 0, session: 1, dropin: 2 } as const;
   prices.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.amount_cents - b.amount_cents);
+
+  // Only the campaigns a player could actually act on from this page. A
+  // promotion on a package this session does not sell is somebody else's offer.
+  const shownPromotions = livePromotions.filter((promo) =>
+    prices.some((p) => p.kind === promo.trigger_kind)
+  );
 
 
   // The PKLball+ drop-in pre-fill handoff.
@@ -306,13 +338,20 @@ export default async function RegisterPage({
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
       {/* The token has just been spent. Taking it off the URL is what stops a
           refresh from reporting the link as already used. */}
       {pklToken && <ForgetSpentPklToken />}
-      <h1 className="font-display text-3xl md:text-4xl uppercase">
-        Register: {session.loc_name}
-      </h1>
+      <div className="max-w-3xl">
+        <p className="text-sm font-bold uppercase tracking-[0.18em] text-brand">Secure your spot</p>
+        <h1 className="mt-2 font-display text-4xl uppercase leading-none md:text-5xl">
+          Register for {session.loc_name}
+        </h1>
+        <p className="mt-4 text-lg leading-relaxed text-ink/70 sm:text-xl">
+          Choose how you want to play, add your details, and finish with your preferred payment
+          method.
+        </p>
+      </div>
       {cancelled && (
         <p className="mt-4 border-2 border-brand p-4 text-lg">
           Your card payment wasn&apos;t completed. You can try again below or choose e-transfer.
@@ -329,17 +368,25 @@ export default async function RegisterPage({
           {pklNotice}
         </p>
       )}
+      {/* Above the sign-in options and the form: what is on offer is part of
+          deciding which package to buy, so it has to be read before the
+          packages, not after them. */}
+      <PromotionNotice promotions={shownPromotions} className="mt-7" />
       {/* These are three related ways to avoid starting from scratch. Keeping
           them in one panel gives the page one visual landmark instead of three
           competing cards; the light dividers preserve the separate actions. */}
       <aside
         aria-label="Account and PKLball+ options"
-        className="mt-6 divide-y divide-ink/20 overflow-hidden rounded-xl border-2 border-ink bg-court"
+        className="mt-7 divide-y divide-ink/10 overflow-hidden rounded-2xl border border-ink/15 border-l-4 border-l-brand bg-white shadow-[0_8px_24px_rgb(16_35_63_/_0.06)]"
       >
         {/* Offered only to somebody who has not already brought their details
             across, and only when the integration is configured - a button that
-            leads nowhere is worse than no button. */}
-        {!pklDefaults && pklPrefillConfigured() && (
+            leads nowhere is worse than no button.
+            Not offered to a signed-in player either: their own saved details
+            fill this form already, so a trip to PKLball+ and back would swap
+            what they typed here for another club's older copy. The note at the
+            bottom of this panel still tells them PKLball+ exists. */}
+        {!pklDefaults && !player && pklPrefillConfigured() && (
           <PklPrefillButton sessionId={sessionId} embedded />
         )}
         {/* An offer, not a gate: the form below works signed out and always
@@ -347,7 +394,7 @@ export default async function RegisterPage({
             point is that the next three nights do not mean typing the same
             eight fields three times. */}
         {!player && (
-          <p className="px-4 py-3 text-base md:px-5">
+          <p className="px-5 py-4 text-base md:px-6">
             <strong>Booked with us before?</strong>{" "}
             <a
               className="font-bold text-brand underline decoration-2 underline-offset-4"
@@ -360,12 +407,11 @@ export default async function RegisterPage({
         )}
         <SisterSiteNote embedded />
       </aside>
-      {attendeeNights.length > 0 && <WhoIsComing nights={attendeeNights} className="mt-6" />}
-      <div className="mt-8">
+      <div className="mt-10">
         {/* A session the club has closed still shows its schedule and details,
             so someone sent the link can see what they missed and pick another
             night, rather than hitting a dead page. */}
-        {verdict !== "open" ? (
+        {verdict !== "open" && !dropinsPublic ? (
           <PrivateSessionNotice verdict={verdict} label={access?.label} />
         ) : /* A gated session is full to the public on purpose - that is how the
                club marked it before there was a gate. Somebody holding the
@@ -379,6 +425,13 @@ export default async function RegisterPage({
             night</a> - several venues still have room.
           </p>
         ) : prices.length > 0 ? (
+          <>
+            {dropinsPublic && (
+              <p className="mb-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
+                <strong>Drop-ins only at this court.</strong> Season packages are not on sale
+                here - pick the nights you want below.
+              </p>
+            )}
           <RegistrationForm
             sessionId={sessionId}
             prices={prices}
@@ -392,7 +445,19 @@ export default async function RegisterPage({
             people={people}
             pklDefaults={pklDefaults}
             savedDefaults={savedDefaults}
+            whosPlaying={
+              /* Under "Your booking", where somebody deciding whether to come
+                 is already looking. A guest gets the same panel saying what is
+                 behind it rather than no panel at all - but no names: the query
+                 above never ran for them. */
+              player ? (
+                attendeeNights.length > 0 ? <WhoIsComing nights={attendeeNights} className="mt-6" /> : null
+              ) : (
+                <WhoIsComingLocked className="mt-6" />
+              )
+            }
           />
+          </>
         ) : (
           <p className="rounded-xl border-2 border-ink bg-court p-6 text-xl">
             Registration packages are not on sale right now. Please check back soon.

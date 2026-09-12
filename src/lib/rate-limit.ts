@@ -68,6 +68,14 @@ export const RATE_LIMITS = {
   seatHold: { name: "seat.hold", limit: 80, windowSeconds: 10 * MINUTE },
 
   /**
+   * Self check-in from the attendance QR. A gym's worth of phones share one
+   * Wi-Fi address and all scan in the same ten minutes, so the limit is a
+   * court's capacity with room to spare - and still nowhere near what a script
+   * marking strangers present would need.
+   */
+  checkin: { name: "checkin", limit: 80, windowSeconds: 15 * MINUTE },
+
+  /**
    * Completed registrations.
    *
    * Thirty an hour looks loose for one address, and it is deliberate. Sign-ups

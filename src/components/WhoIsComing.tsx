@@ -50,13 +50,20 @@ export function WhoIsComing({
 
   return (
     <details className={`group rounded-xl border-2 border-ink bg-court ${className}`}>
-      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 p-5">
-        <h2 className="font-display text-2xl uppercase">Who&rsquo;s playing</h2>
-        <span className="flex items-center gap-2 text-lg">
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 p-4">
+        {/* One line, always. This rides in the narrow booking column beside the
+            summary card, and the display face is wide: at any larger size the
+            heading and its own label wrap past each other. `whitespace-nowrap`
+            is the part that holds it - the sizes alone still wrapped on a
+            13-inch screen. */}
+        <h2 className="font-display text-lg uppercase whitespace-nowrap">
+          See who&rsquo;s playing
+        </h2>
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm">
           {nights.length === 1 ? "next night" : `next ${nights.length} nights`}
           <Icon
             name="chevron"
-            className="h-5 w-5 transition-transform group-open:rotate-180"
+            className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
           />
         </span>
       </summary>
@@ -67,7 +74,14 @@ export function WhoIsComing({
           signed in can see this, and only first names.
         </p>
 
-        <ul className="mt-4 space-y-3">
+        {/* No scroll of its own. The column this sits in is the scroller (see
+            the aside in RegistrationForm), so the names run to their full
+            length here and one wheel gesture moves the lot. A box inside a box,
+            each with its own scrollbar, is what made this hard to read. */}
+        <ul
+          aria-label="Players booked on the next few nights"
+          className="mt-4 space-y-3"
+        >
           {nights.map((night) => (
             <li key={night.id} className="rounded-xl border-2 border-ink bg-white">
               <p className="border-b-2 border-ink px-4 py-3 text-lg font-bold">
@@ -114,6 +128,57 @@ export function WhoIsComing({
             Turn it off on your account page
           </Link>
           .
+        </p>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * What a signed-out visitor sees in place of the list.
+ *
+ * The names themselves stay behind the same gate they have always been behind:
+ * this renders no attendee data at all, and the query that would fetch it is
+ * never run for a guest. What is new is that the gate says what it is, rather
+ * than the panel simply not existing - somebody who was told "you can see who
+ * is playing" should not be left looking for it.
+ *
+ * Deliberately the same shell as the real thing, so the panel does not jump
+ * around when the same person signs in.
+ */
+export function WhoIsComingLocked({ className = "" }: { className?: string }) {
+  return (
+    <details className={`group rounded-xl border-2 border-ink bg-court ${className}`}>
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 p-4">
+        {/* Same one-line treatment as the members' panel above, so the two do
+            not change shape when somebody signs in. */}
+        <h2 className="font-display text-lg uppercase whitespace-nowrap">
+          See who&rsquo;s playing
+        </h2>
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm">
+          members only
+          <Icon name="chevron" className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+
+      <div className="px-5 pb-5">
+        <p className="text-lg">
+          <strong>Sign in to see who&rsquo;s playing.</strong> Club members can see who has
+          booked the next few nights here, by first name. We keep that inside the club, so it
+          is not shown to the open internet.
+        </p>
+        <p className="mt-3 text-lg">
+          <Link
+            href="/account/login"
+            className="font-bold underline decoration-2 underline-offset-4"
+          >
+            Sign in or create an account
+          </Link>
+          . It takes a minute, and it is free - your account also fills this form in for you
+          next time.
+        </p>
+        <p className="mt-3 text-base text-ink/70">
+          You do not need an account to book. The form below works exactly as it always has.
         </p>
       </div>
     </details>

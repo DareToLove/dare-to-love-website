@@ -26,6 +26,11 @@ export interface CalendarEvent {
   status: SessionDateStatus;
   /** True when this night runs at its own time rather than the weekly one. */
   moved: boolean;
+  /** Why it was called off, when staff wrote one. Empty otherwise. */
+  cancelReason: string;
+  cancelledBy: string;
+  /** Already formatted for Toronto, or null on a night nobody's name is on. */
+  cancelledAt: string | null;
   /** Which sport this is - the club runs two out of the same schools. */
   program: ProgramChip;
   /** People expected, and the seats there are. */
@@ -105,6 +110,17 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                 {cancelled && <strong className="text-brand"> · cancelled</strong>}
                 {full && <strong className="text-brand"> · full</strong>}
               </p>
+              {cancelled && event.cancelReason && (
+                <p className="text-lg">
+                  <strong>Why:</strong> {event.cancelReason}
+                </p>
+              )}
+              {cancelled && event.cancelledBy && (
+                <p className="text-lg">
+                  <strong>Removed by:</strong> {event.cancelledBy}
+                  {event.cancelledAt && ` · ${event.cancelledAt}`}
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -259,6 +275,23 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
             <input type="hidden" name="sessionDateId" value={event.sessionDateId} />
             <input type="hidden" name="status" value={cancelled ? "available" : "cancelled"} />
             {!cancelled && (
+              <>
+                {/* Optional, because a night gets called off from a phone at the
+                    gym door and a required field would be typed as "x". When it
+                    is filled in it goes into the players' email too. */}
+                <label className={labelCls} htmlFor={`reason-${event.sessionDateId}`}>
+                  Why is it off? (optional)
+                </label>
+                <input
+                  id={`reason-${event.sessionDateId}`}
+                  name="reason"
+                  maxLength={300}
+                  placeholder="e.g. Snow - the school is closed"
+                  className={`${inputCls} w-full`}
+                />
+              </>
+            )}
+            {!cancelled && (
               <label className="flex items-center gap-3 text-lg min-h-12">
                 <input type="checkbox" name="notifyPlayers" className="h-6 w-6 accent-[#e22b2b]" />
                 Email the {attendees ? attendees.players.length : ""} registered player
@@ -268,6 +301,11 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
             <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
               {cancelled ? "Put this night back on" : "Cancel this night"}
             </button>
+            {cancelled && (
+              <p className="mt-2 text-base text-ink/70">
+                Putting the night back on clears the reason it was called off.
+              </p>
+            )}
           </form>
         </div>
       </dialog>

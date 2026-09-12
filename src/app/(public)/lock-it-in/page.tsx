@@ -22,6 +22,7 @@ import type { Metadata } from "next";
 import { CLUB_EMAIL } from "@/lib/club";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/Button";
+import { inputCls, labelCls } from "@/components/form-styles";
 import { LockInCountdown } from "@/components/LockInCountdown";
 import { PageHero } from "@/components/PageHero";
 import {
@@ -197,7 +198,7 @@ function AccessGate({ wrongCode }: { wrongCode: boolean }) {
           Raymond camp. Your code is in the message the club sent you.
         </p>
         <form method="get" className="mt-6">
-          <label htmlFor="code" className="block text-lg font-bold">
+          <label htmlFor="code" className={labelCls}>
             Access code
           </label>
           <input
@@ -208,7 +209,7 @@ function AccessGate({ wrongCode }: { wrongCode: boolean }) {
             autoComplete="off"
             autoCapitalize="characters"
             aria-describedby={wrongCode ? "code-error" : undefined}
-            className="mt-2 min-h-12 w-full rounded-lg border-2 border-ink px-4 text-lg uppercase"
+            className={`${inputCls} uppercase`}
           />
           {wrongCode ? (
             <p id="code-error" className="mt-2 text-lg font-bold text-brand">

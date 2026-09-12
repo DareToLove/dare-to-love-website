@@ -74,10 +74,22 @@ export async function runImport(csvText: string): Promise<ImportSummary> {
     }
 
     // Idempotence: skip if this person already has this package at this session.
+    // The name is part of the key, not just the address: a household books
+    // several people on one email, so matching on the address alone would read
+    // the second child in a family as a re-run of the first and drop them from
+    // the import without anybody noticing.
     const dup = await one<{ c: number }>(
       `SELECT COUNT(*) AS c FROM dtl_registrations
-        WHERE sessionId = ? AND priceOptionId = ? AND email = ? AND status <> 'cancelled'`,
-      [session.id, option.id, row.email.toLowerCase()]
+        WHERE sessionId = ? AND priceOptionId = ? AND email = ?
+          AND LOWER(firstName) = ? AND LOWER(lastName) = ?
+          AND status <> 'cancelled'`,
+      [
+        session.id,
+        option.id,
+        row.email.toLowerCase(),
+        row.firstName.trim().toLowerCase(),
+        row.lastName.trim().toLowerCase(),
+      ]
     );
     if ((dup?.c ?? 0) > 0) {
       skipped.push(`${row.firstName} ${row.lastName}: already registered (${row.email}).`);

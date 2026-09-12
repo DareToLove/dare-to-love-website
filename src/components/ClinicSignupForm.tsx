@@ -5,10 +5,7 @@ import { useFormStatus } from "react-dom";
 import { Button } from "@/components/Button";
 import { submitClinicSignup } from "@/app/(public)/clinic/[id]/actions";
 import { initialClinicState } from "@/lib/clinic";
-
-const inputCls =
-  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
-const labelCls = "block font-bold text-lg mb-1";
+import { inputCls, labelCls, sectionCls } from "@/components/form-styles";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -37,7 +34,7 @@ export function ClinicSignupForm({ clinicId }: { clinicId: string }) {
   const v = state.values;
 
   return (
-    <form action={formAction} className="mt-6 space-y-5">
+    <form action={formAction} className={`${sectionCls} mt-6 space-y-5`}>
       <input type="hidden" name="clinicId" value={clinicId} />
 
       {state.problems.length > 0 && (

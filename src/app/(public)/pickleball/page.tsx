@@ -4,6 +4,9 @@ import { LocationFinder } from "@/components/LocationFinder";
 import { PageHero } from "@/components/PageHero";
 import { getSessionsByProgram } from "@/lib/queries/locations";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { PromotionNotice } from "@/components/PromotionNotice";
+import { listLivePromotions } from "@/lib/queries/promotions";
+import { todayToronto } from "@/lib/dates";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
@@ -18,6 +21,9 @@ export const dynamic = "force-dynamic";
 
 export default async function PickleballPage() {
   const sessions = await getSessionsByProgram("pickleball");
+  // What is on offer, before a court is even chosen. Empty most of the year,
+  // and the component renders nothing when there is nothing running.
+  const promotions = await listLivePromotions(todayToronto());
 
   return (
     <>
@@ -34,6 +40,7 @@ export default async function PickleballPage() {
       />
       <section className="court-grid px-4 py-6 sm:px-8">
         <div className="mx-auto max-w-6xl">
+          <PromotionNotice promotions={promotions} className="mb-6" />
           {/* A button rather than a link inside a sentence, and beside the
               results count where the eye already is. As an underlined phrase in
               a paragraph above the finder it was being read straight past -

@@ -3,10 +3,12 @@ import { q } from "@/lib/db/mysql";
 import { setSessionDateFullness, updateSession, updatePriceOption } from "./actions";
 import type { SessionDateStatus } from "@/lib/db/types";
 import { CalendarEventButton } from "@/components/admin/CalendarEventButton";
+import { DeleteVenueButton } from "@/components/admin/DeleteVenueButton";
 import { formatTime } from "@/lib/queries/locations";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { countRegistrationsByDate } from "@/lib/capacity";
 import { programChip, PROGRAM_CHIPS } from "@/lib/programs";
+import { formatTimestampToronto } from "@/lib/dates";
 import {
   WEEKDAY_LABELS,
   monthGrid,
@@ -43,6 +45,11 @@ interface DateRow {
   end_time: string;
   /** 1 when this night carries its own time. */
   moved: number;
+  /** Why it was called off. Empty on every night nobody wrote a reason for. */
+  cancel_reason: string;
+  /** Who called it off and when, UTC. Both blank on nights cancelled before 0048. */
+  cancelled_by: string;
+  cancelled_at: string | null;
   program_slug: string;
   program_name: string;
 }
@@ -63,9 +70,18 @@ export default async function CalendarPage({
     month?: string;
     error?: string;
     added?: string;
+    deleted?: string;
+    nights?: string;
   }>;
 }) {
-  const { session: sessionParam, month, error, added } = await searchParams;
+  const {
+    session: sessionParam,
+    month,
+    error,
+    added,
+    deleted,
+    nights: deletedNights,
+  } = await searchParams;
 
   const sessions = await q<SessionRow>(
     `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
@@ -99,7 +115,9 @@ export default async function CalendarPage({
             d.playDate AS play_date, d.status, l.name AS location_name,
             COALESCE(d.startTime, s.startTime) AS start_time,
             COALESCE(d.endTime, s.endTime) AS end_time,
-            (d.startTime IS NOT NULL) AS moved,
+            (d.startTime IS NOT NULL) AS moved, d.cancelReason AS cancel_reason,
+            d.cancelledBy AS cancelled_by,
+            DATE_FORMAT(d.cancelledAt, '%Y-%m-%d %H:%i:%s') AS cancelled_at,
             p.slug AS program_slug, p.name AS program_name
        FROM dtl_session_dates d
        JOIN dtl_sessions s ON s.id = d.sessionId
@@ -166,6 +184,14 @@ export default async function CalendarPage({
           + Add a venue
         </Link>
       </div>
+
+      {deleted && (
+        <p role="status"
+          className="mb-6 rounded-xl border-2 border-ink bg-court p-4 text-lg font-bold">
+          {deleted} was deleted, along with {deletedNights ?? "all"} of its dates. Nobody
+          was emailed - a deleted venue had no registrations to email.
+        </p>
+      )}
 
       {added && (
         <p role="status"
@@ -272,6 +298,11 @@ export default async function CalendarPage({
                                     sessionId: entry.session_id,
                                     status: entry.status,
                                     moved: Boolean(entry.moved),
+                                    cancelReason: entry.cancel_reason,
+                                    cancelledBy: entry.cancelled_by,
+                                    cancelledAt: entry.cancelled_at
+                                      ? formatTimestampToronto(entry.cancelled_at)
+                                      : null,
                                     program: programChip(entry.program_slug, entry.program_name),
                                     registered: countByDate.get(entry.id) ?? 0,
                                     capacity: capacityBySession.get(entry.session_id) ?? 0,
@@ -401,6 +432,27 @@ export default async function CalendarPage({
                 <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Save</button>
               </form>
             ))}
+          </div>
+
+          <h2 className="font-display text-2xl uppercase mt-10 mb-4">Delete this venue</h2>
+          <div className="border-2 border-brand p-4 max-w-2xl">
+            <p className="text-lg">
+              Removes {selected.location_name} and all {dates.length} of its dates from the
+              site completely. Use this for a court added by mistake or one that fell through
+              before anybody registered.
+            </p>
+            <p className="text-lg mt-2">
+              <strong>Not the same as cancelling.</strong> A cancelled night stays on the
+              calendar, keeps its roster and emails the players. This leaves nothing behind,
+              and a venue somebody has already registered for cannot be deleted at all.
+            </p>
+            <div className="mt-4">
+              <DeleteVenueButton
+                sessionId={selected.id}
+                venueName={selected.location_name}
+                nights={dates.length}
+              />
+            </div>
           </div>
         </>
       ) : (

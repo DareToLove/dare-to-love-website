@@ -11,6 +11,7 @@ import { describeBooking } from "@/lib/player-bookings";
 import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/Button";
+import { inputCls, labelCls } from "@/components/form-styles";
 import { CopyButton } from "@/components/CopyButton";
 import { Icon } from "@/components/Icon";
 import { signOut } from "@/lib/auth-actions";
@@ -38,7 +39,7 @@ export const dynamic = "force-dynamic";
 const TONE: Record<string, string> = {
   good: "border-go bg-court text-go",
   owing: "border-brand bg-brand-tint text-brand-deep",
-  off: "border-ink/30 bg-court/60 text-ink/60",
+  off: "border-ink/30 bg-court/60 text-ink/70",
 };
 
 /**
@@ -492,7 +493,7 @@ export default async function AccountPage({
                     return (
                       <li
                         key={code.code}
-                        className={`rounded-xl border-2 p-4 ${used ? "border-ink/25 bg-court/60 text-ink/60" : "border-ink bg-court"}`}
+                        className={`rounded-xl border-2 p-4 ${used ? "border-ink/25 bg-court/60 text-ink/70" : "border-ink bg-court"}`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-display text-xl tracking-wide">{code.code}</span>
@@ -589,7 +590,7 @@ export default async function AccountPage({
             <p className="mt-3 text-lg text-ink/70">Optional. You can always sign in with an emailed code.</p>
             <form action={setPlayerPassword} data-clarity-mask="true" className="mt-5 space-y-4">
               <div>
-                <label htmlFor="playerPassword" className="mb-1 block text-lg font-bold">New password</label>
+                <label htmlFor="playerPassword" className={labelCls}>New password</label>
                 <input
                   id="playerPassword"
                   name="password"
@@ -597,11 +598,11 @@ export default async function AccountPage({
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  className="min-h-12 w-full border-2 border-ink px-4 text-lg"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label htmlFor="playerPasswordConfirm" className="mb-1 block text-lg font-bold">Confirm password</label>
+                <label htmlFor="playerPasswordConfirm" className={labelCls}>Confirm password</label>
                 <input
                   id="playerPasswordConfirm"
                   name="confirm"
@@ -609,7 +610,7 @@ export default async function AccountPage({
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  className="min-h-12 w-full border-2 border-ink px-4 text-lg"
+                  className={inputCls}
                 />
               </div>
               <Button type="submit">Save password</Button>

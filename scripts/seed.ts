@@ -14,6 +14,7 @@
  *
  * Run: npm run seed   (requires DATABASE_URL, the Aiven MySQL connection string, in .env.local or .env)
  */
+import { loadScriptEnv } from "./load-env";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { resolve } from "path";
 import { playDates } from "../src/lib/dates";
@@ -28,15 +29,7 @@ import { sq, sexec, scriptMysql } from "./mysql";
 
 const WITH_MOCK_REGISTRATIONS = process.argv.includes("--with-mock-registrations");
 
-// Minimal .env loader (avoid dotenv dep), same precedence as Next.js: .env.local wins over .env
-for (const file of [".env.local", ".env"]) {
-  const envPath = resolve(process.cwd(), file);
-  if (!existsSync(envPath)) continue;
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
-  }
-}
+loadScriptEnv();
 
 if (!process.env.DATABASE_URL) {
   console.error("Missing DATABASE_URL (Aiven MySQL connection string) in .env.local");

@@ -30,6 +30,8 @@ const reg: Registration = {
 
 const summary: SessionSummary = {
   locationName: "St. Raymond",
+  programSlug: "pickleball",
+  programName: "Pickleball",
   address: "1 Court Way, Brampton",
   entryNotes: "Use the gym door",
   dayLabel: "Tuesdays",
@@ -137,5 +139,20 @@ describe("confirmationHtml gift codes", () => {
 
     expect(html).toContain("GIFT-AAAAA");
     expect(html).not.toContain("They expire on");
+  });
+});
+
+describe("confirmation copy by sport", () => {
+  it("does not tell a basketball player to bring a paddle or to look on PKLball+", () => {
+    const basketball = { ...summary, programSlug: "basketball", programName: "FAITH over Fear Basketball" };
+    const html = etransferInstructionsHtml(reg, basketball);
+    expect(html).toContain("St. Raymond · FAITH over Fear Basketball");
+    expect(html).not.toContain("Also on PKLball+");
+    expect(confirmationHtml(reg, basketball)).not.toContain("paddle");
+  });
+
+  it("keeps both for pickleball", () => {
+    expect(etransferInstructionsHtml(reg, summary)).toContain("Also on PKLball+");
+    expect(confirmationHtml(reg, summary)).toContain("paddle");
   });
 });

@@ -8,8 +8,20 @@ import { StickyMobileCta } from "@/components/StickyMobileCta";
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      {/* Off screen until it is tabbed to, which is the only time it is any
+          use: the header carries nine nav links plus the Register button, and
+          without this a keyboard user tabs through all of them on every page
+          before reaching the form they came for. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-12 focus:items-center focus:rounded-xl focus:border-2 focus:border-ink focus:bg-white focus:px-5 focus:text-lg focus:font-bold"
+      >
+        Skip to the main content
+      </a>
       <Header />
-      <main className="flex-1">{children}</main>
+      <main id="main" tabIndex={-1} className="flex-1">
+        {children}
+      </main>
       <Footer />
       {/* After the footer, not before it: the component renders a spacer the
           height of the bar, and the bar is pinned over the very bottom of the

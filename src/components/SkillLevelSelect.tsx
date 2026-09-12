@@ -115,7 +115,7 @@ export function SkillLevelSelect({
         onKeyDown={onKeyDown}
         className={`${inputCls} flex items-center justify-between gap-2 text-left`}
       >
-        <span className={value ? "" : "text-ink/60"}>{value || "Choose…"}</span>
+        <span className={value ? "" : "text-ink/70"}>{value || "Choose…"}</span>
         <Icon name="chevron" className={`h-5 w-5 shrink-0 ${open ? "rotate-180" : ""}`} />
       </button>
 

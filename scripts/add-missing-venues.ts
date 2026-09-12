@@ -17,19 +17,11 @@
  * Matching is on program + name + address + weekday: a school hosts more than
  * one sport on more than one night, and `dtl_locations.name` is not unique.
  */
-import { existsSync, readFileSync } from "fs";
-import { resolve } from "path";
+import { loadScriptEnv } from "./load-env";
 import mysql from "mysql2/promise";
 import { SCHEDULE_2026_27, DROPIN_CENTS, type ScheduleSession } from "./data/schedule-2026-27";
 
-for (const file of [".env.local", ".env"]) {
-  const envPath = resolve(process.cwd(), file);
-  if (!existsSync(envPath)) continue;
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (match && !process.env[match[1]]) process.env[match[1]] = match[2];
-  }
-}
+loadScriptEnv();
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

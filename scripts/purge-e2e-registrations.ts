@@ -29,21 +29,13 @@
  * one `dtl_` table and is checked against src/lib/sql-tables.ts before it is
  * sent, the same boundary the migration runner enforces.
  */
-import { existsSync, readFileSync } from "fs";
-import { resolve } from "path";
+import { loadScriptEnv } from "./load-env";
 import mysql from "mysql2/promise";
 import type { RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { foreignTables } from "../src/lib/sql-tables";
 import { normalizeCaCert } from "../src/lib/db-ssl";
 
-for (const file of [".env.local", ".env"]) {
-  const envPath = resolve(process.cwd(), file);
-  if (!existsSync(envPath)) continue;
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (match && !process.env[match[1]]) process.env[match[1]] = match[2];
-  }
-}
+loadScriptEnv();
 
 const APPLY = process.argv.includes("--apply");
 

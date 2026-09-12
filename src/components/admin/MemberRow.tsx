@@ -85,12 +85,12 @@ export function MemberRow({
           <span className="block text-base text-ink/70">{member.locations}</span>
         </td>
         <td className={cell}>
-          {age !== null ? age : <span className="text-ink/50">{member.age_bracket}</span>}
+          {age !== null ? age : <span className="text-ink/70">{member.age_bracket}</span>}
         </td>
         <td className={cell}>
           {member.registrations}
           {member.cancelled > 0 && (
-            <span className="block text-base text-ink/60">{member.cancelled} cancelled</span>
+            <span className="block text-base text-ink/70">{member.cancelled} cancelled</span>
           )}
         </td>
         <td className={`${cell} tabular-nums`}>{formatMoney(member.paid_cents)}</td>

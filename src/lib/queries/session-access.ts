@@ -2,7 +2,12 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { q, one, exec } from "@/lib/db/mysql";
 import { normalizeEmail } from "@/lib/member-key";
-import { gateVerdict, type GateAccess, type GateVerdict } from "@/lib/session-gate";
+import {
+  dropinsOpenToPublic,
+  gateVerdict,
+  type GateAccess,
+  type GateVerdict,
+} from "@/lib/session-gate";
 
 /**
  * Reading and writing the gate on a private group's session.
@@ -19,6 +24,12 @@ export interface SessionAccessRow extends GateAccess {
   id: string;
   session_id: string;
   label: string;
+  /**
+   * Whether the public finder may sell drop-ins on this court. Off by default:
+   * a gated court is one whose ambassador decides who plays, and the card
+   * otherwise offers "Join drop-in list" to a page that turns the visitor away.
+   */
+  allow_dropins: boolean;
   created_at: string;
 }
 
@@ -29,6 +40,7 @@ interface RawAccess {
   require_sign_in: number;
   require_allowlist: number;
   label: string;
+  allow_dropins: number;
   created_at: string;
 }
 
@@ -41,6 +53,7 @@ function toRow(raw: RawAccess): SessionAccessRow {
     require_sign_in: Boolean(raw.require_sign_in),
     require_allowlist: Boolean(raw.require_allowlist),
     label: raw.label,
+    allow_dropins: Boolean(raw.allow_dropins),
     created_at: raw.created_at,
   };
 }
@@ -48,7 +61,7 @@ function toRow(raw: RawAccess): SessionAccessRow {
 const SELECT_ACCESS = `SELECT id, sessionId AS session_id, token,
                               requireSignIn AS require_sign_in,
                               requireAllowlist AS require_allowlist,
-                              label, createdAt AS created_at
+                              label, allowDropins AS allow_dropins, createdAt AS created_at
                          FROM dtl_session_access`;
 
 /** The gate on one session, or null when it is public. */
@@ -125,7 +138,7 @@ export async function verdictForVisitor(
  */
 export async function assertGateAllows(
   sessionId: string,
-  { presented, email }: { presented: string | null; email: string }
+  { presented, email, priceKind }: { presented: string | null; email: string; priceKind: string }
 ): Promise<{ allowed: boolean; gated: boolean }> {
   const access = await getSessionAccess(sessionId);
   if (!access) return { allowed: true, gated: false };
@@ -136,7 +149,9 @@ export async function assertGateAllows(
     signedIn: true,
     emailAllowed: access.require_allowlist ? await isEmailAllowed(sessionId, email) : null,
   });
-  return { allowed: verdict === "open", gated: true };
+  // The public may buy a night, never a season, at a court the club opened to drop-ins.
+  const dropin = priceKind === "dropin" && dropinsOpenToPublic(access, verdict);
+  return { allowed: verdict === "open" || dropin, gated: true };
 }
 
 /** 64 lowercase hex characters, the shape `isGateToken` accepts. */
@@ -188,6 +203,14 @@ export async function setGateRequirements(
     `UPDATE dtl_session_access SET requireSignIn = ?, requireAllowlist = ? WHERE sessionId = ?`,
     [requireSignIn ? 1 : 0, requireAllowlist ? 1 : 0, sessionId]
   );
+}
+
+/** Staff only - see setGateOptions in the admin actions. An ambassador cannot open their own court to the public. */
+export async function setGateDropins(sessionId: string, allow: boolean): Promise<void> {
+  await exec(`UPDATE dtl_session_access SET allowDropins = ? WHERE sessionId = ?`, [
+    allow ? 1 : 0,
+    sessionId,
+  ]);
 }
 
 /** Makes the session public again. The allow list goes with it. */

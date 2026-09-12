@@ -6,6 +6,7 @@ import {
   newGiftCode,
   promotionInputError,
   promotionIsLive,
+  promotionOffer,
   type Promotion,
   type PromotionInput,
 } from "./promotions";
@@ -170,5 +171,52 @@ describe("promotionInputError", () => {
 
   it("refuses a purchase kind that is not one of ours", () => {
     expect(promotionInputError(input({ triggerKind: "bundle" }))).toMatch(/which kind of purchase/);
+  });
+});
+
+describe("promotionOffer", () => {
+  // Dates are formatted by the caller, so the test can say exactly what it got.
+  const fmt = (iso: string) => `[${iso}]`;
+
+  it("says what the campaign gives and what it costs to qualify", () => {
+    const offer = promotionOffer(promo(), fmt);
+    expect(offer.short).toBe("Comes with 5 codes to give away - a free drop-in night each.");
+    expect(offer.long).toContain("Buy a season bundle and you get 5 codes");
+    expect(offer.terms).toEqual([
+      "For players who have never registered with the club before.",
+      "Codes must be used by [2026-09-30].",
+    ]);
+  });
+
+  it("says what a code is worth when it is not one night", () => {
+    const offer = promotionOffer(promo({ free_nights: 3, uses_per_code: 2 }), fmt);
+    expect(offer.short).toContain("3 free drop-in nights, usable 2 times each");
+  });
+
+  it("counts one of anything in the singular", () => {
+    const offer = promotionOffer(promo({ codes_per_buyer: 1 }), fmt);
+    expect(offer.short).toBe("Comes with 1 code to give away - a free drop-in night each.");
+  });
+
+  it("drops the terms a promotion does not carry", () => {
+    const offer = promotionOffer(
+      promo({ new_players_only: false, codes_expire_at: null }),
+      fmt
+    );
+    expect(offer.terms).toEqual([]);
+  });
+
+  it("names the kind of purchase that earns the codes", () => {
+    expect(promotionOffer(promo({ trigger_kind: "session" }), fmt).long).toContain(
+      "Buy a session package"
+    );
+    expect(promotionOffer(promo({ trigger_kind: "dropin" }), fmt).long).toContain(
+      "Buy a drop-in night"
+    );
+  });
+
+  it("names the end date when the campaign has one", () => {
+    const offer = promotionOffer(promo({ ends_at: "2026-10-15" }), fmt);
+    expect(offer.terms).toContain("Offer ends [2026-10-15].");
   });
 });

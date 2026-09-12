@@ -20,10 +20,13 @@ function spotWord(spots: number) {
 export function AvailabilityBadge({
   spots,
   openLabel,
+  fullLabel = "Full, drop-ins may open",
   className = "",
 }: {
   spots: number;
   openLabel?: string;
+  /** For a court that will not sell drop-ins, so the badge does not promise them. */
+  fullLabel?: string;
   className?: string;
 }) {
   const tier = getAvailabilityTier(spots);
@@ -31,7 +34,7 @@ export function AvailabilityBadge({
   if (tier === "full") {
     return (
       <p className={`font-display uppercase text-brand text-lg ${className}`}>
-        Full, drop-ins may open
+        {fullLabel}
       </p>
     );
   }

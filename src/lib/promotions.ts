@@ -170,3 +170,71 @@ export function promotionInputError(input: PromotionInput): string | null {
     return "The codes would expire before the promotion starts.";
   return null;
 }
+
+/** How a promotion reads to a player who has not bought anything yet. */
+export interface PromotionOffer {
+  /** One line for the package it hangs off, where space is tight. */
+  short: string;
+  /** The same offer said in full, for a notice at the top of the page. */
+  long: string;
+  /** The conditions, listed rather than buried in a sentence. */
+  terms: string[];
+}
+
+/**
+ * What a live promotion says to somebody deciding whether to buy.
+ *
+ * The club runs these to bring new players in, and until now the only place
+ * they appeared was the buyer's own account page, after the money had changed
+ * hands - so the offer that was meant to sell the bundle was invisible to
+ * anybody choosing one. This is the same rules read forwards.
+ *
+ * Every number comes off the row. Nothing here assumes five codes, one night
+ * each, or new players only, because the next campaign will not.
+ *
+ * `formatDate` is passed in rather than imported so this stays pure and the
+ * caller keeps one way of writing dates.
+ */
+export function promotionOffer(
+  promo: Promotion,
+  formatDate: (iso: string) => string
+): PromotionOffer {
+  const codes = promo.codes_per_buyer;
+  const nights = promo.free_nights;
+  const uses = promo.uses_per_code;
+
+  // "5 free drop-in nights" only reads right when a code is one night, one use.
+  // Anything else has to say what a code is worth, or it overstates the offer.
+  const perCode =
+    nights === 1 && uses === 1
+      ? "a free drop-in night"
+      : `${nights} free drop-in ${nights === 1 ? "night" : "nights"}${
+          uses > 1 ? `, usable ${uses} times` : ""
+        }`;
+
+  // The notice can sit above a page of packages, so it names the one that earns
+  // the codes rather than saying "this".
+  const bought =
+    promo.trigger_kind === "season"
+      ? "a season bundle"
+      : promo.trigger_kind === "session"
+        ? "a session package"
+        : "a drop-in night";
+
+  const short = `Comes with ${codes} ${codes === 1 ? "code" : "codes"} to give away - ${perCode} each.`;
+  const long =
+    `Buy ${bought} and you get ${codes} ${codes === 1 ? "code" : "codes"} to hand to friends, ` +
+    `each worth ${perCode}. They land on your account page as soon as you have paid.`;
+
+  const terms: string[] = [];
+  if (promo.new_players_only) {
+    terms.push("For players who have never registered with the club before.");
+  }
+  if (promo.codes_expire_at) {
+    terms.push(`Codes must be used by ${formatDate(promo.codes_expire_at)}.`);
+  }
+  if (promo.ends_at) {
+    terms.push(`Offer ends ${formatDate(promo.ends_at)}.`);
+  }
+  return { short, long, terms };
+}

@@ -7,17 +7,13 @@ import { submitVendorApplication } from "./actions";
 import { ServiceTypeField } from "@/components/ServiceTypeField";
 import { ApplicationDraftAutosave } from "@/components/ApplicationDraftAutosave";
 import { ADDRESS_MAX, DESCRIPTION_MAX, SERVICE_AREA_MAX } from "@/lib/vendor-application";
+import { inputCls, labelCls, sectionCls, textareaCls } from "@/components/form-styles";
 
 export const metadata: Metadata = {
   title: "Become a partner | DARE to LOVE Sports Club",
   description:
     "Apply to become a DARE to LOVE Sports Club community partner and reach players across Mississauga, Brampton, and Bolton.",
 };
-
-const inputCls =
-  "w-full min-h-12 rounded-lg border-2 border-ink bg-white px-4 text-lg " +
-  "focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
-const labelCls = "block font-bold text-lg mb-1";
 
 export default async function PartnerJoinPage({
   searchParams,
@@ -93,7 +89,7 @@ export default async function PartnerJoinPage({
           <form
             action={submitVendorApplication}
             data-clarity-mask="true"
-            className="space-y-6 rounded-2xl border-2 border-ink bg-white p-6 md:p-10"
+            className={`${sectionCls} space-y-6`}
           >
             <div>
               <label className={labelCls} htmlFor="businessName">Business name</label>
@@ -117,7 +113,7 @@ export default async function PartnerJoinPage({
               </div>
               <div>
                 <label className={labelCls} htmlFor="website">
-                  Website <span className="font-normal text-ink/60">(optional)</span>
+                  Website <span className="font-normal text-ink/70">(optional)</span>
                 </label>
                 <input id="website" name="website" placeholder="example.com" className={inputCls} />
               </div>
@@ -136,7 +132,7 @@ export default async function PartnerJoinPage({
               </div>
               <div>
                 <label className={labelCls} htmlFor="businessNumber">
-                  Business number <span className="font-normal text-ink/60">(optional)</span>
+                  Business number <span className="font-normal text-ink/70">(optional)</span>
                 </label>
                 <input id="businessNumber" name="businessNumber" maxLength={40}
                   placeholder="123456789" className={inputCls} />
@@ -154,7 +150,7 @@ export default async function PartnerJoinPage({
                 rows={5}
                 required
                 maxLength={DESCRIPTION_MAX}
-                className="w-full rounded-lg border-2 border-ink bg-white px-4 py-3 text-lg focus-visible:outline focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2"
+                className={textareaCls}
               />
               <p className="mt-2 text-base text-ink/70">
                 A couple of sentences is plenty. This helps us decide, and gives you a head

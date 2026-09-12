@@ -17,6 +17,7 @@ function card(over: Partial<SessionCardData>): SessionCardData {
     nextDate: "2026-07-25",
     photoUrl: null,
     entryNotes: null,
+    dropinsOffered: true,
     ...over,
   };
 }

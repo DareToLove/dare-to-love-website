@@ -3,6 +3,13 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
+import {
+  adminNewLessonRequestHtml,
+  lessonRequestReceivedHtml,
+  type LessonRequestSummary,
+} from "@/lib/email/templates";
 import { todayToronto } from "@/lib/dates";
 import {
   bundlerLessonState,
@@ -96,6 +103,33 @@ export async function submitLessonRequest(
       values,
     };
   }
+
+  // The request is saved above, so a failed send loses nothing - but until
+  // 2026-09-12 nothing was sent at all, and the club's first sign of a request
+  // was somebody asking why nobody called. Off the visitor's wait, as the
+  // contact form does it.
+  const summary: LessonRequestSummary = {
+    name: `${values.firstName} ${values.lastName}`.trim(),
+    email: values.email,
+    phone: values.phone,
+    lesson: lessonOption(values.optionId)?.label ?? values.optionId,
+    notes: values.notes,
+  };
+  after(async () => {
+    const notify = adminNotifyEmail();
+    if (notify) {
+      await sendEmail(notify, `Lesson request: ${summary.name}`, adminNewLessonRequestHtml(summary));
+    } else {
+      console.error("lesson request: ADMIN_NOTIFY_EMAIL not set, club not notified", {
+        from: summary.email,
+      });
+    }
+    await sendEmail(
+      summary.email,
+      "We got your lesson request - DARE to LOVE Sports Club",
+      lessonRequestReceivedHtml(summary)
+    );
+  });
 
   revalidatePath("/lessons");
   redirect("/lessons?sent=1");
