@@ -115,7 +115,7 @@ export interface AmbassadorSession {
 /** The locations this account runs, soonest weekday first. */
 export async function getAmbassadorSessions(userId: string): Promise<AmbassadorSession[]> {
   return q<AmbassadorSession>(
-    `SELECT s.id AS session_id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
+    `SELECT CAST(s.id AS CHAR) AS session_id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
             s.seasonStart AS season_start, s.seasonEnd AS season_end, s.status,
             l.name AS location_name, l.address AS location_address,
             COALESCE(s.capacity, l.defaultCapacity) AS capacity,
