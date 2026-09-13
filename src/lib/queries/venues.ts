@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
-import { one, q, withTransaction } from "@/lib/db/mysql";
+import { exec, one, q, withTransaction } from "@/lib/db/mysql";
 import { mergeNights, seasonDates } from "@/lib/venue-dates";
 import { seasonPriceLabel } from "@/lib/season-label";
 import { validateNewVenue, type NewVenueInput } from "@/lib/venue-validate";
@@ -229,8 +229,8 @@ export async function deleteVenue(
       ok: false,
       error:
         `${count} ${count === 1 ? "person has" : "people have"} registered for ` +
-        `${session.venue_name}, so it cannot be deleted. Cancel its nights instead - ` +
-        `that keeps the bookings and tells the players.`,
+        `${session.venue_name}, so it cannot be deleted. Take it off the site instead - ` +
+        `that keeps the bookings, and cancelling its nights tells the players.`,
     };
   }
 
@@ -265,4 +265,16 @@ export async function deleteVenue(
       error: "Something went wrong deleting that venue. Nothing was removed.",
     };
   }
+}
+
+/**
+ * Takes a court off the site, or puts it back. The answer to "I cannot delete
+ * this venue because somebody registered": nothing is deleted, the bookings
+ * and every night stay exactly where they are, and the finder, the schedule
+ * and the all-courts calendar stop listing it. A player with a direct link
+ * still reaches its page and its calendar, which for a court that has been
+ * cancelled for the season says so.
+ */
+export async function setVenueActive(sessionId: string, active: boolean): Promise<void> {
+  await exec(`UPDATE dtl_sessions SET active = ? WHERE id = ?`, [active ? 1 : 0, sessionId]);
 }

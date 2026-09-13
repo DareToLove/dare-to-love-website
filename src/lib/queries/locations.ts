@@ -21,7 +21,7 @@ export interface SessionCardData {
   photoUrl: string | null;
   entryNotes: string | null;
   /**
-   * Whether a full card may offer "Join drop-in list". A public court always
+   * Whether a full card may offer "View calendar". A public court always
    * may - drop-ins open when a bundler skips a night. A private court may only
    * when the club has switched it on: its ambassador decides who plays, and a
    * button to a page that turns the visitor away is worse than no button.

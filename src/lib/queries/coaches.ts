@@ -17,9 +17,102 @@ export interface ListedCoach {
   name: string;
   photo_url: string | null;
   bio: string;
+  credentials: string;
+  years_experience: number | null;
+  levels: string;
+  rate_individual_cents: number | null;
+  rate_small_group_cents: number | null;
+  rate_large_group_cents: number | null;
+  availability: string;
   /** Average of approved ratings, to one decimal, or null with no reviews. */
   rating: number | null;
   review_count: number;
+}
+
+/** The fields a coach fills in about themselves, from either form. */
+export interface CoachProfileInput {
+  name: string;
+  email: string;
+  phone: string;
+  photoUrl: string | null;
+  bio: string;
+  credentials: string;
+  yearsExperience: number | null;
+  levels: string;
+  rateIndividualCents: number | null;
+  rateSmallGroupCents: number | null;
+  rateLargeGroupCents: number | null;
+  availability: string;
+}
+
+/** Reads the profile fields off a form, trimming to the columns. Dollars become cents. */
+export function coachProfileFromForm(formData: FormData): CoachProfileInput {
+  const s = (key: string, max: number) => String(formData.get(key) ?? "").trim().slice(0, max);
+  const cents = (key: string) => {
+    const raw = s(key, 20).replace(/[^0-9.]/g, "");
+    if (!raw) return null;
+    const n = Math.round(Number(raw) * 100);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const years = Number(s("yearsExperience", 3));
+  return {
+    name: s("name", 200),
+    email: s("email", 320),
+    phone: s("phone", 40),
+    photoUrl: s("photoUrl", 2000) || null,
+    bio: s("bio", 2000),
+    credentials: s("credentials", 500),
+    yearsExperience: Number.isInteger(years) && years > 0 && years < 100 ? years : null,
+    levels: s("levels", 120),
+    rateIndividualCents: cents("rateIndividual"),
+    rateSmallGroupCents: cents("rateSmallGroup"),
+    rateLargeGroupCents: cents("rateLargeGroup"),
+    availability: s("availability", 1000),
+  };
+}
+
+const PROFILE_COLS = `credentials, yearsExperience, levels, rateIndividualCents,
+  rateSmallGroupCents, rateLargeGroupCents, availability`;
+
+/** A coach signing themselves up. Unlisted until staff say otherwise. */
+export async function applyAsCoach(input: CoachProfileInput): Promise<void> {
+  await exec(
+    `INSERT INTO dtl_coaches
+       (name, email, phone, photoUrl, bio, listed, ${PROFILE_COLS}, appliedAt)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+    [
+      input.name, input.email, input.phone, input.photoUrl, input.bio,
+      input.credentials, input.yearsExperience, input.levels,
+      input.rateIndividualCents, input.rateSmallGroupCents, input.rateLargeGroupCents,
+      input.availability,
+    ]
+  );
+}
+
+/** Staff saving a profile, new or existing. */
+export async function saveCoach(id: string | null, input: CoachProfileInput, listed: boolean): Promise<void> {
+  const values = [
+    input.name, input.email, input.phone, input.photoUrl, input.bio, listed ? 1 : 0,
+    input.credentials, input.yearsExperience, input.levels,
+    input.rateIndividualCents, input.rateSmallGroupCents, input.rateLargeGroupCents,
+    input.availability,
+  ];
+  if (id) {
+    await exec(
+      `UPDATE dtl_coaches
+          SET name = ?, email = ?, phone = ?, photoUrl = ?, bio = ?, listed = ?,
+              credentials = ?, yearsExperience = ?, levels = ?, rateIndividualCents = ?,
+              rateSmallGroupCents = ?, rateLargeGroupCents = ?, availability = ?
+        WHERE id = ?`,
+      [...values, id]
+    );
+  } else {
+    await exec(
+      `INSERT INTO dtl_coaches (name, email, phone, photoUrl, bio, listed, ${PROFILE_COLS})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      values
+    );
+  }
 }
 
 export interface CoachReview {
@@ -40,20 +133,18 @@ const SELECT_REVIEW = `SELECT CAST(id AS CHAR) AS id, CAST(coachId AS CHAR) AS c
 
 /** The coaches on /coaches, best-rated first, then by name so a tie is stable. */
 export async function listListedCoaches(): Promise<ListedCoach[]> {
-  const rows = await q<{
-    id: string;
-    name: string;
-    photo_url: string | null;
-    bio: string;
-    rating: string | null;
-    review_count: number;
-  }>(
+  const rows = await q<Omit<ListedCoach, "rating"> & { rating: string | null }>(
     `SELECT CAST(c.id AS CHAR) AS id, c.name, c.photoUrl AS photo_url, c.bio,
+            c.credentials, c.yearsExperience AS years_experience, c.levels,
+            c.rateIndividualCents AS rate_individual_cents,
+            c.rateSmallGroupCents AS rate_small_group_cents,
+            c.rateLargeGroupCents AS rate_large_group_cents,
+            c.availability,
             ROUND(AVG(r.rating), 1) AS rating, COUNT(r.id) AS review_count
        FROM dtl_coaches c
        LEFT JOIN dtl_coach_reviews r ON r.coachId = c.id AND r.status = 'approved'
       WHERE c.listed = 1
-      GROUP BY c.id, c.name, c.photoUrl, c.bio
+      GROUP BY c.id
       ORDER BY rating DESC, c.name`
   );
   // MySQL hands AVG back as a decimal string.

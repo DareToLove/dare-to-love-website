@@ -53,6 +53,11 @@ export async function setSessionDateStatus(formData: FormData) {
   const id = String(formData.get("sessionDateId"));
   const status = String(formData.get("status")) === "cancelled" ? "cancelled" : "available";
   const notify = formData.get("notifyPlayers") === "on";
+  // "rest" takes this night and every night after it at this court off in one
+  // go - the shape of losing a permit, which Lillian was doing a square at a
+  // time. Restores are always one night: putting a whole season back on is
+  // rare enough to be done by hand, and cannot be done by mistake.
+  const rest = status === "cancelled" && String(formData.get("scope")) === "rest";
   // Trimmed to the column's width here rather than truncated by MySQL, which in
   // non-strict mode would save a silently shortened reason.
   const reason =
@@ -68,28 +73,61 @@ export async function setSessionDateStatus(formData: FormData) {
 
   const roster = notify && status === "cancelled" ? await getRosterForSessionDate(id) : null;
 
+  // The nights being taken off: this one, or this one and everything after it
+  // at the same court that is still on. Already-cancelled nights keep their own
+  // reason and their own name.
+  const targets = rest
+    ? await q<{ id: string }>(
+        `SELECT CAST(later.id AS CHAR) AS id
+           FROM dtl_session_dates night
+           JOIN dtl_session_dates later
+             ON later.sessionId = night.sessionId AND later.playDate >= night.playDate
+          WHERE night.id = ? AND later.status <> 'cancelled'`,
+        [id]
+      )
+    : [{ id }];
+  if (targets.length === 0) {
+    revalidatePath("/admin/calendar");
+    return;
+  }
+
+  const placeholders = targets.map(() => "?").join(",");
   const res = await exec(
     `UPDATE dtl_session_dates
         SET status = ?, cancelReason = ?, cancelledBy = ?, cancelledAt = ?
-      WHERE id = ?`,
-    [status, reason, cancelledBy, cancelledAt, id]
+      WHERE id IN (${placeholders})`,
+    [status, reason, cancelledBy, cancelledAt, ...targets.map((t) => t.id)]
   );
   if (res.affectedRows > 0 && roster) {
     // A full court is 20+ serial Resend round trips; the night is already
     // cancelled, so staff get their page back and the notices go out after.
+    //
+    // For the rest of the season, one email per person, not one per night: a
+    // season holder is on every night, and thirty notices for one lost court
+    // is how a club ends up in the spam folder. Everyone booked on any of the
+    // nights hears once.
     after(async () => {
       const dateLabel = formatDateLong(roster.playDate);
-      for (const player of roster.players) {
+      const players = new Map(roster.players.map((p) => [p.email, p]));
+      if (rest) {
+        for (const t of targets) {
+          if (t.id === id) continue;
+          const other = await getRosterForSessionDate(t.id);
+          for (const p of other?.players ?? []) if (!players.has(p.email)) players.set(p.email, p);
+        }
+      }
+      for (const player of players.values()) {
         try {
           await sendEmail(
             player.email,
-            `Cancelled: ${roster.locationName}, ${dateLabel}`,
+            `Cancelled: ${roster.locationName}, ${rest ? `from ${dateLabel}` : dateLabel}`,
             sessionCancelledHtml(
               player.name.split(" ")[0],
               roster.locationName,
               dateLabel,
               roster.timeLabel,
-              reason
+              reason,
+              rest
             )
           );
         } catch (e) {

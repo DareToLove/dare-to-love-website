@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  looksLikeFormSpam,
   validateContactInquiry,
   normalizeContactInquiry,
   isInquiryTopic,
@@ -63,5 +64,21 @@ describe("isInquiryTopic", () => {
   it("accepts a listed topic and rejects anything else", () => {
     expect(isInquiryTopic("Volunteering")).toBe(true);
     expect(isInquiryTopic("volunteering")).toBe(false);
+  });
+});
+
+describe("looksLikeFormSpam", () => {
+  it("catches the pitch that got past the honeypot on 2026-09-12", () => {
+    expect(
+      looksLikeFormSpam(
+        "Have you tried TurboJot yet? Try it out here: https://turbojot.com/register"
+      )
+    ).toBe(true);
+    expect(looksLikeFormSpam("see www.example.com for details")).toBe(true);
+  });
+
+  it("leaves a real question alone", () => {
+    expect(looksLikeFormSpam("Is Lorne Park full on Tuesday? I registered on Sept 2.")).toBe(false);
+    expect(looksLikeFormSpam("My email is me@example.com, call me at 905 555 0100")).toBe(false);
   });
 });

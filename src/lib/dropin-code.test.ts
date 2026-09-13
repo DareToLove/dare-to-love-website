@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { describeCodeError, newBirthdayCode, normalizeCode } from "./dropin-code";
+import { describeCodeError, newBirthdayCode, newPlayerCode, normalizeCode } from "./dropin-code";
 
 const good = {
   active: true,
@@ -94,5 +94,30 @@ describe("describeCodeError", () => {
     it("leaves ordinary codes alone for a returning player", () => {
       expect(describeCodeError(good, "2026-08-01", "rita@example.com", true)).toBeNull();
     });
+  });
+});
+
+describe("newPlayerCode", () => {
+  it("is NEW- plus six unambiguous characters", () => {
+    for (let i = 0; i < 50; i++) {
+      expect(newPlayerCode()).toMatch(/^NEW-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+    }
+  });
+});
+
+describe("describeCodeError: a code bound to one court", () => {
+  const bound = { ...good, session_id: "12" };
+
+  it("refuses the code at any other court", () => {
+    expect(describeCodeError(bound, "2026-08-01", null, null, "99")).toMatch(/different court/);
+  });
+
+  it("accepts it at its own court, and anywhere the court is not yet known", () => {
+    expect(describeCodeError(bound, "2026-08-01", null, null, "12")).toBeNull();
+    expect(describeCodeError(bound, "2026-08-01", null, null, null)).toBeNull();
+  });
+
+  it("leaves unbound codes good everywhere", () => {
+    expect(describeCodeError(good, "2026-08-01", null, null, "99")).toBeNull();
   });
 });

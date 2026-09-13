@@ -496,7 +496,7 @@ export function RegistrationForm({
     const typed = codeInput.trim();
     if (!typed) return;
     startCodeTransition(async () => {
-      const res = await checkDropinCode(typed, email, { firstName, lastName });
+      const res = await checkDropinCode(typed, email, { firstName, lastName }, sessionId);
       if (!res.ok) {
         setAppliedCode(null);
         setCodeError(res.error);

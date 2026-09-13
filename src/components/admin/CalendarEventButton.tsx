@@ -292,14 +292,32 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
               </>
             )}
             {!cancelled && (
+              <fieldset className="mt-3">
+                <legend className="font-bold text-lg">Cancel</legend>
+                <label className="flex items-center gap-3 text-lg min-h-12">
+                  <input type="radio" name="scope" value="date" defaultChecked
+                    className="h-6 w-6 accent-[#e22b2b]" />
+                  This night only
+                </label>
+                <label className="flex items-center gap-3 text-lg min-h-12">
+                  <input type="radio" name="scope" value="rest" className="h-6 w-6 accent-[#e22b2b]" />
+                  This night and every night after it at this court
+                </label>
+                <p className="text-base text-ink/70">
+                  Use the second one when the club loses the permit. Nights already cancelled
+                  keep their own reason. To take the court off the site as well, see the
+                  bottom of the calendar page.
+                </p>
+              </fieldset>
+            )}
+            {!cancelled && (
               <label className="flex items-center gap-3 text-lg min-h-12">
                 <input type="checkbox" name="notifyPlayers" className="h-6 w-6 accent-[#e22b2b]" />
-                Email the {attendees ? attendees.players.length : ""} registered player
-                {attendees?.players.length === 1 ? "" : "s"}
+                Email the registered players (once each)
               </label>
             )}
             <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
-              {cancelled ? "Put this night back on" : "Cancel this night"}
+              {cancelled ? "Put this night back on" : "Cancel"}
             </button>
             {cancelled && (
               <p className="mt-2 text-base text-ink/70">

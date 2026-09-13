@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
 import { hitRateLimit } from "@/lib/queries/rate-limit";
 import {
+  looksLikeFormSpam,
   validateContactInquiry,
   normalizeContactInquiry,
   type ContactFormState,
@@ -44,8 +45,13 @@ export async function submitContactInquiry(
   };
 
   // Honeypot: a hidden field only a bot fills in. Answer exactly as a real
-  // submission does, so the bot has nothing to tune against.
+  // submission does, so the bot has nothing to tune against. The second check
+  // is for the bots that only fill visible fields - see looksLikeFormSpam.
   if (s("company_url").trim()) redirect("/thank-you");
+  if (looksLikeFormSpam(input.message)) {
+    console.warn("contact form: dropped a message with a link", { from: input.email });
+    redirect("/thank-you");
+  }
 
   const problem = validateContactInquiry(input);
   if (problem) return { error: problem, values: input };

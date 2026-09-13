@@ -27,7 +27,7 @@ export interface SessionAccessRow extends GateAccess {
   /**
    * Whether the public finder may sell drop-ins on this court. Off by default:
    * a gated court is one whose ambassador decides who plays, and the card
-   * otherwise offers "Join drop-in list" to a page that turns the visitor away.
+   * otherwise offers its calendar to a visitor the page then turns away.
    */
   allow_dropins: boolean;
   created_at: string;

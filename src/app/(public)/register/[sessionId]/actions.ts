@@ -67,13 +67,20 @@ export type CodeCheckResult =
 export async function checkDropinCode(
   raw: string,
   email: string,
-  person: { firstName: string; lastName: string } | null = null
+  person: { firstName: string; lastName: string } | null = null,
+  sessionId: string | null = null
 ): Promise<CodeCheckResult> {
   const wait = await throttled(RATE_LIMITS.codeCheck, "code.throttled");
   if (wait) return { ok: false, error: wait };
 
   const named = person && person.firstName.trim() && person.lastName.trim() ? person : null;
-  const resolved = await resolveDropinCode(raw, todayToronto(), email.trim() || null, named);
+  const resolved = await resolveDropinCode(
+    raw,
+    todayToronto(),
+    email.trim() || null,
+    named,
+    sessionId
+  );
   if (!resolved.ok) return resolved;
   return { ok: true, code: resolved.code.code, freeNights: resolved.code.free_nights };
 }

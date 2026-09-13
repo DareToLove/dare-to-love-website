@@ -165,6 +165,8 @@ export interface DropinCode {
   expires_at: string | null;
   /** Set on auto-generated birthday codes, null on club-wide promos. */
   issued_to_email: string | null;
+  /** Set on a new player's free first night: good at this one court only. */
+  session_id: string | null;
   note: string | null;
   active: boolean;
   created_at: string;
@@ -202,6 +204,18 @@ export interface Coach {
   photoUrl: string | null;
   bio: string;
   listed: boolean;
+  /** What a coach tells us about themselves (0052). Blank/null when staff typed the row. */
+  credentials: string;
+  yearsExperience: number | null;
+  /** Who they coach, in their words: "2.0-3.5", "beginners", "all levels". */
+  levels: string;
+  rateIndividualCents: number | null;
+  rateSmallGroupCents: number | null;
+  rateLargeGroupCents: number | null;
+  /** Where and when they can coach - free text. */
+  availability: string;
+  /** Set when the coach signed up themselves; they stay unlisted until staff approve. */
+  appliedAt: string | null;
 }
 
 export type VendorStatus = "pending" | "approved" | "rejected";

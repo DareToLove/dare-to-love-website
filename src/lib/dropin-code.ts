@@ -5,6 +5,14 @@ import { randomInt } from "crypto";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export const BIRTHDAY_PREFIX = "BDAY-";
+export const NEW_PLAYER_PREFIX = "NEW-";
+
+/** A new player's free first night, one code per court: NEW-XXXXXX. */
+export function newPlayerCode(): string {
+  let s = "";
+  for (let i = 0; i < 6; i++) s += ALPHABET[randomInt(ALPHABET.length)];
+  return `${NEW_PLAYER_PREFIX}${s}`;
+}
 
 /** A one-use birthday code: BDAY- plus four characters. */
 export function newBirthdayCode(): string {
@@ -31,6 +39,8 @@ export interface RedeemableCode {
    * returning one a free night.
    */
   new_players_only: boolean;
+  /** Set on a new player's free first night: the one court it is good at. */
+  session_id?: string | null;
 }
 
 /**
@@ -53,13 +63,17 @@ export function describeCodeError(
   code: RedeemableCode | null,
   today: string,
   email: string | null = null,
-  isReturningPlayer: boolean | null = null
+  isReturningPlayer: boolean | null = null,
+  /** The court being booked, or null when the code is checked somewhere courtless. */
+  sessionId: string | null = null
 ): string | null {
   if (!code) return "We don't recognize that code.";
   if (!code.active) return "That code is no longer active.";
   if (code.expires_at && code.expires_at < today) return "That code has expired.";
   if (code.uses_remaining < 1) return "That code has been fully used.";
   if (code.free_nights < 1) return "That code doesn't cover any nights.";
+  if (code.session_id && sessionId && code.session_id !== sessionId)
+    return "That code is for a different court. Check the email it came in for which one.";
   if (code.issued_to_email && email && !sameEmail(code.issued_to_email, email))
     return "That code was sent to a different email address.";
   // Worded to point somewhere rather than to accuse. The name half of this

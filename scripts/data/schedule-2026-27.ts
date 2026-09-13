@@ -345,7 +345,10 @@ export const SCHEDULE_2026_27: ScheduleSession[] = [
     ],
   },
   {
-    program: "pickleball",
+    // Basketball since 2026-09-12 (tracker D-3): the Tuesday permit was
+    // reassigned. The pickleball session is switched off in the database,
+    // not deleted - see 0051.
+    program: "basketball",
     name: "Roberta Bondar",
     code: "RB",
     address: "30 Pantomine Blvd., Brampton",
@@ -355,9 +358,9 @@ export const SCHEDULE_2026_27: ScheduleSession[] = [
     weekday: 2,
     startTime: "18:00",
     endTime: "20:00",
-    capacity: 22,
+    capacity: 30,
     skillLevel: "All",
-    amountCents: 24000,
+    amountCents: 10000,
     priceKind: "season",
     status: "open",
     lat: 43.6968,
@@ -1328,7 +1331,7 @@ export const SCHEDULE_2026_27: ScheduleSession[] = [
     program: "pickleball",
     name: "St. Alphonsa",
     code: "Alp",
-    address: "60 Olivia Marie Dr., Brampton",
+    address: "60 Olivia Marie Rd., Brampton",
     city: "Brampton",
     entryNotes: "Enter front door",
     courtNotes: "",

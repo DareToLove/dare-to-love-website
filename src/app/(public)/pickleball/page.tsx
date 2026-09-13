@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { LocationFinder } from "@/components/LocationFinder";
@@ -41,6 +42,17 @@ export default async function PickleballPage() {
       <section className="court-grid px-4 py-6 sm:px-8">
         <div className="mx-auto max-w-6xl">
           <PromotionNotice promotions={promotions} className="mb-6" />
+          {/* The newcomer offer, where a newcomer is already looking. */}
+          <p className="mb-6 rounded-xl border-2 border-ink bg-court p-5 text-lg">
+            <strong>New to the club?</strong> Your first night at up to three courts is free.{" "}
+            <Link
+              href="/free-drop-in"
+              className="font-bold text-brand underline decoration-2 underline-offset-4"
+            >
+              Get your free drop-in codes
+            </Link>
+            .
+          </p>
           {/* A button rather than a link inside a sentence, and beside the
               results count where the eye already is. As an underlined phrase in
               a paragraph above the finder it was being read straight past -

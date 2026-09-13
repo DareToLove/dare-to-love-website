@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { q } from "@/lib/db/mysql";
 import { setSessionDateFullness, updateSession, updatePriceOption } from "./actions";
+import { toggleVenueActive } from "../venues/actions";
 import type { SessionDateStatus } from "@/lib/db/types";
 import { CalendarEventButton } from "@/components/admin/CalendarEventButton";
 import { DeleteVenueButton } from "@/components/admin/DeleteVenueButton";
@@ -33,6 +34,8 @@ interface SessionRow {
   default_capacity: number;
   program_slug: string;
   program_name: string;
+  /** 0 when the court has been taken off the site. Still listed here so it can be put back. */
+  active: number;
 }
 interface DateRow {
   id: string;
@@ -86,11 +89,11 @@ export default async function CalendarPage({
   const sessions = await q<SessionRow>(
     `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
             s.capacity, l.name AS location_name, l.defaultCapacity AS default_capacity,
-            p.slug AS program_slug, p.name AS program_name
+            p.slug AS program_slug, p.name AS program_name, s.active
        FROM dtl_sessions s
        JOIN dtl_locations l ON l.id = s.locationId
        JOIN dtl_programs p ON p.id = s.programId
-      WHERE s.active = 1 ORDER BY l.name, s.weekday`
+      ORDER BY s.active DESC, l.name, s.weekday`
   );
 
   if (sessions.length === 0) {
@@ -222,6 +225,7 @@ export default async function CalendarPage({
                   produce two identical options that read as a duplicate row. */}
               {s.location_name} · {programChip(s.program_slug, s.program_name).label},{" "}
               {DAY_LABELS[s.weekday]} {formatTime(s.start_time)}
+              {s.active ? "" : " (off the site)"}
             </option>
           ))}
         </select>
@@ -434,6 +438,24 @@ export default async function CalendarPage({
             ))}
           </div>
 
+          <h2 className="font-display text-2xl uppercase mt-10 mb-4">
+            {selected.active ? "Take this venue off the site" : "This venue is off the site"}
+          </h2>
+          <div className="border-2 border-ink p-4 max-w-2xl">
+            <p className="text-lg">
+              {selected.active
+                ? "Hides " + selected.location_name + " from the finder and the schedule. Nothing is deleted: every night, booking and roster stays, and it can be put back with one click. This is the way to retire a court that people have registered for."
+                : selected.location_name + " is not listed anywhere on the public site. Its nights and bookings are untouched."}
+            </p>
+            <form action={toggleVenueActive} className="mt-4">
+              <input type="hidden" name="sessionId" value={selected.id} />
+              <input type="hidden" name="active" value={selected.active ? "0" : "1"} />
+              <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+                {selected.active ? "Take off the site" : "Put back on the site"}
+              </button>
+            </form>
+          </div>
+
           <h2 className="font-display text-2xl uppercase mt-10 mb-4">Delete this venue</h2>
           <div className="border-2 border-brand p-4 max-w-2xl">
             <p className="text-lg">
@@ -444,7 +466,8 @@ export default async function CalendarPage({
             <p className="text-lg mt-2">
               <strong>Not the same as cancelling.</strong> A cancelled night stays on the
               calendar, keeps its roster and emails the players. This leaves nothing behind,
-              and a venue somebody has already registered for cannot be deleted at all.
+              and a venue somebody has already registered for cannot be deleted at all - take
+              it off the site instead, above.
             </p>
             <div className="mt-4">
               <DeleteVenueButton

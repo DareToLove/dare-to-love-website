@@ -93,6 +93,25 @@ export function validateContactInquiry(i: ContactInquiryInput): string | null {
 }
 
 /**
+ * Whether a message is form spam, as opposed to a question.
+ *
+ * The honeypot catches bots that fill every field. The ones that got through
+ * on 2026-09-12 (TurboJot, "automates website form submissions across
+ * millions of websites") fill only the visible ones, and every one of them is
+ * a sales pitch with a link in it. Real questions to this club are about
+ * registering, a night, a refund - from people who type a phone number, not
+ * a URL. So a link in the message is the tell, and it costs nothing to check.
+ *
+ * Caught spam is dropped silently with the same thank-you page a real message
+ * gets, so the bot has nothing to tune against. A person who genuinely pasted
+ * a link is told nothing either - the price of the rule, and text is on the
+ * page as the other way in.
+ */
+export function looksLikeFormSpam(message: string): boolean {
+  return /https?:\/\/|www\.[a-z0-9-]+\.[a-z]{2,}/i.test(message);
+}
+
+/**
  * The validated, trimmed form. Call only after validateContactInquiry returned
  * null - the topic cast is sound exactly then, and not before.
  */

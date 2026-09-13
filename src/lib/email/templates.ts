@@ -20,6 +20,8 @@ export {
   adminNewContactHtml,
   lessonRequestReceivedHtml,
   adminNewLessonRequestHtml,
+  coachApplicationReceivedHtml,
+  adminNewCoachApplicationHtml,
   type LessonRequestSummary,
   type VendorApplicationSummary,
   type VolunteerSummary,
@@ -30,5 +32,11 @@ export {
   membershipCancelledHtml,
   membershipPaymentFailedHtml,
 } from "./templates/membership";
-export { rewardGrantedHtml, birthdayHtml, blastHtml } from "./templates/community";
+export {
+  rewardGrantedHtml,
+  birthdayHtml,
+  blastHtml,
+  newPlayerCodesHtml,
+  type NewPlayerCodeLine,
+} from "./templates/community";
 export { subConfirmationHtml, consentRequestHtml, subAppointedHtml } from "./templates/attendance";

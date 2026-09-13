@@ -102,6 +102,7 @@ describe("validateLessonExpiry", () => {
 describe("validateLessonRequest", () => {
   const good = {
     optionId: "private-hour",
+    coachId: "",
     firstName: "Sam",
     lastName: "Lee",
     email: "sam@example.com",
@@ -117,6 +118,7 @@ describe("validateLessonRequest", () => {
     expect(
       validateLessonRequest({
         optionId: "nope",
+        coachId: "",
         firstName: "",
         lastName: "",
         email: "x",

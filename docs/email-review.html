@@ -1,0 +1,1019 @@
+<title>DTL Email Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Montserrat:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --paper: #f7f4ec; --ink: #1b2a5e; --text: #24232b; --muted: #6e6a66;
+    --brand: #c70039; --sun: #e6b84f; --line: #d9d3c4; --white: #ffffff; --tint: #fae3ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #131a30; --ink: #cfd7f5; --text: #ece7db; --muted: #a9a49b;
+      --line: #2b3557; --white: #ffffff; --tint: #3a1a27;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #131a30; --ink: #cfd7f5; --text: #ece7db; --muted: #a9a49b;
+    --line: #2b3557; --white: #ffffff; --tint: #3a1a27;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--text); font-family: Montserrat, Arial, sans-serif; font-size: 16px; line-height: 1.5; padding-block: 0 4rem; padding-inline: 16px; }
+  h1, h2, h3 { font-family: "Archivo Black", Impact, sans-serif; text-transform: uppercase; color: var(--ink); text-wrap: balance; letter-spacing: 0.01em; font-weight: 400; }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0; }
+  h2 { font-size: 1.35rem; margin: 3rem 0 1rem; padding-top: 1rem; border-top: 3px solid var(--ink); }
+  h3 { font-size: 1.15rem; margin: 0.2rem 0 0.8rem; }
+  code { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 0.9em; }
+  .top { max-width: 68rem; margin: 0 auto; padding-block: 2.5rem 1.5rem; border-bottom: 3px solid var(--ink); }
+  .top p { max-width: 65ch; margin: 0.6rem 0 0; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2rem; margin-top: 1.5rem; }
+  .facts div { padding-top: 0.4rem; border-top: 1px solid var(--line); }
+  .facts b { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .layout { max-width: 68rem; margin: 0 auto; display: grid; grid-template-columns: 16rem 1fr; gap: 2.5rem; align-items: start; }
+  nav { position: sticky; top: 1rem; font-size: 0.9rem; }
+  nav > ol, nav ol ol { list-style: none; margin: 0; padding: 0; }
+  nav ol ol { margin: 0.3rem 0 1rem; border-left: 2px solid var(--line); }
+  nav ol ol li a { display: block; padding: 0.2rem 0 0.2rem 0.7rem; color: var(--text); text-decoration: none; }
+  nav ol ol li a:hover, nav ol ol li a:focus-visible { color: var(--brand); outline: none; text-decoration: underline; }
+  .nav-group { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+  .email { margin: 0 0 2.5rem; }
+  .eyebrow { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--brand); font-weight: 700; margin: 0; }
+  .meta { display: grid; grid-template-columns: 6rem 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; font-size: 0.92rem; }
+  .meta dt { font-weight: 700; color: var(--muted); }
+  .meta dd { margin: 0; }
+  .envelope { background: var(--white); color: #141414; border: 2px solid var(--ink); border-radius: 12px; padding: 1.25rem 1.5rem; overflow-x: auto; box-shadow: 0 6px 0 var(--line); }
+  .envelope a { color: #c70039; }
+  .reviewed { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.7rem; font-size: 0.9rem; color: var(--muted); }
+  .reviewed input { width: 1.1rem; height: 1.1rem; accent-color: var(--brand); }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } nav { position: static; } .meta { grid-template-columns: 1fr; gap: 0 } .meta dt { margin-top: 0.4rem } }
+  @media print { nav, .reviewed { display: none; } .email { break-inside: avoid; } body { background: #fff; color: #000; } }
+</style>
+<header class="top">
+  <p class="eyebrow">DARE to LOVE Sports Club · website</p>
+  <h1>Every email the site sends</h1>
+  <p>Rendered from the live templates with sample data on 2026-09-13. What is shown is what a member or the club receives; only the names, dates and codes are invented. 31 emails in 6 groups.</p>
+  <div class="facts">
+    <div><b>Sender</b><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code></div>
+    <div><b>Replies go to</b><code>daretolovesportsclub@yahoo.com</code></div>
+    <div><b>Club notices go to</b>ADMIN_NOTIFY_EMAIL (set in Vercel)</div>
+    <div><b>Sends via</b>Resend, from the verified daretolovesports.ca domain</div>
+  </div>
+</header>
+<div class="layout">
+  <nav aria-label="Emails"><ol><li><span class="nav-group">Registration and payment</span><ol><li><a href="#registration-confirmed-card">Registration confirmed (card)</a></li><li><a href="#registration-confirmed-basketball-with-a-drop-in-code-used">Registration confirmed (basketball, with a drop-in code used)</a></li><li><a href="#e-transfer-instructions">E-transfer instructions</a></li><li><a href="#e-transfer-reminder">E-transfer reminder</a></li><li><a href="#new-registration-to-the-club">New registration (to the club)</a></li></ol></li><li><span class="nav-group">Nights, cancellations and subs</span><ol><li><a href="#night-cancelled">Night cancelled</a></li><li><a href="#rest-of-season-cancelled">Rest of season cancelled</a></li><li><a href="#sub-confirmed">Sub confirmed</a></li><li><a href="#sub-appointed-to-the-bundler">Sub appointed (to the bundler)</a></li><li><a href="#consent-request">Consent request</a></li></ol></li><li><span class="nav-group">Public forms</span><ol><li><a href="#contact-form-receipt">Contact form - receipt</a></li><li><a href="#contact-form-to-the-club">Contact form - to the club</a></li><li><a href="#lesson-request-receipt">Lesson request - receipt</a></li><li><a href="#lesson-request-to-the-club">Lesson request - to the club</a></li><li><a href="#free-first-night-codes">Free first night - codes</a></li><li><a href="#volunteer-thanks">Volunteer - thanks</a></li><li><a href="#volunteer-to-the-club">Volunteer - to the club</a></li><li><a href="#partner-application-receipt">Partner application - receipt</a></li><li><a href="#partner-application-to-the-club">Partner application - to the club</a></li><li><a href="#partner-approved">Partner approved</a></li><li><a href="#coach-application-receipt">Coach application - receipt</a></li><li><a href="#coach-application-to-the-club">Coach application - to the club</a></li></ol></li><li><span class="nav-group">Membership, rewards and greetings</span><ol><li><a href="#membership-started">Membership started</a></li><li><a href="#membership-payment-failed">Membership payment failed</a></li><li><a href="#membership-will-not-renew">Membership will not renew</a></li><li><a href="#pklball-reward">PKLball+ reward</a></li><li><a href="#birthday">Birthday</a></li><li><a href="#club-announcement-blast">Club announcement (blast)</a></li></ol></li><li><span class="nav-group">Sign-in</span><ol><li><a href="#member-sign-in-code">Member sign-in code</a></li></ol></li><li><span class="nav-group">Staff notices built in their routes</span><ol><li><a href="#daily-rosters">Daily rosters</a></li><li><a href="#card-payment-disputed">Card payment disputed</a></li></ol></li></ol></nav>
+  <main><section class="group" id="registration-and-payment"><h2>Registration and payment</h2>
+<article class="email" id="registration-confirmed-card">
+  <header>
+    <p class="eyebrow">Registration and payment · 1 of 5</p>
+    <h3>Registration confirmed (card)</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>A registration is saved and paid by card, or marked paid by staff.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the registrant</dd>
+      <dt>Subject</dt><dd><code>You're registered: St. Francis Xavier</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/registration.ts · confirmationHtml</code></dd>
+      <dt>Notes</dt><dd>Package, price and court come from the booking. The PKLball+ membership block appears on every paid registration; its dates come from DTL_MEMBERSHIP_* settings. The 'what to bring' line changes by sport - see the basketball version below.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>You're registered, Maria!</h2>
+  <p><strong>St. Francis Xavier · Pickleball</strong><br/>
+  Mondays · 6:15–8 pm<br/>
+  50 Bristol Rd. W., Mississauga<br/>Enter front door</p>
+  <p>Package: <strong>Full season (Sep–May)</strong>, $220.00 + $5.28 card fee + HST = $254.57</p>
+  
+  
+  <p><strong>What to bring:</strong> indoor court shoes, water, and a paddle if you have one (we have loaners).</p>
+  
+  <div style="margin-top: 24px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <p style="margin: 0 0 12px;"><strong>Your registration includes a free PKLball+ membership</strong>,
+    no charge, good through March 13, 2027.</p>
+    <p style="margin: 0 0 12px;">Your member code:<br/>
+      <span style="font-size: 26px; font-weight: bold; letter-spacing: 2px;">DTLM-8R9FUL</span>
+    </p>
+    <p style="margin: 0 0 8px;"><strong>On the web:</strong> go to
+      <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>
+      and sign in (or create an account) with <strong>maria.santos@example.com</strong>.</p>
+    <p style="margin: 0 0 12px;"><strong>In the app:</strong> open the PKLball+ app on your phone and sign in with the same email.</p>
+    <p style="margin: 0; color: #555;">Your membership is attached to that email address, so it
+    turns on by itself once you confirm it. Keep the code handy, and quote it if you ever need
+    us to look your membership up.</p>
+  </div>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-registration-confirmed-card"> Reviewed</label>
+</article>
+<article class="email" id="registration-confirmed-basketball-with-a-drop-in-code-used">
+  <header>
+    <p class="eyebrow">Registration and payment · 2 of 5</p>
+    <h3>Registration confirmed (basketball, with a drop-in code used)</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Same as above, for a basketball court, when a drop-in code paid for a night.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the registrant</dd>
+      <dt>Subject</dt><dd><code>You're registered: St. Veronica</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/registration.ts · confirmationHtml</code></dd>
+      <dt>Notes</dt><dd>No paddle line and no PKLball+ court note for basketball (2026-09-12 change). The code line shows only when one was redeemed. Whether basketball registrants should still get the PKLball+ membership block is an open question for Lillian.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>You're registered, Maria!</h2>
+  <p><strong>St. Veronica · FAITH over Fear Basketball</strong><br/>
+  Thursdays · 6:15–8 pm<br/>
+  680 Novo Star Dr., Mississauga<br/>Enter front door</p>
+  <p>Package: <strong>Drop-in</strong>, $10.00 + $0.24 card fee + HST = $11.57</p>
+  <p>Code <strong>BDAY-7Q2X</strong> applied: 1 night free.</p>
+  
+  <p><strong>What to bring:</strong> indoor court shoes and water.</p>
+  
+  <div style="margin-top: 24px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <p style="margin: 0 0 12px;"><strong>Your registration includes a free PKLball+ membership</strong>,
+    no charge, good through March 13, 2027.</p>
+    <p style="margin: 0 0 12px;">Your member code:<br/>
+      <span style="font-size: 26px; font-weight: bold; letter-spacing: 2px;">DTLM-8R9FUL</span>
+    </p>
+    <p style="margin: 0 0 8px;"><strong>On the web:</strong> go to
+      <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>
+      and sign in (or create an account) with <strong>maria.santos@example.com</strong>.</p>
+    <p style="margin: 0 0 12px;"><strong>In the app:</strong> open the PKLball+ app on your phone and sign in with the same email.</p>
+    <p style="margin: 0; color: #555;">Your membership is attached to that email address, so it
+    turns on by itself once you confirm it. Keep the code handy, and quote it if you ever need
+    us to look your membership up.</p>
+  </div>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-registration-confirmed-basketball-with-a-drop-in-code-used"> Reviewed</label>
+</article>
+<article class="email" id="e-transfer-instructions">
+  <header>
+    <p class="eyebrow">Registration and payment · 3 of 5</p>
+    <h3>E-transfer instructions</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>A registration is saved with Interac e-transfer as the payment method.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the registrant</dd>
+      <dt>Subject</dt><dd><code>Almost done: send your e-transfer (DTL-7K2M9Q)</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/registration.ts · etransferInstructionsHtml</code></dd>
+      <dt>Notes</dt><dd>The DTL-XXXXXX code is generated per registration and is what the office matches the transfer against. The amount is the package plus HST. The PKLball+ note appears for pickleball only.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>One step left, Maria: send your e-transfer</h2>
+  <p>Your spot at <strong>St. Francis Xavier · Pickleball</strong> (Mondays · 6:15–8 pm)
+  is saved as <strong>pending</strong> and confirmed once your transfer arrives.</p>
+  <ol>
+    <li>Send an Interac e-Transfer of <strong>$248.60</strong>
+        ($220.00 plus HST) to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
+    <li>Put this code in the message field: <strong style="font-size: 22px;">DTL-7K2M9Q</strong></li>
+  </ol>
+  <p>Package: Full season (Sep–May)</p>
+  
+  
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-e-transfer-instructions"> Reviewed</label>
+</article>
+<article class="email" id="e-transfer-reminder">
+  <header>
+    <p class="eyebrow">Registration and payment · 4 of 5</p>
+    <h3>E-transfer reminder</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>About a day after an e-transfer registration that is still unpaid. Sent once, by the daily cron.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the registrant</dd>
+      <dt>Subject</dt><dd><code>Still want your spot? (DTL-7K2M9Q)</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/registration.ts · paymentReminderHtml (src/lib/reminders-sweep.ts)</code></dd>
+      <dt>Notes</dt><dd>Same code and amount as the instructions email. No second reminder is ever sent.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Still want your spot, Maria?</h2>
+  <p>You registered for <strong>St. Francis Xavier · Pickleball</strong> (Mondays · 6:15–8 pm)
+  but we haven't seen your e-transfer yet, so your spot is still marked pending.</p>
+  <ol>
+    <li>Send an Interac e-Transfer of <strong>$248.60</strong>
+        ($220.00 plus HST) to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
+    <li>Put this code in the message field: <strong style="font-size: 22px;">DTL-7K2M9Q</strong></li>
+  </ol>
+  <p>Already sent it? Then nothing is wrong - transfers can take a day to land, and
+  we'll confirm as soon as it does. You can ignore this note.</p>
+  <p>Changed your mind? No need to reply; the spot is released on its own.</p>
+  
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-e-transfer-reminder"> Reviewed</label>
+</article>
+<article class="email" id="new-registration-to-the-club">
+  <header>
+    <p class="eyebrow">Registration and payment · 5 of 5</p>
+    <h3>New registration (to the club)</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Every new registration, unless staff added it themselves.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>New registration: St. Francis Xavier (Maria Santos)</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/registration.ts · adminNewRegistrationHtml</code></dd>
+      <dt>Notes</dt><dd>Headcount and capacity are the court's live numbers at the moment of booking.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>New registration: St. Francis Xavier · Pickleball</h2>
+  <p><strong>Maria Santos</strong> (50-64, 3.0)<br/>
+  maria.santos@example.com · 905-555-0142</p>
+  <p>Package: Full season (Sep–May), $220.00 + $5.28 card fee + HST = $254.57<br/>
+  Payment: stripe, <strong>PAID</strong>
+  </p>
+  <p>Headcount: <strong>18 / 30</strong></p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-new-registration-to-the-club"> Reviewed</label>
+</article></section><section class="group" id="nights-cancellations-and-subs"><h2>Nights, cancellations and subs</h2>
+<article class="email" id="night-cancelled">
+  <header>
+    <p class="eyebrow">Nights, cancellations and subs · 1 of 5</p>
+    <h3>Night cancelled</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Staff cancel a night in the admin calendar with 'Email the registered players' ticked.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>every player booked on that night</dd>
+      <dt>Subject</dt><dd><code>Cancelled: St. Francis Xavier, Monday, October 12, 2026</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/registration.ts · sessionCancelledHtml</code></dd>
+      <dt>Notes</dt><dd>The reason is whatever staff typed in the 'Why is it off?' box, and is left out when blank.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Cancelled: St. Francis Xavier, Monday, October 12, 2026</h2>
+  <p>Hi Maria - we've had to cancel <strong>Monday, October 12, 2026</strong>
+  (6:15–8 pm) at St. Francis Xavier. Sorry for the short notice.</p>
+  <p><strong>Why:</strong> Thanksgiving - the school is closed</p>
+  <p>Your other nights are unaffected. Reply to this email and we'll sort out a
+  replacement night or a refund, whichever you'd prefer.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-night-cancelled"> Reviewed</label>
+</article>
+<article class="email" id="rest-of-season-cancelled">
+  <header>
+    <p class="eyebrow">Nights, cancellations and subs · 2 of 5</p>
+    <h3>Rest of season cancelled</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Staff cancel 'this night and every night after it' - one email per player, not one per night.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>every player booked on any of those nights, once</dd>
+      <dt>Subject</dt><dd><code>Cancelled: St. Augustine, from Friday, September 25, 2026</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/registration.ts · sessionCancelledHtml (restOfSeason)</code></dd>
+      <dt>Notes</dt><dd>The closing line offers a move or a refund of what is left, instead of 'your other nights are unaffected'.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Cancelled: St. Augustine, every night from Friday, September 25, 2026 onward</h2>
+  <p>Hi Maria - we've had to cancel <strong>every night from Friday, September 25, 2026 onward</strong>
+  (8:15–10 pm) at St. Augustine. Sorry for the short notice.</p>
+  <p><strong>Why:</strong> Gym repairs - expected start date Jan. 8, 2027</p>
+  <p>Reply to this email and we'll move you to another court or refund what is
+  left of your season, whichever you'd prefer.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-rest-of-season-cancelled"> Reviewed</label>
+</article>
+<article class="email" id="sub-confirmed">
+  <header>
+    <p class="eyebrow">Nights, cancellations and subs · 3 of 5</p>
+    <h3>Sub confirmed</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Someone accepts a bundler's sub invitation and fills in the sub form.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the sub</dd>
+      <dt>Subject</dt><dd><code>You're playing Monday, October 19, 2026 at St. Francis Xavier</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/attendance.ts · subConfirmationHtml</code></dd>
+      <dt>Notes</dt><dd>The seat belongs to the bundler named; nothing is charged.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>You're on the list, Dev</h2>
+  <p>You're covering <strong>Maria Santos</strong>'s spot:</p>
+  <p style="font-size: 22px; font-weight: bold;">Monday, October 19, 2026 · 6:15–8 pm</p>
+  <p><strong>St. Francis Xavier</strong><br>50 Bristol Rd. W., Mississauga</p>
+  <p>Nothing to pay - the spot is already paid for. Just turn up. Bring indoor
+  shoes with non-marking soles; we have paddles and balls if you need them.</p>
+  <p>Cannot make it after all? Reply to this email and let us know, so the spot
+  can go back to the person who gave it to you.</p>
+  
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-sub-confirmed"> Reviewed</label>
+</article>
+<article class="email" id="sub-appointed-to-the-bundler">
+  <header>
+    <p class="eyebrow">Nights, cancellations and subs · 4 of 5</p>
+    <h3>Sub appointed (to the bundler)</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Same moment as above.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the bundler whose seat is covered</dd>
+      <dt>Subject</dt><dd><code>Dev Patel is taking your spot on Monday, October 19, 2026</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/attendance.ts · subAppointedHtml</code></dd>
+      <dt>Notes</dt><dd>Confirms to the season holder who is using their seat that night.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Your spot is covered</h2>
+  <p><strong>Dev Patel</strong> has taken your spot for
+  <strong>Monday, October 19, 2026 · 6:15–8 pm</strong> at St. Francis Xavier, and given us their details.</p>
+  <p>Nothing else for you to do. You'll show on the night's list with their name
+  beside yours, the way it has always been written.</p>
+  <p>If they can no longer come, open your account page and take them off the
+  spot - then you can send a new link to somebody else.</p>
+  
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-sub-appointed-to-the-bundler"> Reviewed</label>
+</article>
+<article class="email" id="consent-request">
+  <header>
+    <p class="eyebrow">Nights, cancellations and subs · 5 of 5</p>
+    <h3>Consent request</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Staff click 'Request consent' on a registration whose waiver is missing.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the registrant (or parent)</dd>
+      <dt>Subject</dt><dd><code>Please sign the DARE to LOVE waiver</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/attendance.ts · consentRequestHtml</code></dd>
+      <dt>Notes</dt><dd>The link is a one-time signed URL to the consent page.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>One thing left, Maria</h2>
+  <p>You are registered to play at <strong>St. Francis Xavier</strong>, but we do
+  not have your waiver and media consent on file. Everyone who plays has to
+  accept them, and it takes a minute:</p>
+  <p><a href="https://daretolovesports.ca/consent/sample-token" style="font-size: 20px; font-weight: bold;">Read and accept</a></p>
+  <p>If you have already done this, nothing is wrong - the link will simply tell
+  you so.</p>
+  
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-consent-request"> Reviewed</label>
+</article></section><section class="group" id="public-forms"><h2>Public forms</h2>
+<article class="email" id="contact-form-receipt">
+  <header>
+    <p class="eyebrow">Public forms · 1 of 12</p>
+    <h3>Contact form - receipt</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Anyone submits /contact.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the sender</dd>
+      <dt>Subject</dt><dd><code>We got your message - DARE to LOVE Sports Club</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · contactReceivedHtml</code></dd>
+      <dt>Notes</dt><dd>Deliberately repeats none of the message: the address was typed by a stranger, so the receipt confirms only that something arrived, which topic (from a fixed list), and when to expect a reply.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Thanks, Maria Santos - we have your message</h2>
+  <p>Your question about <strong>Registering for a program</strong> is with the club.</p>
+  <p>We reply to everything within <strong>1-2 business days</strong>. If it is urgent,
+  text the club at <strong>416-712-9992</strong> - that number receives text messages only.</p>
+  <p>No need to send it again - a second copy just puts you further down the same list.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-contact-form-receipt"> Reviewed</label>
+</article>
+<article class="email" id="contact-form-to-the-club">
+  <header>
+    <p class="eyebrow">Public forms · 2 of 12</p>
+    <h3>Contact form - to the club</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Same submission. This is the email Lillian forwarded on 2026-09-12: a bot had filled in the form.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>Website question (Registering for a program): Maria Santos</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · adminNewContactHtml</code></dd>
+      <dt>Notes</dt><dd>Name, email, phone and message are exactly what the visitor typed - the site adds only the frame. Messages containing a link are now dropped before this is sent.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>New question: Registering for a program</h2>
+  <p><strong>Maria Santos</strong><br/>
+  maria.santos@example.com &middot; 905-555-0142</p>
+  <p style="margin-top: 16px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    Is Lorne Park full on Tuesdays? I registered on Sept 2 and have not heard back.
+  </p>
+  <p>Promised turnaround: 1-2 business days.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-contact-form-to-the-club"> Reviewed</label>
+</article>
+<article class="email" id="lesson-request-receipt">
+  <header>
+    <p class="eyebrow">Public forms · 3 of 12</p>
+    <h3>Lesson request - receipt</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Anyone submits the form on /lessons.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the sender</dd>
+      <dt>Subject</dt><dd><code>We got your lesson request - DARE to LOVE Sports Club</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · lessonRequestReceivedHtml</code></dd>
+      <dt>Notes</dt><dd>New on 2026-09-12; before that nothing was sent. Names the lesson option chosen; the club arranges the rest by phone.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Thanks, Maria Santos - we have your lesson request</h2>
+  <p>You asked about <strong>Group of 8, six lessons</strong>. The club arranges the date, the court
+  and the coach by phone, so expect a call or a text at the number you gave.</p>
+  <p>If you do not hear from us within a few days, text the club at <strong>416-712-9992</strong>
+  - that number receives text messages only.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-lesson-request-receipt"> Reviewed</label>
+</article>
+<article class="email" id="lesson-request-to-the-club">
+  <header>
+    <p class="eyebrow">Public forms · 4 of 12</p>
+    <h3>Lesson request - to the club</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Same submission.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>Lesson request: Maria Santos</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · adminNewLessonRequestHtml</code></dd>
+      <dt>Notes</dt><dd>Notes are the visitor's words; a coach picked on /coaches is named on the first line of the notes.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Lesson request: Free intro lesson</h2>
+  <p><strong>Maria Santos</strong><br/>
+  maria.santos@example.com &middot; 905-555-0142</p>
+  <p style="margin-top: 16px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    Coach requested: Ahmed Shehata<br/>Tuesdays or Thursdays after 7 pm.
+  </p>
+  <p>Every request is listed at /admin/lessons.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-lesson-request-to-the-club"> Reviewed</label>
+</article>
+<article class="email" id="free-first-night-codes">
+  <header>
+    <p class="eyebrow">Public forms · 5 of 12</p>
+    <h3>Free first night - codes</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>A newcomer submits /free-drop-in and is not already in the registrations database.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the sender</dd>
+      <dt>Subject</dt><dd><code>Your free first night - DARE to LOVE Sports Club</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/community.ts · newPlayerCodesHtml</code></dd>
+      <dt>Notes</dt><dd>One code per court chosen (max 3), each single-use and good only at that court. Expiry is the date staff set in dtl_settings (new_player_code_expires_at) or 60 days.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Welcome, Maria - your first night is on us</h2>
+  <p>Here is a free drop-in code for each court you chose. Each one works once, at that
+  court only, on the drop-in package.</p>
+  <ol><li style="margin: 0 0 14px;">
+    <strong>Lorne Park</strong> - Tuesdays 6–8 pm<br/>
+    Code: <strong style="font-size: 22px;">NEW-K7P2QW</strong>
+    (until 2026-11-12)<br/>
+    <a href="https://daretolovesports.ca/register/104">Pick your night at Lorne Park</a>
+  </li>
+<li style="margin: 0 0 14px;">
+    <strong>Ruth Thompson</strong> - Tuesdays 6:15–8 pm<br/>
+    Code: <strong style="font-size: 22px;">NEW-M3RT8Z</strong>
+    (until 2026-11-12)<br/>
+    <a href="https://daretolovesports.ca/register/105">Pick your night at Ruth Thompson</a>
+  </li></ol>
+  <p>To use it: open the court's page, choose the night, pick <strong>Drop-in</strong>,
+  and enter the code in the "Have a code?" box. Register with this email address - the
+  code is tied to it.</p>
+  <p>Bring indoor court shoes and water; we have paddles to lend.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-free-first-night-codes"> Reviewed</label>
+</article>
+<article class="email" id="volunteer-thanks">
+  <header>
+    <p class="eyebrow">Public forms · 6 of 12</p>
+    <h3>Volunteer - thanks</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Anyone submits /volunteer.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the sender</dd>
+      <dt>Subject</dt><dd><code>Thanks for offering to help at DARE to LOVE</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · volunteerThanksHtml</code></dd>
+      <dt>Notes</dt><dd>Repeats the roles they ticked.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Thanks, Maria Santos - we got your offer to help</h2>
+  <p>You told us you'd like to help with: <strong>Court set-up, Welcome desk</strong>.</p>
+  <p>Our Volunteer Committee will be in touch to arrange a short call. Before you start
+  we'll ask you to complete free Safe Sport Training and provide a Vulnerable Sector
+  Check - we'll walk you through both.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-volunteer-thanks"> Reviewed</label>
+</article>
+<article class="email" id="volunteer-to-the-club">
+  <header>
+    <p class="eyebrow">Public forms · 7 of 12</p>
+    <h3>Volunteer - to the club</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Same submission.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>Volunteer application: Maria Santos</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · adminNewVolunteerHtml</code></dd>
+      <dt>Notes</dt><dd>Everything the visitor typed.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>New volunteer: Maria Santos</h2>
+  <p>maria.santos@example.com · 905-555-0142</p>
+  <p><strong>Wants to help with:</strong> Court set-up, Welcome desk</p>
+  <p><strong>Available:</strong> Monday evenings</p>
+  <p>Ran the sign-in table at my church league.</p>
+  <p>Work through it under Volunteers in the admin dashboard.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-volunteer-to-the-club"> Reviewed</label>
+</article>
+<article class="email" id="partner-application-receipt">
+  <header>
+    <p class="eyebrow">Public forms · 8 of 12</p>
+    <h3>Partner application - receipt</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>A business submits /partners/join.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the applicant</dd>
+      <dt>Subject</dt><dd><code>We got your DARE to LOVE partner application</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · vendorApplicationReceivedHtml</code></dd>
+      
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Thanks, Jordan Lee - we got your application</h2>
+  <p>We've received the partner application for <strong>Peel Physio</strong>.
+  Someone from the club reviews these by hand, so give us a few days.</p>
+  <p>Your sign-in is already set up with the password you chose. Once you're approved
+  you can post to our Partners page from the partner portal.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-partner-application-receipt"> Reviewed</label>
+</article>
+<article class="email" id="partner-application-to-the-club">
+  <header>
+    <p class="eyebrow">Public forms · 9 of 12</p>
+    <h3>Partner application - to the club</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Same submission.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>Partner application: Peel Physio</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · adminNewVendorApplicationHtml</code></dd>
+      
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>New partner application: Peel Physio</h2>
+  <p><strong>Health</strong></p>
+  <p><strong>Jordan Lee</strong><br/>
+  jordan@example.com · 905-555-0199<br/>https://example.com</p>
+  <p>1 Main St., Brampton<br/>
+  Serves: Peel Region<br/>
+  Business number: <em>not given</em></p>
+  <p>Sports physiotherapy clinic.</p>
+  <p>Approve or decline it under Vendors in the admin dashboard.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-partner-application-to-the-club"> Reviewed</label>
+</article>
+<article class="email" id="partner-approved">
+  <header>
+    <p class="eyebrow">Public forms · 10 of 12</p>
+    <h3>Partner approved</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Staff approve a partner on /admin/vendors.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the partner</dd>
+      <dt>Subject</dt><dd><code>You're approved as a DARE to LOVE partner</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · vendorApprovedHtml</code></dd>
+      
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Peel Physio is now a DARE to LOVE partner</h2>
+  <p>Your partner account is approved. Sign in with the email and password you chose
+  when you applied:</p>
+  <p><a href="https://daretolovesports.ca/vendor/login" style="color: #e22b2b; font-weight: bold;">https://daretolovesports.ca/vendor/login</a></p>
+  <p>Posts you submit show up on our public Partners page once the club approves them.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-partner-approved"> Reviewed</label>
+</article>
+<article class="email" id="coach-application-receipt">
+  <header>
+    <p class="eyebrow">Public forms · 11 of 12</p>
+    <h3>Coach application - receipt</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>A coach submits /coaches/apply.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the coach</dd>
+      <dt>Subject</dt><dd><code>We have your coach application - DARE to LOVE Sports Club</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · coachApplicationReceivedHtml</code></dd>
+      <dt>Notes</dt><dd>New on 2026-09-13.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Thanks, Ahmed - we have your coach profile</h2>
+  <p>The club reads every application. Once yours is approved it appears on the coaches
+  page exactly as you wrote it, and players book you through the club.</p>
+  <p>Questions in the meantime? Text <strong>416-712-9992</strong>.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-coach-application-receipt"> Reviewed</label>
+</article>
+<article class="email" id="coach-application-to-the-club">
+  <header>
+    <p class="eyebrow">Public forms · 12 of 12</p>
+    <h3>Coach application - to the club</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Same submission.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>Coach application: Ahmed Shehata</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/applications.ts · adminNewCoachApplicationHtml</code></dd>
+      
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Coach application: Ahmed Shehata</h2>
+  <p>ahmed@example.com &middot; 647-555-0111</p>
+  <p><strong>Credentials:</strong> Pickleball Canada Level 1</p>
+  <p><strong>Levels:</strong> beginners to 3.5</p>
+  <p><strong>Availability:</strong> St. Julia Wednesdays 7-8 pm</p>
+  <p>Review and approve at /admin/coaches - tick "Show on the public coaches page".</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-coach-application-to-the-club"> Reviewed</label>
+</article></section><section class="group" id="membership-rewards-and-greetings"><h2>Membership, rewards and greetings</h2>
+<article class="email" id="membership-started">
+  <header>
+    <p class="eyebrow">Membership, rewards and greetings · 1 of 6</p>
+    <h3>Membership started</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Stripe confirms the first membership payment.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the member</dd>
+      <dt>Subject</dt><dd><code>Your DARE to LOVE membership is active</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/membership.ts · membershipStartedHtml</code></dd>
+      <dt>Notes</dt><dd>Renewal date comes from Stripe.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>You're a member, Maria!</h2>
+  <p>Your DARE to LOVE Sports Club membership is active. Thank you for backing
+  community sport in Peel Region.</p>
+  <p>It renews automatically on <strong>2027-09-13</strong>, and we will
+         charge the card you used. You can opt out any time before then and keep
+         your membership until that date.</p>
+  <p>Manage or stop your membership any time at
+  <a href="https://daretolovesports.ca/account" style="color: #e22b2b; font-weight: bold;">https://daretolovesports.ca/account</a>.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-membership-started"> Reviewed</label>
+</article>
+<article class="email" id="membership-payment-failed">
+  <header>
+    <p class="eyebrow">Membership, rewards and greetings · 2 of 6</p>
+    <h3>Membership payment failed</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Stripe reports a failed renewal charge.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the member</dd>
+      <dt>Subject</dt><dd><code>Your DARE to LOVE membership payment didn't go through</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/membership.ts · membershipPaymentFailedHtml</code></dd>
+      
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>We couldn't take your membership payment, Maria</h2>
+  <p>Your card was declined when your membership last renewed. This is usually an
+  expired or replaced card, and nothing has been cancelled - your membership is
+  still active while we retry.</p>
+  <p>Updating the card sorts it out. If you would rather stop instead, you can opt
+  out on the same page and you will not be charged again.</p>
+  <p>Manage or stop your membership any time at
+  <a href="https://daretolovesports.ca/account" style="color: #e22b2b; font-weight: bold;">https://daretolovesports.ca/account</a>.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-membership-payment-failed"> Reviewed</label>
+</article>
+<article class="email" id="membership-will-not-renew">
+  <header>
+    <p class="eyebrow">Membership, rewards and greetings · 3 of 6</p>
+    <h3>Membership will not renew</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>A member cancels from their account page.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the member</dd>
+      <dt>Subject</dt><dd><code>Your DARE to LOVE membership will not renew</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/membership.ts · membershipCancelledHtml</code></dd>
+      
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Your membership will not renew</h2>
+  <p>You've opted out, and <strong>you will not be charged again</strong>.</p>
+  <p>Your membership stays active until <strong>2027-09-13</strong> - you have
+         paid through to then, so nothing changes before that date.</p>
+  <p>Changed your mind? You can turn it back on from your account page before it ends.</p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-membership-will-not-renew"> Reviewed</label>
+</article>
+<article class="email" id="pklball-reward">
+  <header>
+    <p class="eyebrow">Membership, rewards and greetings · 4 of 6</p>
+    <h3>PKLball+ reward</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>PKLball+ grants a reward and calls this site's /api/rewards/grant with a signed request.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the member</dd>
+      <dt>Subject</dt><dd><code>Your PKLball+ reward: Free drop-in night</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/community.ts · rewardGrantedHtml</code></dd>
+      <dt>Notes</dt><dd>Code and expiry are generated here; the reward label comes from PKLball+.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>You've earned Free drop-in night, Maria!</h2>
+  <p>Thanks for being part of the PKLball+ community. Here's your code:</p>
+  <p style="font-size: 32px; font-weight: bold; letter-spacing: 2px;">PKL-4H8N</p>
+  <p>Enter it in the <strong>&ldquo;Have a code?&rdquo;</strong> box when you register for a night
+  at DARE to LOVE Sports. It's yours alone - it only works with this email address.</p>
+  <p>Good until <strong>2026-12-31</strong>.</p>
+  
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-pklball-reward"> Reviewed</label>
+</article>
+<article class="email" id="birthday">
+  <header>
+    <p class="eyebrow">Membership, rewards and greetings · 5 of 6</p>
+    <h3>Birthday</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Daily cron, on a member's birthday, once a year - members with a date of birth on file only.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the member</dd>
+      <dt>Subject</dt><dd><code>Happy birthday, Maria! Here's a free drop-in night</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/community.ts · birthdayHtml</code></dd>
+      <dt>Notes</dt><dd>The BDAY- code is one free night, tied to that email, expiring in 30 days.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <h2>Happy birthday, Maria!</h2>
+  <p>Everyone at the club hopes you have a great one. Here's a little something:
+  <strong>one free drop-in night</strong>, on us.</p>
+  <p style="margin: 24px 0; padding: 16px; border: 2px solid #141414; border-radius: 10px; text-align: center;">
+    <span style="font-size: 30px; font-weight: bold; letter-spacing: 1px;">BDAY-7Q2X</span><br/>
+    <span style="color: #555;">Good for one drop-in night until Tuesday, October 13, 2026</span>
+  </p>
+  <p>Type it into the <strong>"Have a code?"</strong> box when you pick your drop-in night at
+  <a href="https://daretolovesports.ca" style="color: #e22b2b; font-weight: bold;">daretolovesports.ca</a>.</p>
+  
+  <p style="margin-top: 24px; padding: 12px 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
+    <strong>Also on PKLball+.</strong> You can book these same courts on our sister site,
+    <a href="https://pklballplus.com" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-birthday"> Reviewed</label>
+</article>
+<article class="email" id="club-announcement-blast">
+  <header>
+    <p class="eyebrow">Membership, rewards and greetings · 6 of 6</p>
+    <h3>Club announcement (blast)</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Staff send from /admin/email. Goes only to addresses that have not unsubscribed.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>every opted-in member</dd>
+      <dt>Subject</dt><dd><code>(whatever staff type)</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/templates/community.ts · blastHtml</code></dd>
+      <dt>Notes</dt><dd>Body is staff's plain text, paragraphed; the footer carries the CASL identity and an unsubscribe link.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #141414; line-height: 1.5; max-width: 560px;">
+  <h1 style="color: #e22b2b; font-size: 26px;">DARE to LOVE Sports Club</h1>
+  
+  <p>Hi Maria,</p>
+  <p>Dink &amp; Dash is back on Monday November 16 at St. Francis Xavier.</p>
+<p>Doors at 6. Bring a friend.</p>
+  
+  <hr style="margin:32px 0;border:none;border-top:1px solid #ddd">
+  <p style="font-size:13px;color:#555">
+    You are receiving this because you registered with DARE to LOVE Sports Club.<br>
+    Mississauga, Brampton and Bolton, Ontario · <a href="mailto:daretolovesportsclub@yahoo.com">daretolovesportsclub@yahoo.com</a>
+  </p>
+  <p style="font-size:13px;color:#555">
+    <a href="https://daretolovesports.ca/unsubscribe?t=sample">Unsubscribe from club announcements</a>. You will still get
+    emails about bookings you have made.
+  </p>
+  <p style="margin-top: 32px; color: #555;">Questions? Reply to this email or text 416-712-9992.</p>
+</div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-club-announcement-blast"> Reviewed</label>
+</article></section><section class="group" id="sign-in"><h2>Sign-in</h2>
+<article class="email" id="member-sign-in-code">
+  <header>
+    <p class="eyebrow">Sign-in · 1 of 1</p>
+    <h3>Member sign-in code</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>A player asks for a code on /account/login.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the address typed</dd>
+      <dt>Subject</dt><dd><code>Your DARE to LOVE sign-in code</code></dd>
+      <dt>Code</dt><dd><code>src/lib/email/player-code-template.ts · playerCodeEmailHtml</code></dd>
+      <dt>Notes</dt><dd>Six digits, from Supabase, valid for a few minutes.</dd>
+    </dl>
+  </header>
+  <div class="envelope"><!doctype html>
+<html lang="en">
+  <body style="margin:0; padding:0; background:#f2f5f3; color:#141414; font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f5f3; padding:24px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px; background:#ffffff; border:2px solid #141414; border-radius:14px; overflow:hidden;">
+          <tr>
+            <td style="padding:22px 28px; background:#141414;">
+              <img src="https://daretolovesports.ca/logo-white.png" width="190" alt="DARE to LOVE Sports Club" style="display:block; width:190px; max-width:100%; height:auto;" />
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <img src="https://daretolovesports.ca/images/community-group.jpg" width="556" alt="DARE to LOVE Sports Club community" style="display:block; width:100%; max-height:210px; object-fit:cover;" />
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px 28px 34px;">
+              <p style="margin:0 0 8px; color:#e22b2b; font-size:14px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase;">Member access</p>
+              <h1 style="margin:0 0 16px; font-size:30px; line-height:1.1; text-transform:uppercase;">Your 8-digit code</h1>
+              <p style="margin:0 0 22px; font-size:18px; line-height:1.5;">Enter this code on the DARE to LOVE sign-up screen. There is no sign-in link to click.</p>
+              <div style="margin:0 0 22px; padding:18px; border:2px solid #141414; border-radius:10px; background:#fff4b8; text-align:center; font-size:36px; font-weight:800; letter-spacing:8px;">482913</div>
+              <p style="margin:0 0 12px; font-size:16px; line-height:1.5;">Use it promptly. The code works once. If you did not request it, you can safely ignore this email.</p>
+              <p style="margin:24px 0 0; color:#555; font-size:15px; line-height:1.5;">Questions? Reply to this email or text 416-712-9992.</p>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html></div>
+  <label class="reviewed"><input type="checkbox" id="ok-member-sign-in-code"> Reviewed</label>
+</article></section><section class="group" id="staff-notices-built-in-their-routes"><h2>Staff notices built in their routes</h2>
+<article class="email" id="daily-rosters">
+  <header>
+    <p class="eyebrow">Staff notices built in their routes · 1 of 2</p>
+    <h3>Daily rosters</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Cron, every morning, for that day's courts.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>Rosters for Monday, September 14, 2026</code></dd>
+      <dt>Code</dt><dd><code>src/app/api/cron/daily-roster/route.ts (inline markup, reproduced here)</code></dd>
+      <dt>Notes</dt><dd>Phone and emergency contact are included on purpose: the coach on site has this open and nothing else.</dd>
+    </dl>
+  </header>
+  <div class="envelope">
+  <div style="font-family: Arial, sans-serif; font-size: 18px; color: #141414;">
+    <h1 style="color:#e22b2b;">Today's rosters: Monday, September 14, 2026</h1>
+      <h2 style="margin-top:24px;">St. Francis Xavier, 6:15–8 pm</h2>
+      <p><strong>2 / 30</strong> · Coach: <strong>none assigned</strong></p>
+      <table border="1" cellspacing="0" style="border-collapse:collapse;font-size:16px;">
+        <tr><th style="padding:4px 8px;">Player</th><th style="padding:4px 8px;">Skill</th><th style="padding:4px 8px;">Paid</th><th style="padding:4px 8px;">Phone</th><th style="padding:4px 8px;">In an emergency, call</th></tr>
+        <tr><td style="padding:4px 8px;">Maria Santos</td><td style="padding:4px 8px;">3.0</td><td style="padding:4px 8px;">Paid</td><td style="padding:4px 8px;">905-555-0142</td><td style="padding:4px 8px;">Luis Santos 905-555-0143</td></tr>
+        <tr><td style="padding:4px 8px;">Dev Patel<br><span style="font-size:14px;">sub for Maria Santos</span></td><td style="padding:4px 8px;">3.5</td><td style="padding:4px 8px;">Pending (etransfer)</td><td style="padding:4px 8px;">647-555-0100</td><td style="padding:4px 8px;"><span style="color:#767676;">Not on file</span></td></tr>
+      </table>
+  </div></div>
+  <label class="reviewed"><input type="checkbox" id="ok-daily-rosters"> Reviewed</label>
+</article>
+<article class="email" id="card-payment-disputed">
+  <header>
+    <p class="eyebrow">Staff notices built in their routes · 2 of 2</p>
+    <h3>Card payment disputed</h3>
+    <dl class="meta">
+      <dt>When</dt><dd>Stripe reports a chargeback.</dd>
+      <dt>From</dt><dd><code>DARE to LOVE Sports &lt;notify@daretolovesports.ca&gt;</code> · replies go to <code>daretolovesportsclub@yahoo.com</code></dd>
+      <dt>To</dt><dd>the club inbox (ADMIN_NOTIFY_EMAIL)</dd>
+      <dt>Subject</dt><dd><code>Card payment disputed: Maria Santos (maria.santos@example.com)</code></dd>
+      <dt>Code</dt><dd><code>src/app/api/stripe/webhook/route.ts (inline markup, reproduced here)</code></dd>
+      
+    </dl>
+  </header>
+  <div class="envelope"><p>A card payment has been disputed with the bank.</p>
+     <p><strong>Maria Santos (maria.santos@example.com)</strong> - $248.60, reason: fraudulent.</p>
+     <p>The registration has been left as it is. Respond in the Stripe dashboard
+     before the evidence deadline, then cancel the registration by hand if the
+     dispute is lost.</p></div>
+  <label class="reviewed"><input type="checkbox" id="ok-card-payment-disputed"> Reviewed</label>
+</article></section></main>
+</div>

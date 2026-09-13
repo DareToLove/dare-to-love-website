@@ -240,10 +240,13 @@ export async function insertRegistration(
       return { ok: false, error: "Codes only work on the drop-in package." };
     // The name goes with the address: a code reserved for new players is
     // checked against both, and this is the moment both are known.
-    const resolved = await resolveDropinCode(typedCode, today, input.email, {
-      firstName: input.firstName,
-      lastName: input.lastName,
-    });
+    const resolved = await resolveDropinCode(
+      typedCode,
+      today,
+      input.email,
+      { firstName: input.firstName, lastName: input.lastName },
+      input.sessionId
+    );
     if (!resolved.ok) return resolved;
     code = resolved.code;
   }

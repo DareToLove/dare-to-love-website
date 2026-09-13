@@ -38,7 +38,7 @@ const PROGRAMS: {
     href: "/pickleball",
     name: "Play Pickleball",
     blurb: "Friendly games for first-timers, regulars, and everyone in between.",
-    tag: "Adults & 50+",
+    tag: "Adults",
     image: "/images/pickleball-community-hero.png",
     imageAlt: "Older adults enjoying a community pickleball game",
     icon: "pin",

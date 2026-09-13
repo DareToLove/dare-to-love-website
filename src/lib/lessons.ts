@@ -24,7 +24,7 @@
  * promotions, so there is one idea to learn rather than two.
  */
 
-export type LessonFormat = "private" | "group-dropin" | "group-package" | "bundler-free";
+export type LessonFormat = "private" | "group-dropin" | "group-package" | "bundler-free" | "intro-free";
 
 export interface LessonOption {
   /** Stable key, stored on a request row and safe to put in a URL. */
@@ -96,6 +96,18 @@ export const LESSON_OPTIONS: LessonOption[] = [
     lessons: 1,
     includes: "Date and location to be arranged",
   },
+  // The coaches-page offer (2026-09-09): one free first lesson per player,
+  // with the coach they picked. Claimed once per address, like the bundler
+  // lesson, and arranged by phone like everything else here.
+  {
+    id: "intro-free",
+    format: "intro-free",
+    label: "Free intro lesson",
+    priceCents: 0,
+    groupSize: null,
+    lessons: 1,
+    includes: "Your first lesson with one of our coaches, on the club",
+  },
 ];
 
 export function lessonOption(id: string): LessonOption | null {
@@ -104,7 +116,7 @@ export function lessonOption(id: string): LessonOption | null {
 
 /** The paid options, in the order the club quotes them. */
 export const PAID_LESSON_OPTIONS = LESSON_OPTIONS.filter(
-  (option) => option.format !== "bundler-free"
+  (option) => option.format !== "bundler-free" && option.format !== "intro-free"
 );
 
 /**
@@ -215,6 +227,8 @@ export function canClaimBundlerLesson(state: BundlerLessonState): boolean {
 
 export interface LessonRequestInput {
   optionId: string;
+  /** The coach they picked on /coaches, or "" for whoever the club sends. */
+  coachId: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -230,6 +244,7 @@ export interface LessonFormState {
 
 export const emptyLessonForm: LessonRequestInput = {
   optionId: "private-hour",
+  coachId: "",
   firstName: "",
   lastName: "",
   email: "",

@@ -84,6 +84,7 @@ export default async function AdminLessonsPage({
                 <p className="text-lg">
                   {option?.label ?? request.option_id} ·{" "}
                   {request.quoted_cents === 0 ? "Free" : formatPriceWithHst(request.quoted_cents)}
+                  {request.coach_name && <> · with {request.coach_name}</>}
                 </p>
                 <p className="text-lg">
                   {request.email} · {request.phone} · asked {request.created_at}

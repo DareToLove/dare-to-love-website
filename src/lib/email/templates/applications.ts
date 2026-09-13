@@ -159,3 +159,28 @@ export function adminNewLessonRequestHtml(r: LessonRequestSummary): string {
   }
   <p>Every request is listed at /admin/lessons.</p>`);
 }
+
+export function coachApplicationReceivedHtml(name: string): string {
+  return wrap(`
+  <h2>Thanks, ${esc(name)} - we have your coach profile</h2>
+  <p>The club reads every application. Once yours is approved it appears on the coaches
+  page exactly as you wrote it, and players book you through the club.</p>
+  <p>Questions in the meantime? Text <strong>${CLUB_SMS}</strong>.</p>`);
+}
+
+export function adminNewCoachApplicationHtml(c: {
+  name: string;
+  email: string;
+  phone: string;
+  credentials: string;
+  levels: string;
+  availability: string;
+}): string {
+  return wrap(`
+  <h2>Coach application: ${esc(c.name)}</h2>
+  <p>${esc(c.email)}${c.phone ? ` &middot; ${esc(c.phone)}` : ""}</p>
+  ${c.credentials ? `<p><strong>Credentials:</strong> ${esc(c.credentials)}</p>` : ""}
+  ${c.levels ? `<p><strong>Levels:</strong> ${esc(c.levels)}</p>` : ""}
+  ${c.availability ? `<p><strong>Availability:</strong> ${esc(c.availability)}</p>` : ""}
+  <p>Review and approve at /admin/coaches - tick "Show on the public coaches page".</p>`);
+}

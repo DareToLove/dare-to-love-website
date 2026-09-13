@@ -75,3 +75,38 @@ export function blastHtml({
   ${blastBodyHtml(body)}
   ${blastFooterHtml(CLUB_IDENTITY, unsubscribeUrl)}`);
 }
+
+export interface NewPlayerCodeLine {
+  code: string;
+  location_name: string;
+  time_label: string;
+  register_url: string;
+  expires_at: string;
+}
+
+/**
+ * The free first night, one code per court the newcomer picked. Each line
+ * links straight to that court's page, because the code only works there and
+ * the most common support question would otherwise be "which court?".
+ */
+export function newPlayerCodesHtml(firstName: string, lines: NewPlayerCodeLine[]): string {
+  const rows = lines
+    .map(
+      (l) => `<li style="margin: 0 0 14px;">
+    <strong>${esc(l.location_name)}</strong> - ${esc(l.time_label)}<br/>
+    Code: <strong style="font-size: 22px;">${esc(l.code)}</strong>
+    (until ${esc(l.expires_at)})<br/>
+    <a href="${esc(l.register_url)}">Pick your night at ${esc(l.location_name)}</a>
+  </li>`
+    )
+    .join("\n");
+  return wrap(`
+  <h2>Welcome, ${esc(firstName)} - your first night is on us</h2>
+  <p>Here is a free drop-in code for each court you chose. Each one works once, at that
+  court only, on the drop-in package.</p>
+  <ol>${rows}</ol>
+  <p>To use it: open the court's page, choose the night, pick <strong>Drop-in</strong>,
+  and enter the code in the "Have a code?" box. Register with this email address - the
+  code is tied to it.</p>
+  <p>Bring indoor court shoes and water; we have paddles to lend.</p>`);
+}

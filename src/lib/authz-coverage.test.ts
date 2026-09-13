@@ -121,6 +121,10 @@ const PUBLIC_ENTRY_POINTS: Record<string, string> = {
     "Public form. Creates the partner's own account and their application row.",
   "src/app/(public)/lessons/actions.ts::submitLessonRequest":
     "Public form. Writes one enquiry; charges nothing and reads nothing back.",
+  "src/app/(public)/free-drop-in/actions.ts::requestNewPlayerCodes":
+    "Public form. Mints single-use codes tied to the address typed, only for an address and name the club has never registered; reads nothing back but emails the codes to that address.",
+  "src/app/(public)/coaches/apply/actions.ts::applyAsCoach":
+    "Public form. Writes one unlisted coach row for staff to review; reads nothing back.",
   "src/app/(public)/group-booking/actions.ts::submitGroupBooking":
     "Public form. Writes one enquiry; charges nothing and reads nothing back.",
   "src/app/(public)/clinic/[id]/actions.ts::submitClinicSignup":

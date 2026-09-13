@@ -69,6 +69,8 @@ export async function hasSeasonBooking(email: string): Promise<boolean> {
 export interface LessonRequestRow {
   id: string;
   option_id: string;
+  /** The coach they asked for, by name, or null for "any". */
+  coach_name: string | null;
   first_name: string;
   last_name: string;
   email: string;
@@ -80,19 +82,21 @@ export interface LessonRequestRow {
   created_at: string;
 }
 
-const REQUEST_COLS = `CAST(id AS CHAR) AS id, optionId AS option_id, firstName AS first_name,
-  lastName AS last_name, email, phone, notes, quotedCents AS quoted_cents, status,
-  staffNote AS staff_note, DATE_FORMAT(createdAt, '%Y-%m-%d %H:%i') AS created_at`;
+const REQUEST_COLS = `CAST(r.id AS CHAR) AS id, r.optionId AS option_id, c.name AS coach_name,
+  r.firstName AS first_name, r.lastName AS last_name, r.email, r.phone, r.notes,
+  r.quotedCents AS quoted_cents, r.status, r.staffNote AS staff_note,
+  DATE_FORMAT(r.createdAt, '%Y-%m-%d %H:%i') AS created_at`;
+const REQUEST_FROM = `FROM dtl_lesson_requests r LEFT JOIN dtl_coaches c ON c.id = r.coachId`;
 
 export async function lessonRequests(status?: "new" | "booked" | "closed"): Promise<LessonRequestRow[]> {
   if (status) {
     return q<LessonRequestRow>(
-      `SELECT ${REQUEST_COLS} FROM dtl_lesson_requests WHERE status = ? ORDER BY createdAt DESC`,
+      `SELECT ${REQUEST_COLS} ${REQUEST_FROM} WHERE r.status = ? ORDER BY r.createdAt DESC`,
       [status]
     );
   }
   return q<LessonRequestRow>(
-    `SELECT ${REQUEST_COLS} FROM dtl_lesson_requests ORDER BY createdAt DESC LIMIT 300`
+    `SELECT ${REQUEST_COLS} ${REQUEST_FROM} ORDER BY r.createdAt DESC LIMIT 300`
   );
 }
 
@@ -106,17 +110,31 @@ export async function lessonRequests(status?: "new" | "booked" | "closed"): Prom
  */
 export async function createLessonRequest(
   input: LessonRequestInput,
-  { claimBundlerLesson = false }: { claimBundlerLesson?: boolean } = {}
-): Promise<{ id: string; alreadyClaimed: boolean }> {
+  {
+    claimBundlerLesson = false,
+    claimIntroLesson = false,
+  }: { claimBundlerLesson?: boolean; claimIntroLesson?: boolean } = {}
+): Promise<{ id: string; alreadyClaimed: boolean; coachName: string | null }> {
   const option = lessonOption(input.optionId);
   const email = normalizeEmail(input.email);
 
+  // A coach id typed into the form that is not a listed coach is dropped, not
+  // stored: the request still goes through as "any coach".
+  const coach = input.coachId
+    ? await one<{ id: number; name: string }>(
+        `SELECT id, name FROM dtl_coaches WHERE id = ? AND listed = 1`,
+        [input.coachId]
+      )
+    : null;
+  const coachName = coach?.name ?? null;
+
   const result = await exec(
     `INSERT INTO dtl_lesson_requests
-       (optionId, firstName, lastName, email, phone, notes, quotedCents)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       (optionId, coachId, firstName, lastName, email, phone, notes, quotedCents)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.optionId,
+      coach?.id ?? null,
       input.firstName,
       input.lastName,
       email,
@@ -127,16 +145,36 @@ export async function createLessonRequest(
   );
   const id = String(result.insertId);
 
-  if (!claimBundlerLesson) return { id, alreadyClaimed: false };
-
   // INSERT IGNORE rather than a check-then-insert: two submissions a second
-  // apart would both pass a check, and only one may hold the claim.
-  const claim = await exec(
-    `INSERT IGNORE INTO dtl_bundler_lessons (email, requestId, claimedAt)
-     VALUES (?, ?, CURDATE())`,
-    [email, id]
+  // apart would both pass a check, and only one may hold the claim. The two
+  // gifts have their own tables, so a bundler can still take an intro lesson.
+  // Two statements rather than one with the table name interpolated:
+  // sql-tables.test.ts reads table names out of the SQL text, and a name
+  // built at runtime is exactly what it cannot check.
+  if (claimBundlerLesson) {
+    const claim = await exec(
+      `INSERT IGNORE INTO dtl_bundler_lessons (email, requestId, claimedAt) VALUES (?, ?, CURDATE())`,
+      [email, id]
+    );
+    return { id, alreadyClaimed: claim.affectedRows === 0, coachName };
+  }
+  if (claimIntroLesson) {
+    const claim = await exec(
+      `INSERT IGNORE INTO dtl_intro_lessons (email, requestId, claimedAt) VALUES (?, ?, CURDATE())`,
+      [email, id]
+    );
+    return { id, alreadyClaimed: claim.affectedRows === 0, coachName };
+  }
+  return { id, alreadyClaimed: false, coachName };
+}
+
+/** Whether this address has had its free intro lesson. */
+export async function introLessonTaken(email: string): Promise<boolean> {
+  const row = await one<{ found: number }>(
+    `SELECT 1 AS found FROM dtl_intro_lessons WHERE email = ?`,
+    [normalizeEmail(email)]
   );
-  return { id, alreadyClaimed: claim.affectedRows === 0 };
+  return row !== null;
 }
 
 export async function setLessonRequestStatus(

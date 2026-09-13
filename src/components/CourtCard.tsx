@@ -61,11 +61,7 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
             {s.priceFromCents > 0 && <span className="text-base font-normal">+ tax</span>}
           </p>
           <div className="mt-1">
-            <AvailabilityBadge
-              spots={s.spotsLeftNext}
-              openLabel="Open"
-              fullLabel={s.dropinsOffered ? undefined : "Full"}
-            />
+            <AvailabilityBadge spots={s.spotsLeftNext} openLabel="Open" />
           </div>
         </div>
         <div className="relative z-10 shrink-0 text-right">
@@ -77,12 +73,14 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
                on the venue name still opens it for the schedule. */
             <p className="text-lg font-bold text-ink/70">No drop-ins</p>
           ) : (
+            /* A full court's calendar is where a drop-in night with room shows
+               up, so that is what the button says it opens. */
             <Button
               href={`/register/${s.sessionId}`}
               size="lg"
               variant={full ? "outline" : "primary"}
             >
-              {full ? "Join drop-in list" : "Register"}
+              {full ? "View calendar" : "Register"}
             </Button>
           )}
         </div>

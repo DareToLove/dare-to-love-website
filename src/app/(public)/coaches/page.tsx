@@ -2,8 +2,14 @@ import { PageHero } from "@/components/PageHero";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Button } from "@/components/Button";
 import { pageMetadata } from "@/lib/seo";
+import { formatMoney } from "@/lib/money";
 import { currentPlayer } from "@/lib/auth";
-import { approvedReviewsByCoach, listListedCoaches, type CoachReview } from "@/lib/queries/coaches";
+import {
+  approvedReviewsByCoach,
+  listListedCoaches,
+  type CoachReview,
+  type ListedCoach,
+} from "@/lib/queries/coaches";
 import { leaveReview } from "./actions";
 
 export const metadata = pageMetadata({
@@ -47,6 +53,13 @@ export default async function CoachesPage({
       />
 
       <div className="mx-auto max-w-5xl px-4 py-12">
+        <p className="mb-8 text-lg">
+          Every listed coach gives new players a free first lesson.{" "}
+          <a className="font-bold text-brand underline decoration-2 underline-offset-4" href="/coaches/apply">
+            Coach with us
+          </a>{" "}
+          - list yourself free for six months.
+        </p>
         {sent && (
           <p role="status" className="mb-8 rounded-xl border-2 border-ink bg-court p-5 text-lg">
             <strong>Thanks - your review is in.</strong> The club reads every review before it goes
@@ -82,10 +95,32 @@ export default async function CoachesPage({
                 <div className="p-6">
                   <h2 className="font-display text-2xl uppercase">{c.name}</h2>
                   <Stars rating={c.rating} count={c.review_count} />
+                  {(c.levels || c.years_experience || c.credentials) && (
+                    <p className="mt-2 text-lg text-ink/70">
+                      {[
+                        c.levels && `Coaches ${c.levels}`,
+                        c.years_experience && `${c.years_experience} years coaching`,
+                        c.credentials,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
                   {c.bio && <p className="mt-3 whitespace-pre-line text-lg">{c.bio}</p>}
-                  <Button href="/lessons" className="mt-5">
-                    Book a lesson
-                  </Button>
+                  <Rates coach={c} />
+                  {c.availability && (
+                    <p className="mt-3 text-lg">
+                      <strong>When:</strong> {c.availability}
+                    </p>
+                  )}
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <Button href={`/lessons?coach=${c.id}&option=intro-free#request`}>
+                      Book a free intro lesson
+                    </Button>
+                    <Button href={`/lessons?coach=${c.id}#request`} variant="outline">
+                      Book a lesson
+                    </Button>
+                  </div>
 
                   <Reviews list={reviews.get(c.id) ?? []} />
 
@@ -106,6 +141,26 @@ export default async function CoachesPage({
         )}
       </div>
     </>
+  );
+}
+
+/** The coach's own rates, per person before tax. Nothing shown when they set none. */
+function Rates({ coach: c }: { coach: ListedCoach }) {
+  const rows = [
+    ["One to one", c.rate_individual_cents],
+    ["Small group (2-4)", c.rate_small_group_cents],
+    ["Larger group (5+)", c.rate_large_group_cents],
+  ].filter((r): r is [string, number] => typeof r[1] === "number");
+  if (rows.length === 0) return null;
+  return (
+    <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-lg">
+      {rows.map(([label, cents]) => (
+        <div key={label} className="contents">
+          <dt className="text-ink/70">{label}</dt>
+          <dd className="font-bold">{formatMoney(cents)} <span className="font-normal text-ink/70">+ tax</span></dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

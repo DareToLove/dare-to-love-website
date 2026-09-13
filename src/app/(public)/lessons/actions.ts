@@ -24,6 +24,7 @@ import {
   bundlerLessonFor,
   createLessonRequest,
   hasSeasonBooking,
+  introLessonTaken,
 } from "@/lib/queries/lessons";
 import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
 import { hitRateLimit } from "@/lib/queries/rate-limit";
@@ -49,6 +50,7 @@ export async function submitLessonRequest(
   const field = (name: string) => String(formData.get(name) ?? "").trim();
   const values: LessonRequestInput = {
     optionId: field("optionId"),
+    coachId: field("coachId"),
     firstName: field("firstName"),
     lastName: field("lastName"),
     email: field("email"),
@@ -92,8 +94,21 @@ export async function submitLessonRequest(
     }
   }
 
-  const { alreadyClaimed } = await createLessonRequest(values, {
+  // The intro lesson: one per address, no other rule. Checked here so the
+  // player is told before a row is written; the claim table catches the race.
+  const wantsIntroLesson = lessonOption(values.optionId)?.format === "intro-free";
+  if (wantsIntroLesson && (await introLessonTaken(values.email))) {
+    return {
+      problems: [
+        "Our records show this email has already had its free intro lesson. Pick one of the other lessons, or call the club if that looks wrong.",
+      ],
+      values,
+    };
+  }
+
+  const { alreadyClaimed, coachName } = await createLessonRequest(values, {
     claimBundlerLesson: wantsFreeLesson,
+    claimIntroLesson: wantsIntroLesson,
   });
   if (alreadyClaimed) {
     // Two submissions crossed. The request is recorded either way; what they
@@ -113,7 +128,7 @@ export async function submitLessonRequest(
     email: values.email,
     phone: values.phone,
     lesson: lessonOption(values.optionId)?.label ?? values.optionId,
-    notes: values.notes,
+    notes: coachName ? `Coach requested: ${coachName}\n${values.notes}`.trim() : values.notes,
   };
   after(async () => {
     const notify = adminNotifyEmail();

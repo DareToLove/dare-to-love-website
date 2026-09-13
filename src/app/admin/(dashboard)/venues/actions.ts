@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { createVenue, deleteVenue } from "@/lib/queries/venues";
+import { createVenue, deleteVenue, setVenueActive } from "@/lib/queries/venues";
 import type { NewVenueInput } from "@/lib/venue-validate";
 import type { ExtraNight } from "@/lib/venue-dates";
 
@@ -112,4 +112,19 @@ export async function removeVenue(formData: FormData) {
   redirect(
     `/admin/calendar?deleted=${encodeURIComponent(result.venueName)}&nights=${result.nights}`
   );
+}
+
+/** Off the site or back on it - the venue that cannot be deleted, handled. */
+export async function toggleVenueActive(formData: FormData) {
+  await requireRole("admin");
+  const sessionId = String(formData.get("sessionId") ?? "").trim();
+  if (!sessionId) return;
+  const active = String(formData.get("active")) === "1";
+  await setVenueActive(sessionId, active);
+  revalidatePath("/admin/calendar");
+  revalidatePath("/admin/ambassadors");
+  revalidatePath("/pickleball/schedule");
+  revalidatePath("/pickleball");
+  revalidatePath("/basketball");
+  redirect(`/admin/calendar?session=${encodeURIComponent(sessionId)}`);
 }

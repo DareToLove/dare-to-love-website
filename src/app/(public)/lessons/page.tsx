@@ -1,10 +1,11 @@
 import { PageHero } from "@/components/PageHero";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { pageMetadata } from "@/lib/seo";
-import { LESSON_OPTIONS, PAID_LESSON_OPTIONS, lessonValue } from "@/lib/lessons";
+import { LESSON_OPTIONS, PAID_LESSON_OPTIONS, lessonOption, lessonValue } from "@/lib/lessons";
 import { formatTotalWithHst } from "@/lib/tax";
 import { formatMoney } from "@/lib/money";
 import { LessonRequestForm } from "@/components/LessonRequestForm";
+import { listListedCoaches } from "@/lib/queries/coaches";
 import { PriceCard } from "@/components/PriceCard";
 import { Icon } from "@/components/Icon";
 import { listLivePromotions } from "@/lib/queries/promotions";
@@ -67,9 +68,10 @@ const LESSON_GROUPS = [
 export default async function LessonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sent?: string }>;
+  searchParams: Promise<{ sent?: string; coach?: string; option?: string }>;
 }) {
-  const { sent } = await searchParams;
+  const { sent, coach, option } = await searchParams;
+  const coaches = (await listListedCoaches()).map((c) => ({ id: c.id, name: c.name }));
   const freeLesson = LESSON_OPTIONS.find((option) => option.format === "bundler-free")!;
 
   // What a bundler gets besides the lesson. Read live rather than written into
@@ -177,12 +179,16 @@ export default async function LessonsPage({
             </ul>
           </div>
 
-          <h2 className="mt-10 font-display text-2xl uppercase">Ask about a lesson</h2>
+          <h2 id="request" className="mt-10 scroll-mt-24 font-display text-2xl uppercase">Ask about a lesson</h2>
           <p className="mt-2 text-lg">
             Nothing is paid here. Tell the club which lesson you want and they will call you to
             arrange the coach, the night and the group.
           </p>
-          <LessonRequestForm />
+          <LessonRequestForm
+            coaches={coaches}
+            defaultCoachId={coach}
+            defaultOptionId={lessonOption(option ?? "") ? option : undefined}
+          />
         </div>
       </section>
     </>

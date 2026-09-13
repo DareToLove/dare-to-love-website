@@ -219,16 +219,24 @@ export function sessionCancelledHtml(
   locationName: string,
   dateLabel: string,
   timeLabel: string,
-  reason = ""
+  reason = "",
+  /** True when every night from `dateLabel` on is off - a court the club lost. */
+  restOfSeason = false
 ): string {
   const why = reason.trim();
+  const what = restOfSeason ? `every night from ${dateLabel} onward` : dateLabel;
   return wrap(`
-  <h2>Cancelled: ${esc(locationName)}, ${esc(dateLabel)}</h2>
-  <p>Hi ${esc(firstName)} - we've had to cancel <strong>${esc(dateLabel)}</strong>
+  <h2>Cancelled: ${esc(locationName)}, ${esc(what)}</h2>
+  <p>Hi ${esc(firstName)} - we've had to cancel <strong>${esc(what)}</strong>
   (${esc(timeLabel)}) at ${esc(locationName)}. Sorry for the short notice.</p>
   ${why ? `<p><strong>Why:</strong> ${esc(why)}</p>` : ""}
-  <p>Your other nights are unaffected. Reply to this email and we'll sort out a
-  replacement night or a refund, whichever you'd prefer.</p>`);
+  ${
+    restOfSeason
+      ? `<p>Reply to this email and we'll move you to another court or refund what is
+  left of your season, whichever you'd prefer.</p>`
+      : `<p>Your other nights are unaffected. Reply to this email and we'll sort out a
+  replacement night or a refund, whichever you'd prefer.</p>`
+  }`);
 }
 
 export function adminNewRegistrationHtml(

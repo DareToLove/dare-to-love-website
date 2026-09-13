@@ -26,7 +26,22 @@ function SubmitButton() {
  * the same list as the paid ones - whether somebody may have it is checked on
  * the server, so a player never picks it and then finds out on a second screen.
  */
-export function LessonRequestForm({ defaultOptionId }: { defaultOptionId?: string }) {
+export interface CoachChoice {
+  id: string;
+  name: string;
+}
+
+export function LessonRequestForm({
+  defaultOptionId,
+  coaches = [],
+  defaultCoachId,
+}: {
+  defaultOptionId?: string;
+  /** The listed coaches, for the picker. Empty hides it. */
+  coaches?: CoachChoice[];
+  /** From /coaches, when the player arrived by a coach's button. */
+  defaultCoachId?: string;
+}) {
   const [state, formAction] = useActionState(submitLessonRequest, initialLessonState);
   const v = state.values;
 
@@ -64,6 +79,27 @@ export function LessonRequestForm({ defaultOptionId }: { defaultOptionId?: strin
           ))}
         </select>
       </div>
+
+      {coaches.length > 0 && (
+        <div>
+          <label htmlFor="coachId" className={labelCls}>
+            Which coach
+          </label>
+          <select
+            id="coachId"
+            name="coachId"
+            className={inputCls}
+            defaultValue={v.coachId || defaultCoachId || ""}
+          >
+            <option value="">Any coach - the club will match you</option>
+            {coaches.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>

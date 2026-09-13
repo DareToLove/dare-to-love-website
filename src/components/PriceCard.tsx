@@ -56,12 +56,19 @@ export function PriceCard({
 }) {
   const selectable = typeof onSelect === "function";
   const chosen = selectable && selected;
+  // The badged card is coloured in as well as labelled, so it is found from
+  // across the room. Only when the card is not a choice: on a selectable
+  // group a filled-in card reads as "already picked", and the radio's own
+  // chosen colour has to stay the one thing that means that.
+  const featured = Boolean(badge) && !selectable;
 
   const shell =
     "relative flex h-full flex-col rounded-xl border-2 p-5 text-lg transition duration-200 sm:p-6 " +
     (chosen
       ? "border-brand bg-brand-tint/50 shadow-[0_6px_18px_rgb(199_0_57_/_0.14)]"
-      : "border-ink bg-white") +
+      : featured
+        ? "border-brand bg-sun/20 shadow-[0_6px_18px_rgb(199_0_57_/_0.14)]"
+        : "border-ink bg-white") +
     (selectable
       ? " cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-3 " +
         "has-[:focus-visible]:outline-brand has-[:focus-visible]:outline-offset-2" +

@@ -7,6 +7,7 @@ import {
   upsertCoach,
 } from "./actions";
 import { pendingReviews } from "@/lib/queries/coaches";
+import { CoachProfileFields } from "@/components/CoachProfileFields";
 import { formatTime } from "@/lib/queries/locations";
 import { todayToronto } from "@/lib/dates";
 import type { Coach } from "@/lib/db/types";
@@ -32,8 +33,11 @@ export default async function CoachesPage({
 
   const coaches = (
     await q<Omit<Coach, "listed"> & { listed: number }>(
-      `SELECT CAST(id AS CHAR) AS id, name, email, phone, photoUrl, bio, listed
-         FROM dtl_coaches ORDER BY name`
+      `SELECT CAST(id AS CHAR) AS id, name, email, phone, photoUrl, bio, listed,
+              credentials, yearsExperience, levels, rateIndividualCents, rateSmallGroupCents,
+              rateLargeGroupCents, availability,
+              DATE_FORMAT(appliedAt, '%Y-%m-%d') AS appliedAt
+         FROM dtl_coaches ORDER BY (appliedAt IS NOT NULL AND listed = 0) DESC, name`
     )
   ).map((c) => ({ ...c, listed: Boolean(c.listed) }));
   const reviews = await pendingReviews();
@@ -112,7 +116,13 @@ export default async function CoachesPage({
               <strong>{c.name}</strong>
               {c.email && <span className="text-ink/70"> · {c.email}</span>}
               {c.phone && <span className="text-ink/70"> · {c.phone}</span>}
-              {!c.listed && <span className="ml-2 border-2 border-ink px-1 text-sm font-bold uppercase">Not on /coaches</span>}
+              {c.appliedAt && !c.listed ? (
+                <span className="ml-2 border-2 border-brand px-1 text-sm font-bold uppercase text-brand">
+                  Applied {c.appliedAt} - review below
+                </span>
+              ) : (
+                !c.listed && <span className="ml-2 border-2 border-ink px-1 text-sm font-bold uppercase">Not on /coaches</span>
+              )}
             </span>
             <span className="flex gap-2">
               <a href={`/admin/coaches?coach=${c.id}${selSession ? `&session=${selSession.id}` : ""}`}
@@ -203,6 +213,7 @@ function CoachForm({ inputCls, coach }: { inputCls: string; coach?: Coach }) {
         defaultValue={coach?.bio}
         className="border-2 border-ink px-3 py-2 text-lg"
       />
+      <CoachProfileFields inputCls={inputCls} coach={coach} />
       <label className="flex items-center gap-3 text-lg">
         <input type="checkbox" name="listed" defaultChecked={coach?.listed} className="h-6 w-6" />
         Show on the public coaches page

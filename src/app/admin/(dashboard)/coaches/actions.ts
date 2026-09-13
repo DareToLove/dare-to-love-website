@@ -3,31 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { one, exec } from "@/lib/db/mysql";
-import { approveReview, deleteReview } from "@/lib/queries/coaches";
+import { approveReview, coachProfileFromForm, deleteReview, saveCoach } from "@/lib/queries/coaches";
 
 export async function upsertCoach(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("id") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  if (!name) return;
-  const email = String(formData.get("email") ?? "").trim();
-  const phone = String(formData.get("phone") ?? "").trim();
-  // The public profile. A photo is a URL the club hosts elsewhere, as venue
-  // photos are; an empty box clears it. An unchecked box sends nothing = off.
-  const photoUrl = String(formData.get("photoUrl") ?? "").trim() || null;
-  const bio = String(formData.get("bio") ?? "").trim().slice(0, 2000);
-  const listed = formData.get("listed") !== null ? 1 : 0;
-  if (id) {
-    await exec(
-      `UPDATE dtl_coaches SET name = ?, email = ?, phone = ?, photoUrl = ?, bio = ?, listed = ? WHERE id = ?`,
-      [name, email, phone, photoUrl, bio, listed, id]
-    );
-  } else {
-    await exec(
-      `INSERT INTO dtl_coaches (name, email, phone, photoUrl, bio, listed) VALUES (?, ?, ?, ?, ?, ?)`,
-      [name, email, phone, photoUrl, bio, listed]
-    );
-  }
+  const profile = coachProfileFromForm(formData);
+  if (!profile.name) return;
+  // An unchecked box sends nothing = off. Ticking it on a self-registered
+  // coach is the approval: they appear on /coaches with what they wrote.
+  await saveCoach(id || null, profile, formData.get("listed") !== null);
   revalidatePath("/admin/coaches");
   revalidatePath("/coaches");
 }

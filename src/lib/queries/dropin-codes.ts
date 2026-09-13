@@ -10,7 +10,8 @@ const CODE_COLS = `CAST(id AS CHAR) AS id, code, kind, freeNights AS free_nights
   newPlayersOnly AS new_players_only,
   usesRemaining AS uses_remaining, totalUses AS total_uses,
   DATE_FORMAT(expiresAt, '%Y-%m-%d') AS expires_at,
-  issuedToEmail AS issued_to_email, note, active, createdAt AS created_at`;
+  issuedToEmail AS issued_to_email, CAST(sessionId AS CHAR) AS session_id,
+  note, active, createdAt AS created_at`;
 
 export async function findDropinCode(raw: string): Promise<DropinCode | null> {
   const code = normalizeCode(raw);
@@ -87,7 +88,8 @@ export async function resolveDropinCode(
   raw: string,
   today: string,
   email: string | null = null,
-  person: { firstName: string; lastName: string } | null = null
+  person: { firstName: string; lastName: string } | null = null,
+  sessionId: string | null = null
 ): Promise<ResolvedCode> {
   const code = await findDropinCode(raw);
 
@@ -96,7 +98,7 @@ export async function resolveDropinCode(
       ? await isReturningPlayer({ email, ...person })
       : null;
 
-  const error = describeCodeError(code, today, email, returning);
+  const error = describeCodeError(code, today, email, returning, sessionId);
   if (error || !code) return { ok: false, error: error ?? "We don't recognize that code." };
   return { ok: true, code };
 }
@@ -177,6 +179,8 @@ export async function releaseRedemptionForRegistration(registrationId: string): 
 
 export interface CodeListRow extends DropinCode {
   redemptions: number;
+  /** The court a session-bound code is for; null on the ordinary kind. */
+  court_name: string | null;
 }
 
 export async function listDropinCodes(): Promise<CodeListRow[]> {
@@ -185,9 +189,13 @@ export async function listDropinCodes(): Promise<CodeListRow[]> {
             c.newPlayersOnly AS new_players_only,
             c.kind, c.usesRemaining AS uses_remaining, c.totalUses AS total_uses,
             DATE_FORMAT(c.expiresAt, '%Y-%m-%d') AS expires_at,
-            c.issuedToEmail AS issued_to_email, c.note, c.active, c.createdAt AS created_at,
+            c.issuedToEmail AS issued_to_email, CAST(c.sessionId AS CHAR) AS session_id,
+            l.name AS court_name,
+            c.note, c.active, c.createdAt AS created_at,
             (SELECT COUNT(*) FROM dtl_dropin_code_redemptions r WHERE r.codeId = c.id) AS redemptions
        FROM dtl_dropin_codes c
+       LEFT JOIN dtl_sessions s ON s.id = c.sessionId
+       LEFT JOIN dtl_locations l ON l.id = s.locationId
       ORDER BY c.active DESC, c.createdAt DESC`
   );
   return rows.map((r) => ({
