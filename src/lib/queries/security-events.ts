@@ -25,6 +25,7 @@ export type SecurityEventName =
   | "player.signin"
   | "player.signin_failed"
   | "export.registrations"
+  | "export.attendance"
   | "code.throttled"
   | "registration.throttled"
   // A private group's location was asked for with the wrong link, or with none.

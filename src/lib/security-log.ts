@@ -41,6 +41,7 @@ const EVENTS: Record<string, EventDescription> = {
   "player.signin": { label: "Player signed in", tone: "routine" },
   "player.signin_failed": { label: "Player sign-in code was wrong", tone: "watch" },
   "export.registrations": { label: "Downloaded the registration list", tone: "watch" },
+  "export.attendance": { label: "Downloaded the attendance list", tone: "watch" },
   "code.throttled": { label: "Blocked - too many code guesses", tone: "alert" },
   "registration.throttled": { label: "Blocked - too many sign-up attempts", tone: "alert" },
   "waiver.recorded": { label: "Recorded a waiver on a member's behalf", tone: "watch" },
@@ -106,7 +107,7 @@ export function summarizeSecurityLog(
     total: recent.length,
     failedLogins: recent.filter((r) => r.event === "login.failure").length,
     blocked: recent.filter((r) => isBlock(r.event)).length,
-    exports: recent.filter((r) => r.event === "export.registrations").length,
+    exports: recent.filter((r) => r.event === "export.registrations" || r.event === "export.attendance").length,
     forgedWebhooks: recent.filter((r) => r.event === "webhook.bad_signature").length,
     repeatOffenders: [...byIp.entries()]
       .filter(([, n]) => n >= REPEAT_THRESHOLD)

@@ -1,5 +1,5 @@
 import { q } from "@/lib/db/mysql";
-import { ageBracketBreakdown, revenueByLocation } from "@/lib/queries/reports-pure";
+import { ageBracketBreakdown, revenueByLocation, seniorSplit } from "@/lib/queries/reports-pure";
 import { AGE_BRACKETS } from "@/lib/db/types";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { formatDateLong, todayToronto } from "@/lib/dates";
@@ -24,9 +24,11 @@ export default async function ReportsPage() {
     location: string;
     heard_about: string;
     city: string;
+    dob: string | null;
   }>(
     `SELECT r.ageBracket AS age_bracket, r.status, r.amountCents AS amount_cents,
-            l.name AS location, r.heardAbout AS heard_about, r.city
+            l.name AS location, r.heardAbout AS heard_about, r.city,
+            DATE_FORMAT(r.dob, '%Y-%m-%d') AS dob
        FROM dtl_registrations r
        JOIN dtl_sessions s ON s.id = r.sessionId
        JOIN dtl_locations l ON l.id = s.locationId`
@@ -42,6 +44,7 @@ export default async function ReportsPage() {
   const totalActive = Object.values(brackets).reduce((a, b) => a + b, 0);
   const seniors = brackets["50-64"] + brackets["65plus"];
   const seniorPct = totalActive ? Math.round((seniors / totalActive) * 100) : 0;
+  const split = seniorSplit(rows, todayToronto());
 
   return (
     <div className="max-w-3xl">
@@ -74,6 +77,14 @@ export default async function ReportsPage() {
             );
           })}
         </ul>
+        <p className="mt-6 text-lg">
+          <strong>65+ in detail:</strong> 65–74: {split["65-74"]} · 75+: {split["75plus"]}
+          {split.unknown > 0 && (
+            <span className="text-ink/70">
+              {" "}· {split.unknown} registered as 65+ with no birth date on file
+            </span>
+          )}
+        </p>
       </section>
 
       <section>

@@ -85,7 +85,15 @@ export default async function AttendancePage({
     <div className="max-w-3xl">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-3xl uppercase">Attendance</h1>
-        <PrintButton />
+        <div className="no-print flex gap-3">
+          <a
+            href={`/admin/attendance/export${session ? `?session=${session}` : ""}`}
+            className="inline-flex min-h-12 items-center border-2 border-ink px-5 text-lg font-bold hover:bg-court"
+          >
+            Export CSV
+          </a>
+          <PrintButton />
+        </div>
       </div>
       <p className="mb-8 hidden text-lg print:block">
         DARE to LOVE Sports Club · Attendance report · {formatDateLong(today)}

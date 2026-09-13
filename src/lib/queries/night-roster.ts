@@ -25,6 +25,8 @@ export interface SessionNight {
   id: string;
   play_date: string;
   status: string;
+  /** Why it was called off, when it was. Empty for a night that is on. */
+  cancel_reason: string;
   /** Per-occurrence override; null means the session's weekly time applies. */
   start_time: string | null;
   end_time: string | null;
@@ -43,7 +45,8 @@ export async function getSessionNights(
 ): Promise<SessionNight[]> {
   return q<SessionNight>(
     `SELECT CAST(id AS CHAR) AS id, DATE_FORMAT(playDate, '%Y-%m-%d') AS play_date,
-            status, startTime AS start_time, endTime AS end_time
+            status, COALESCE(cancelReason, '') AS cancel_reason,
+            startTime AS start_time, endTime AS end_time
        FROM dtl_session_dates
       WHERE sessionId = ? AND (? IS NULL OR playDate >= ?)
       ORDER BY playDate`,

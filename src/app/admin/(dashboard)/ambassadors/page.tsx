@@ -435,7 +435,7 @@ export default async function AdminAmbassadorsPage({
                 {/* Until they have signed in once, the assignment is waiting on
                     an address and nothing is wrong. Saying so stops staff
                     re-adding somebody who is already there. */}
-                {!a.user_id && <CreateAmbassadorAccount sessionId={selected.id} email={a.email} />}
+                <CreateAmbassadorAccount sessionId={selected.id} email={a.email} hasAccount={Boolean(a.user_id)} />
               </li>
             ))}
           </ul>

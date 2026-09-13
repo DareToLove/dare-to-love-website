@@ -1,4 +1,5 @@
 import type { AgeBracket } from "@/lib/db/types";
+import { ageOn } from "@/lib/dob";
 
 export function ageBracketBreakdown(
   regs: { age_bracket: AgeBracket | string; status: string }[]
@@ -22,4 +23,32 @@ export function revenueByLocation(
   return [...totals.entries()]
     .map(([location, totalCents]) => ({ location, totalCents }))
     .sort((a, b) => b.totalCents - a.totalCents);
+}
+
+export interface SeniorSplit {
+  "65-74": number;
+  "75plus": number;
+  /** Stored as 65+ but with no birth date on file, so the two above cannot claim them. */
+  unknown: number;
+}
+
+/**
+ * The 65+ bracket split the way funders ask for it. Only a birth date can say
+ * which side of 75 somebody is; registrations imported with a bracket alone
+ * are counted separately rather than guessed.
+ */
+export function seniorSplit(
+  regs: { age_bracket: AgeBracket | string; status: string; dob: string | null }[],
+  today: string
+): SeniorSplit {
+  const out: SeniorSplit = { "65-74": 0, "75plus": 0, unknown: 0 };
+  for (const r of regs) {
+    if (r.status === "cancelled") continue;
+    const age = r.dob ? ageOn(r.dob, today) : null;
+    if (age === null) {
+      if (r.age_bracket === "65plus") out.unknown++;
+    } else if (age >= 75) out["75plus"]++;
+    else if (age >= 65) out["65-74"]++;
+  }
+  return out;
 }

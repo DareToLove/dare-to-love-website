@@ -120,7 +120,7 @@ export default async function AmbassadorSessionPage({
                   }`}
                 >
                   {formatDateLong(n.play_date)}
-                  {n.status === "cancelled" && " (off)"}
+                  {n.status === "cancelled" && ` (off${n.cancel_reason ? `: ${n.cancel_reason}` : ""})`}
                 </Link>
               ))}
             </div>
