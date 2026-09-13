@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getSupabaseServer, currentUser, requestActor } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/db/server";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
+import { homePathFor } from "@/lib/roles";
 
 export async function setPassword(formData: FormData) {
   // This page is shared by newly provisioned admin and vendor accounts. Merely
@@ -64,5 +65,5 @@ export async function setPassword(formData: FormData) {
     detail: signOutError ? "other sessions may have survived" : "other sessions ended",
   });
 
-  redirect(signedIn.role === "vendor" ? "/vendor" : "/admin");
+  redirect(homePathFor(signedIn.role));
 }
