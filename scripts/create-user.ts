@@ -23,9 +23,9 @@
  */
 import { loadScriptEnv } from "./load-env";
 import { createClient } from "@supabase/supabase-js";
-import { randomBytes } from "crypto";
 import { sexec, scriptMysql } from "./mysql";
 import { loginPathFor } from "../src/lib/roles";
+import { tempPassword } from "../src/lib/temp-password";
 
 loadScriptEnv();
 
@@ -69,11 +69,6 @@ if (role === "vendor" && !businessName) {
   process.exit(1);
 }
 
-/** Readable, strong-enough temporary password (letters, digits, symbol). */
-function tempPassword(): string {
-  const raw = randomBytes(12).toString("base64").replace(/[+/=]/g, "");
-  return `Dtl-${raw.slice(0, 10)}!`;
-}
 const password = positional[1] ?? tempPassword();
 const generated = positional[1] === undefined;
 

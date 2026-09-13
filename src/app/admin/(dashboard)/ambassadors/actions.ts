@@ -3,10 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
+import { getSupabaseAdmin } from "@/lib/db/server";
+import { normalizeEmail } from "@/lib/member-key";
+import { tempPassword } from "@/lib/temp-password";
 import { planAmbassadorEdit } from "@/lib/ambassador-edit";
 import {
   addAmbassador,
   getAmbassadorsForSession,
+  linkAmbassadorAccount,
   removeAmbassador,
 } from "@/lib/queries/ambassadors";
 import {
@@ -192,4 +196,78 @@ export async function disallowEmail(formData: FormData) {
 
   await removeFromAllowlist(sessionId, email);
   revalidatePath("/admin/ambassadors");
+}
+
+export interface AccountResult {
+  password?: string;
+  error?: string;
+}
+
+/** The existing Supabase account on this address, or null. There is no lookup by email. */
+async function existingUserId(db: ReturnType<typeof getSupabaseAdmin>, email: string) {
+  for (let page = 1; ; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) return null;
+    const hit = data.users.find((u) => u.email?.toLowerCase() === email);
+    if (hit) return hit.id;
+    if (data.users.length < 1000) return null;
+  }
+}
+
+/**
+ * Makes the ambassador's sign-in from the admin page, the way
+ * `npm run create-user -- <email> --role ambassador` does from a terminal.
+ *
+ * Returns the temporary password to the form rather than redirecting with it:
+ * a password in a query string lands in browser history and request logs.
+ * Staff pass it on themselves; the account demands a new one at first sign-in.
+ *
+ * An address that already has a player account is promoted, same as the
+ * script. A staff or partner account is refused: turning Lillian into an
+ * ambassador by typo is the one mistake this must not make.
+ */
+export async function createAmbassadorAccount(
+  _prev: AccountResult,
+  formData: FormData
+): Promise<AccountResult> {
+  await requireRole("admin");
+  const sessionId = String(formData.get("sessionId") ?? "").trim();
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
+  if (!sessionId || !email) return { error: "No address." };
+
+  const db = getSupabaseAdmin();
+  const password = tempPassword();
+  const { data } = await db.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { must_change_password: true },
+  });
+  let userId = data.user?.id;
+  if (!userId) {
+    const existing = await existingUserId(db, email);
+    if (!existing) return { error: "Supabase would not create the account." };
+    const { data: profile } = await db
+      .from("profiles")
+      .select("role")
+      .eq("user_id", existing)
+      .maybeSingle();
+    if (profile && profile.role !== "player" && profile.role !== "ambassador") {
+      return { error: `That address is already a ${profile.role} account.` };
+    }
+    const { error } = await db.auth.admin.updateUserById(existing, {
+      password,
+      app_metadata: { must_change_password: true },
+    });
+    if (error) return { error: error.message };
+    userId = existing;
+  }
+  const { error: pErr } = await db
+    .from("profiles")
+    .upsert({ user_id: userId, role: "ambassador" }, { onConflict: "user_id" });
+  if (pErr) return { error: pErr.message };
+
+  await linkAmbassadorAccount(userId, email);
+  revalidatePath("/admin/ambassadors");
+  return { password };
 }

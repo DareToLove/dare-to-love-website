@@ -7,6 +7,7 @@ import { formatTime } from "@/lib/queries/locations";
 import { publicSiteOrigin } from "@/lib/site-url";
 import { Button } from "@/components/Button";
 import { CopyButton } from "@/components/CopyButton";
+import { CreateAmbassadorAccount } from "@/components/admin/CreateAmbassadorAccount";
 import {
   allowEmail,
   assignAmbassador,
@@ -100,9 +101,9 @@ export default async function AdminAmbassadorsPage({
           marked <strong>full</strong> still take its own members&rsquo; registrations.
         </p>
         <p className="mt-3 mb-6 max-w-3xl text-lg">
-          Naming somebody here does not create their sign-in. Make the account in Supabase with
-          the role <strong>ambassador</strong>, using the same email address; the two join up the
-          first time they sign in at <code>/ambassador/login</code>.
+          Naming somebody here does not create their sign-in. Open the court and press{" "}
+          <strong>Create sign-in</strong> beside their name: you get a temporary password to pass
+          on, and they set their own at <code>/ambassador/login</code>.
         </p>
 
         {alert}
@@ -434,9 +435,7 @@ export default async function AdminAmbassadorsPage({
                 {/* Until they have signed in once, the assignment is waiting on
                     an address and nothing is wrong. Saying so stops staff
                     re-adding somebody who is already there. */}
-                {!a.user_id && (
-                  <p className="mt-2 text-lg text-ink/70">Has not signed in yet.</p>
-                )}
+                {!a.user_id && <CreateAmbassadorAccount sessionId={selected.id} email={a.email} />}
               </li>
             ))}
           </ul>
