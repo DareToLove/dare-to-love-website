@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { describeCodeError, newBirthdayCode, newPlayerCode, normalizeCode } from "./dropin-code";
+import { batchCodes, describeCodeError, newBirthdayCode, newPlayerCode, normalizeCode } from "./dropin-code";
 
 const good = {
   active: true,
@@ -119,5 +119,17 @@ describe("describeCodeError: a code bound to one court", () => {
 
   it("leaves unbound codes good everywhere", () => {
     expect(describeCodeError(good, "2026-08-01", null, null, "99")).toBeNull();
+  });
+});
+
+describe("batchCodes", () => {
+  it("is the stem alone for one code", () => {
+    expect(batchCodes("FAIR26", 1)).toEqual(["FAIR26"]);
+  });
+  it("is N distinct STEM-XXXX codes for a batch", () => {
+    const codes = batchCodes("FAIR26", 20);
+    expect(codes).toHaveLength(20);
+    expect(new Set(codes).size).toBe(20);
+    for (const c of codes) expect(c).toMatch(/^FAIR26-[A-HJ-NP-Z2-9]{4}$/);
   });
 });

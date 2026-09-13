@@ -21,6 +21,25 @@ export function newBirthdayCode(): string {
   return `${BIRTHDAY_PREFIX}${s}`;
 }
 
+/** Ten thousand, or a hundred, is not a number staff should type by hand. */
+export const MAX_BATCH = 100;
+
+/**
+ * The codes a batch is made of: the stem alone for one, else STEM-XXXX for
+ * each - the same four unambiguous characters a birthday code ends in. The
+ * stem is what staff type, so a whole handout reads as one family.
+ */
+export function batchCodes(stem: string, count: number): string[] {
+  if (count <= 1) return [stem];
+  const out = new Set<string>();
+  while (out.size < count) {
+    let s = "";
+    for (let i = 0; i < 4; i++) s += ALPHABET[randomInt(ALPHABET.length)];
+    out.add(`${stem}-${s}`);
+  }
+  return [...out];
+}
+
 /** Codes are stored and compared uppercase, with surrounding space ignored. */
 export function normalizeCode(input: string): string {
   return input.trim().toUpperCase();

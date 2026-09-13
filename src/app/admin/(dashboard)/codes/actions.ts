@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { exec } from "@/lib/db/mysql";
-import { normalizeCode } from "@/lib/dropin-code";
+import { MAX_BATCH, batchCodes, normalizeCode } from "@/lib/dropin-code";
 import { findDropinCode } from "@/lib/queries/dropin-codes";
 
 function fail(message: string): never {
@@ -21,21 +21,29 @@ export async function createDropinCode(formData: FormData) {
   // An unchecked box sends nothing at all, which is the "anyone may use it" case
   // every code has had until now.
   const newPlayersOnly = formData.get("newPlayersOnly") !== null;
+  const count = Number(formData.get("count") ?? 1);
 
   if (!/^[A-Z0-9-]{3,32}$/.test(code))
     fail("Codes are 3–32 characters: letters, numbers and dashes.");
+  if (!Number.isInteger(count) || count < 1 || count > MAX_BATCH)
+    fail(`How many: 1 to ${MAX_BATCH}.`);
+  if (count > 1 && code.length > 27) fail("A batch stem is 27 characters or fewer.");
   if (!Number.isInteger(freeNights) || freeNights < 1) fail("Free nights must be 1 or more.");
   if (!Number.isInteger(totalUses) || totalUses < 1) fail("Uses must be 1 or more.");
-  if (await findDropinCode(code)) fail(`${code} already exists.`);
+  // One code is checked before it is written; a batch's suffixes are random
+  // enough that a clash is left to the unique index, which one retry clears.
+  if (count === 1 && (await findDropinCode(code))) fail(`${code} already exists.`);
 
-  await exec(
-    `INSERT INTO dtl_dropin_codes
-       (code, freeNights, usesRemaining, totalUses, expiresAt, note, newPlayersOnly)
-     VALUES (?,?,?,?,?,?,?)`,
-    [code, freeNights, totalUses, totalUses, expiresAt, note, newPlayersOnly ? 1 : 0]
-  );
+  for (const c of batchCodes(code, count)) {
+    await exec(
+      `INSERT INTO dtl_dropin_codes
+         (code, freeNights, usesRemaining, totalUses, expiresAt, note, newPlayersOnly)
+       VALUES (?,?,?,?,?,?,?)`,
+      [c, freeNights, totalUses, totalUses, expiresAt, note, newPlayersOnly ? 1 : 0]
+    );
+  }
   revalidatePath("/admin/codes");
-  redirect("/admin/codes");
+  redirect(count > 1 ? `/admin/codes?made=${count}&stem=${encodeURIComponent(code)}` : "/admin/codes");
 }
 
 export async function setDropinCodeActive(formData: FormData) {

@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 export default async function PromosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; made?: string; stem?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, made, stem } = await searchParams;
   const promos = await listPromoCodes();
   const programs = await q<{ id: string; name: string }>(
     `SELECT CAST(id AS CHAR) AS id, name FROM dtl_programs WHERE active = 1 ORDER BY name`
@@ -35,6 +35,11 @@ export default async function PromosPage({
       {error && (
         <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
+        </p>
+      )}
+      {made && (
+        <p role="status" className="mb-6 border-2 border-ink bg-court p-4 text-lg">
+          Made {made} promos starting <code>{stem}-</code>. They are at the top of the list.
         </p>
       )}
 
@@ -89,6 +94,15 @@ export default async function PromosPage({
               className={inputCls} />
             <p className="mt-1 text-base text-ink/70">
               Stops a big dollar-off code being spent on a $10 drop-in.
+            </p>
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="count">How many</label>
+            <input id="count" name="count" type="number" min={1} max={100} defaultValue={1}
+              className={inputCls} />
+            <p className="mt-1 text-base text-ink/70">
+              More than one makes a batch with these same settings: the code becomes the stem,
+              each one ends in four extra characters.
             </p>
           </div>
         </div>

@@ -268,6 +268,8 @@ export async function createAmbassadorAccount(
   if (pErr) return { error: pErr.message };
 
   await linkAmbassadorAccount(userId, email);
-  revalidatePath("/admin/ambassadors");
+  // No revalidatePath here on purpose: the page only renders this form while
+  // the assignment has no account, so a refresh would unmount it and take the
+  // password with it before anybody could read it. The next load is fresh anyway.
   return { password };
 }
