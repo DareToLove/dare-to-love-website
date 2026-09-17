@@ -12,8 +12,11 @@ import {
   getMemberNotes,
   getMemberRegistrations,
   memberExists,
+  updateMemberDetails,
   type MemberRegistration,
 } from "@/lib/queries/members";
+import { bracketFromDob, isValidDob } from "@/lib/dob";
+import { todayToronto } from "@/lib/dates";
 import { memberHref, normalizeEmail, normalizeName } from "@/lib/member-key";
 import type { MemberNote, MemberNoteKind } from "@/lib/db/types";
 
@@ -136,4 +139,48 @@ export async function removeMemberNote(formData: FormData) {
   const name = String(formData.get("memberName") ?? "");
   await deleteMemberNote(id);
   revalidatePath(memberHref(email, name));
+}
+
+/**
+ * Fixes a person's name, address, phone or birth date on every booking they
+ * have. Audited: staff are rewriting what somebody else declared.
+ */
+export async function saveMemberDetails(formData: FormData) {
+  const { userId, email: staffEmail } = await requireRole("admin");
+  const email = normalizeEmail(String(formData.get("memberEmail") ?? ""));
+  const name = normalizeName(String(formData.get("memberName") ?? ""));
+  const firstName = String(formData.get("firstName") ?? "").trim();
+  const lastName = String(formData.get("lastName") ?? "").trim();
+  const newEmail = String(formData.get("email") ?? "").trim();
+  const phone = String(formData.get("phone") ?? "").trim();
+  const dobRaw = String(formData.get("dob") ?? "").trim();
+  const today = todayToronto();
+  const back = memberHref(email, name);
+
+  if (!firstName || !lastName || !newEmail.includes("@"))
+    redirect(`${back}&error=${encodeURIComponent("Name and email are needed.")}`);
+  if (dobRaw && !isValidDob(dobRaw, today))
+    redirect(`${back}&error=${encodeURIComponent("That birth date is not valid.")}`);
+
+  await updateMemberDetails(email, name, {
+    firstName,
+    lastName,
+    email: newEmail,
+    phone,
+    dob: dobRaw || null,
+    ageBracket: dobRaw ? bracketFromDob(dobRaw, today) : null,
+  });
+
+  const actor = await requestActor();
+  await recordSecurityEvent("member.details_edited", {
+    actorUserId: userId,
+    actorEmail: staffEmail,
+    ip: actor.ip,
+    userAgent: actor.userAgent,
+    detail: `${email} (${name}) -> ${normalizeEmail(newEmail)} (${firstName} ${lastName})${dobRaw ? ", dob set" : ""}`,
+  });
+
+  revalidatePath("/admin/members");
+  revalidatePath("/admin/registrations");
+  redirect(memberHref(newEmail, `${firstName} ${lastName}`));
 }

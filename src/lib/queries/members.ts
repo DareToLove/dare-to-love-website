@@ -232,3 +232,53 @@ export async function memberExists(email: string, name: string): Promise<boolean
   );
   return (row?.c ?? 0) > 0;
 }
+
+export interface MemberDetailsInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  /** YYYY-MM-DD, or null to leave the birth date alone. */
+  dob: string | null;
+  ageBracket: string | null;
+}
+
+/**
+ * Corrects what a person typed, on every booking they have.
+ *
+ * A typo in a birth date or an address is a typo on the person, not on one
+ * night, so it is fixed everywhere at once. Notes and sanctions are keyed on
+ * the same address and name, so they follow the person to the new key rather
+ * than being orphaned on the old one.
+ */
+export async function updateMemberDetails(
+  email: string,
+  name: string,
+  input: MemberDetailsInput
+): Promise<void> {
+  const oldEmail = normalizeEmail(email);
+  const oldName = normalizeName(name);
+  const newEmail = normalizeEmail(input.email);
+  const newName = normalizeName(`${input.firstName} ${input.lastName}`);
+  await exec(
+    `UPDATE dtl_registrations r
+        SET r.firstName = ?, r.lastName = ?, r.email = ?, r.phone = ?,
+            r.dob = COALESCE(?, r.dob), r.ageBracket = COALESCE(?, r.ageBracket)
+      ${PERSON_WHERE}`,
+    [input.firstName.trim(), input.lastName.trim(), newEmail, input.phone.trim(),
+     input.dob, input.ageBracket, oldEmail, oldName]
+  );
+  if (newEmail === oldEmail && newName === oldName) return;
+  // Address-wide rows (memberName = '') stay address-wide.
+  const rekey = [newEmail, newName, oldEmail, oldName];
+  await exec(
+    `UPDATE dtl_member_notes SET memberEmail = ?, memberName = IF(memberName = '', '', ?)
+      WHERE memberEmail = ? AND (memberName = '' OR memberName = ?)`,
+    rekey
+  );
+  await exec(
+    `UPDATE dtl_member_sanctions SET memberEmail = ?, memberName = IF(memberName = '', '', ?)
+      WHERE memberEmail = ? AND (memberName = '' OR memberName = ?)`,
+    rekey
+  );
+}

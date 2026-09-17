@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole, requestActor } from "@/lib/auth";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
-import { exec } from "@/lib/db/mysql";
+import { exec, one } from "@/lib/db/mysql";
 import { publicSiteOrigin } from "@/lib/site-url";
 import { sendEmailWithStatus } from "@/lib/email/send";
 import { consentRequestHtml } from "@/lib/email/templates";
@@ -19,7 +19,13 @@ import {
 } from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
 import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
-import { releasePromoForRegistration } from "@/lib/queries/promo-codes";
+import {
+  recordPromoRedemption,
+  releasePromoForRegistration,
+  reservePromoUse,
+  resolvePromoCode,
+} from "@/lib/queries/promo-codes";
+import { discountCents } from "@/lib/promo-code";
 import { isValidDob } from "@/lib/dob";
 import { todayToronto } from "@/lib/dates";
 import type { AgeBracket } from "@/lib/db/types";
@@ -188,6 +194,72 @@ export async function cancelRegistration(formData: FormData) {
     await releaseRedemptionForRegistration(id);
     await releasePromoForRegistration(id);
   }
+  revalidatePath("/admin/registrations");
+}
+
+/**
+ * Applies a promo code to a booking made without one.
+ *
+ * The April pre-registrants were each sent a code worth the whole season, and
+ * some registered without typing it in. "Mark paid" would book $250 the club
+ * never received this month; this records the code the way the form would
+ * have - a use burned, the discount on the row - and when it covers the whole
+ * amount the booking is marked paid through markRegistrationPaid(), so the
+ * gift codes and the confirmation go out as usual.
+ */
+export async function applyPromoToRegistration(formData: FormData) {
+  await requireRole("admin");
+  const id = String(formData.get("registrationId"));
+  const raw = String(formData.get("promoCode") ?? "");
+  const fail = (why: string) =>
+    redirect(`/admin/registrations?promo=${encodeURIComponent(why)}`);
+
+  const reg = await getRegistrationById(id);
+  if (!reg || reg.status !== "pending_payment") return fail("Only a pending booking can take a code.");
+  const program = await one<{ program_id: string }>(
+    `SELECT CAST(programId AS CHAR) AS program_id FROM dtl_sessions WHERE id = ?`,
+    [reg.session_id]
+  );
+  const resolved = await resolvePromoCode(
+    raw,
+    todayToronto(),
+    reg.amount_cents,
+    program?.program_id ?? null
+  );
+  if (!resolved.ok) return fail(resolved.error);
+  const discount = discountCents(resolved.promo, reg.amount_cents);
+  if (!(await reservePromoUse(resolved.promo.id))) return fail("That promo code has been fully used.");
+
+  await exec(
+    `UPDATE dtl_registrations SET amountCents = amountCents - ?
+      WHERE id = ? AND status = 'pending_payment'`,
+    [discount, id]
+  );
+  await recordPromoRedemption(resolved.promo.id, id, discount);
+  if (reg.amount_cents - discount === 0) await markRegistrationPaid(id);
+
+  revalidatePath("/admin/registrations");
+  redirect(
+    `/admin/registrations?promo=ok&name=${encodeURIComponent(`${reg.first_name} ${reg.last_name}`)}`
+  );
+}
+
+/**
+ * Puts a cancelled booking back to pending, so it can be marked paid.
+ *
+ * The sweep cancels unpaid e-transfer bookings after a fortnight (see
+ * src/lib/reminders.ts), and the money sometimes arrives after that. A code
+ * use the cancellation handed back is not taken again: the amount on the row
+ * already carries the discount, so the code is worth one more use than it
+ * should be, which is the cheaper of the two mistakes.
+ */
+export async function restoreRegistration(formData: FormData) {
+  await requireRole("admin");
+  const id = String(formData.get("registrationId"));
+  await exec(
+    `UPDATE dtl_registrations SET status = 'pending_payment' WHERE id = ? AND status = 'cancelled'`,
+    [id]
+  );
   revalidatePath("/admin/registrations");
 }
 

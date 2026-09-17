@@ -6,7 +6,13 @@ import {
   getMemberNotes,
   getMemberRegistrations,
 } from "@/lib/queries/members";
-import { applySanction, createMemberNote, removeMemberNote, removeSanction } from "../actions";
+import {
+  applySanction,
+  createMemberNote,
+  removeMemberNote,
+  removeSanction,
+  saveMemberDetails,
+} from "../actions";
 import { sanctionsFor } from "@/lib/queries/sanctions";
 import { activeSanction, SANCTION_LEVELS } from "@/lib/sanctions";
 import { formatMoney } from "@/lib/money";
@@ -86,6 +92,42 @@ export default async function MemberPage({
         First booked {formatTimestampToronto(member.first_registered)} · last{" "}
         {formatTimestampToronto(member.last_registered)}
       </p>
+
+      {error && (
+        <p role="alert" className="mt-4 border-2 border-brand text-brand font-bold p-4 text-lg">
+          {error}
+        </p>
+      )}
+
+      {/* Fixes go on every booking at once: a wrong birth date is wrong on
+          the person, not on one night. */}
+      <details className="mt-4 border-2 border-ink p-4">
+        <summary className="cursor-pointer text-lg font-bold">Edit their details</summary>
+        <form action={saveMemberDetails} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="memberEmail" value={member.email} />
+          <input type="hidden" name="memberName" value={member.name_key} />
+          {(
+            [
+              ["firstName", "First name", member.name.split(" ")[0] ?? "", "text"],
+              ["lastName", "Last name", member.name.split(" ").slice(1).join(" "), "text"],
+              ["email", "Email", member.email, "email"],
+              ["phone", "Phone", member.phone, "tel"],
+              ["dob", "Birth date", member.dob ?? "", "date"],
+            ] as const
+          ).map(([id, label, value, type]) => (
+            <div key={id}>
+              <label className="block font-bold text-lg mb-1" htmlFor={`edit-${id}`}>{label}</label>
+              <input id={`edit-${id}`} name={id} type={type} defaultValue={value}
+                required={id !== "phone" && id !== "dob"} className={inputCls} />
+            </div>
+          ))}
+          <div className="sm:col-span-2">
+            <button className="min-h-12 px-6 border-2 border-ink bg-brand text-white font-bold text-lg">
+              Save on all their bookings
+            </button>
+          </div>
+        </form>
+      </details>
 
       {/* Health. Its own panel rather than a line in the header: staff open this
           page to look somebody up, and on the night it matters they are reading
@@ -198,12 +240,6 @@ export default async function MemberPage({
         For anything the rest of the staff should know - a graduation to congratulate, a problem at
         a court, an injury to watch for. Everyone with admin access can read these.
       </p>
-
-      {error && (
-        <p role="alert" className="mb-4 border-2 border-brand text-brand font-bold p-4 text-lg">
-          {error}
-        </p>
-      )}
 
       <form action={createMemberNote} className="border-2 border-ink p-4 mb-6">
         <input type="hidden" name="memberEmail" value={member.email} />

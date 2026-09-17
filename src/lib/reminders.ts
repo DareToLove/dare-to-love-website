@@ -11,10 +11,17 @@
 export const REMINDER_AFTER_HOURS = 20;
 
 /**
- * Give the transfer a full day after its reminder, then release an unpaid hold.
- * Without an expiry, public e-transfer registrations consume capacity forever.
+ * How long an unpaid e-transfer booking keeps its spot before the sweep
+ * cancels it. Without an expiry, public e-transfer registrations consume
+ * capacity forever.
+ *
+ * Two weeks, not two days. It was 48 hours until 2026-09-16, when the sweep
+ * came back after an outage and cancelled every unpaid booking of the season's
+ * opening fortnight in one morning - most of whom were paying the office by
+ * e-transfer at their own pace, which is how this club works. Staff can cancel
+ * a booking they have given up on by hand at any time.
  */
-export const PENDING_ETRANSFER_EXPIRE_AFTER_HOURS = 48;
+export const PENDING_ETRANSFER_EXPIRE_AFTER_HOURS = 14 * 24;
 
 export interface ReminderCandidate {
   id: string;

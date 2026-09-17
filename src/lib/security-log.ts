@@ -42,6 +42,7 @@ const EVENTS: Record<string, EventDescription> = {
   "player.signin_failed": { label: "Player sign-in code was wrong", tone: "watch" },
   "export.registrations": { label: "Downloaded the registration list", tone: "watch" },
   "export.attendance": { label: "Downloaded the attendance list", tone: "watch" },
+  "member.details_edited": { label: "Edited a member's details", tone: "watch" },
   "code.throttled": { label: "Blocked - too many code guesses", tone: "alert" },
   "registration.throttled": { label: "Blocked - too many sign-up attempts", tone: "alert" },
   "waiver.recorded": { label: "Recorded a waiver on a member's behalf", tone: "watch" },

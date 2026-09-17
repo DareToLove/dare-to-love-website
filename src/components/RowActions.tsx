@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  applyPromoToRegistration,
   markPaid,
   cancelRegistration,
   checkCardPayment,
   recordWaiverAccepted,
   resendConfirmation,
+  restoreRegistration,
 } from "@/app/admin/(dashboard)/registrations/actions";
 
 export function RowActions({
@@ -50,6 +52,17 @@ export function RowActions({
           </button>
         </form>
       )}
+      {status === "pending_payment" && (
+        // For the player who was sent a code and registered without it.
+        <form action={applyPromoToRegistration} className="flex gap-1">
+          <input type="hidden" name="registrationId" value={registrationId} />
+          <input name="promoCode" required placeholder="Promo code" aria-label="Promo code"
+            className="min-h-10 w-40 border-2 border-ink px-2 uppercase" />
+          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
+            Apply code
+          </button>
+        </form>
+      )}
       {status === "paid" && (
         // Sends the confirmation again, which is also how a bundler gets their
         // gift codes a second time - they are printed in it.
@@ -86,6 +99,20 @@ Only do this once they actually have - by email, on paper, or at the door.`
           <input type="hidden" name="registrationId" value={registrationId} />
           <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-ink hover:text-white">
             Record consent
+          </button>
+        </form>
+      )}
+      {status === "cancelled" && (
+        <form
+          action={restoreRegistration}
+          onSubmit={(e) => {
+            if (!confirm(`Put ${name}'s registration back to pending? This takes a spot again.`))
+              e.preventDefault();
+          }}
+        >
+          <input type="hidden" name="registrationId" value={registrationId} />
+          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
+            Restore
           </button>
         </form>
       )}

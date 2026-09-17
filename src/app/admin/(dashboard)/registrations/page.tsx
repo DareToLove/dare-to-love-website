@@ -8,6 +8,7 @@ import { CANADIAN_REGIONS, COUNTRIES } from "@/lib/region";
 import { consentOutstandingCounts } from "@/lib/queries/registrations";
 import { sendConsentRequests } from "./actions";
 import { CopyButton } from "@/components/CopyButton";
+import { memberHref } from "@/lib/member-key";
 
 export const dynamic = "force-dynamic";
 
@@ -28,11 +29,13 @@ export default async function RegistrationsPage({
     country?: string;
     consent?: string;
     remaining?: string;
+    promo?: string;
+    name?: string;
   }>;
 }) {
   const {
     q: search, status, session, from, to, sort, waiver, bracket, city, region, country,
-    consent, remaining,
+    consent, remaining, promo, name: promoName,
   } = await searchParams;
   const oldestFirst = sort === "oldest";
 
@@ -195,6 +198,18 @@ export default async function RegistrationsPage({
         </p>
       )}
 
+      {promo === "ok" && (
+        <p role="status" className="border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
+          Code applied to {promoName}. If it covered the whole amount, they are marked paid and
+          their confirmation has gone out.
+        </p>
+      )}
+      {promo && promo !== "ok" && (
+        <p role="alert" className="border-2 border-brand text-brand px-4 py-3 mb-6 text-lg font-bold">
+          {promo}
+        </p>
+      )}
+
       <form method="get" className="flex flex-wrap items-end gap-3 mb-6">
         <input name="q" defaultValue={search ?? ""} placeholder="Search name, email or ref code"
           className="min-h-12 border-2 border-ink px-3 text-lg flex-1 min-w-60" />
@@ -286,7 +301,10 @@ export default async function RegistrationsPage({
             {regs.map((r) => (
               <tr key={r.id} className="border-b border-ink/15 align-top">
                 <td className="px-2 py-3">
-                  <strong>{r.first_name} {r.last_name}</strong>
+                  <Link href={memberHref(r.email, `${r.first_name} ${r.last_name}`)}
+                    className="font-bold underline underline-offset-4">
+                    {r.first_name} {r.last_name}
+                  </Link>
                   <span className="block text-base text-ink/70">{r.email} · {r.phone}</span>
                 </td>
                 <td className="px-2 py-3 whitespace-nowrap">

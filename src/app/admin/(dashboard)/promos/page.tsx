@@ -10,10 +10,16 @@ export const dynamic = "force-dynamic";
 export default async function PromosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; made?: string; stem?: string }>;
+  searchParams: Promise<{ error?: string; made?: string; stem?: string; q?: string }>;
 }) {
-  const { error, made, stem } = await searchParams;
-  const promos = await listPromoCodes();
+  const { error, made, stem, q: search } = await searchParams;
+  const needle = (search ?? "").trim().toLowerCase();
+  const promos = (await listPromoCodes()).filter(
+    (p) =>
+      !needle ||
+      p.code.toLowerCase().includes(needle) ||
+      (p.note ?? "").toLowerCase().includes(needle)
+  );
   const programs = await q<{ id: string; name: string }>(
     `SELECT CAST(id AS CHAR) AS id, name FROM dtl_programs WHERE active = 1 ORDER BY name`
   );
@@ -113,8 +119,16 @@ export default async function PromosPage({
       </form>
 
       <h2 className="font-display text-2xl uppercase mb-4">All promos</h2>
+      <form method="get" className="flex flex-wrap gap-3 mb-4">
+        <input name="q" defaultValue={search ?? ""} placeholder="Search code or note"
+          aria-label="Search promo codes"
+          className="min-h-12 border-2 border-ink px-3 text-lg flex-1 min-w-60" />
+        <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+          Search
+        </button>
+      </form>
       {promos.length === 0 ? (
-        <p className="text-lg">No promo codes yet.</p>
+        <p className="text-lg">{needle ? "No promo code matches." : "No promo codes yet."}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-lg">

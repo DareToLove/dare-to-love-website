@@ -469,6 +469,21 @@ export async function insertRegistration(
     if (code) await recordRedemption(code.id, reg.id, code.free_nights);
     if (promo) await recordPromoRedemption(promo.id, reg.id, promoDiscount);
 
+    // A booking born paid - a $0 package, a promo that covered the whole
+    // price, staff ticking "paid" on phone entry - never passes through
+    // markRegistrationPaid(), so it earns its bundle codes here, before the
+    // caller sends the confirmation that prints them. Found the hard way: the
+    // April pre-registrants redeemed their $250-off codes and got a
+    // confirmation with no gift codes in it. Never throws.
+    if (status === "paid") {
+      await grantPromoCodes({
+        registrationId: reg.id,
+        email: reg.email,
+        purchasedKind: priceOption.kind,
+        today,
+      });
+    }
+
     // The registration row now occupies the spot the hold was standing in for,
     // so the hold has done its job. Left in place it would double-count against
     // capacity until it expired.
