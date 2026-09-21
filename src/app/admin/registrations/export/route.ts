@@ -36,17 +36,22 @@ export async function GET(req: NextRequest) {
                     l.name AS location, po.label AS package, r.amountCents AS amount_cents,
                     r.paymentMethod AS payment_method, r.status, r.etransferRef AS etransfer_ref,
                     r.createdAt AS created_at,
+                    r.deletedAt AS deleted_at,
+                    DATE_FORMAT(r.refundGivenOn, '%Y-%m-%d') AS refund_given_on,
+                    r.refundAmountCents AS refund_amount_cents,
+                    r.refundReference AS refund_reference, r.refundRecordedBy AS refund_recorded_by,
                     r.waiverAcceptedAt AS waiver_accepted_at
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
                JOIN dtl_locations l ON l.id = s.locationId
                JOIN dtl_price_options po ON po.id = r.priceOptionId
-              WHERE 1 = 1`;
+              WHERE r.deletedAt IS ${status === "deleted" ? "NOT " : ""}NULL`;
   const params: unknown[] = [];
   if (status && ["pending_payment", "paid", "cancelled"].includes(status)) {
     sql += ` AND r.status = ?`;
     params.push(status);
   }
+  if (status === "refunded") sql += ` AND r.refundedAt IS NOT NULL`;
   if (session) {
     sql += ` AND r.sessionId = ?`;
     params.push(session);
@@ -108,6 +113,7 @@ export async function GET(req: NextRequest) {
     "city", "region", "country", "postal_code",
     "location", "package", "amount", "method", "status", "ref", "created_at",
     "registered_toronto", "waiver_accepted_toronto",
+    "deleted_at", "refund_given_on", "refund_amount", "refund_reference", "refund_recorded_by",
   ];
   const rows = regs.map((r) =>
     [
@@ -118,6 +124,9 @@ export async function GET(req: NextRequest) {
       r.etransfer_ref ?? "", r.created_at,
       r.created_at ? formatTimestampToronto(String(r.created_at)) : "",
       r.waiver_accepted_at ? formatTimestampToronto(String(r.waiver_accepted_at)) : "not on file",
+      r.deleted_at ?? "", r.refund_given_on ?? "",
+      r.refund_amount_cents == null ? "" : (Number(r.refund_amount_cents) / 100).toFixed(2),
+      r.refund_reference ?? "", r.refund_recorded_by ?? "",
     ].map(csvCell).join(",")
   );
   const csv = [header.join(","), ...rows].join("\r\n");

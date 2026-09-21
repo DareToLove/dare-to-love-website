@@ -8,7 +8,12 @@ import {
   recordWaiverAccepted,
   resendConfirmation,
   restoreRegistration,
+  deleteRegistration,
+  recoverRegistration,
+  recordRefundGiven,
 } from "@/app/admin/(dashboard)/registrations/actions";
+import { todayToronto } from "@/lib/dates";
+import { refundTotalCents } from "@/lib/registration-refund";
 
 export function RowActions({
   registrationId,
@@ -16,6 +21,9 @@ export function RowActions({
   name,
   paymentMethod,
   waiverOnFile,
+  deleted = false,
+  refunded = false,
+  amountCents,
 }: {
   registrationId: string;
   status: string;
@@ -24,9 +32,20 @@ export function RowActions({
   paymentMethod?: string;
   /** False for imported rosters and anyone who never saw the waiver. */
   waiverOnFile?: boolean;
+  deleted?: boolean;
+  refunded?: boolean;
+  amountCents?: number;
 }) {
+  if (deleted) return (
+    <form action={recoverRegistration}>
+      <input type="hidden" name="registrationId" value={registrationId} />
+      <button className="min-h-12 px-3 border-2 border-ink font-bold hover:bg-court">Recover deleted entry</button>
+      <p className="text-base mt-1">Returns to Cancelled; does not reserve a spot.</p>
+    </form>
+  );
+  const refundMaximum = refundTotalCents(amountCents ?? 0, paymentMethod ?? "manual") / 100;
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2 min-w-64">
       {status === "pending_payment" && paymentMethod === "stripe" && (
         // The webhook usually does this. When it has not - endpoint not
         // configured yet, signing secret rotated, Stripe running behind - this
@@ -102,7 +121,7 @@ Only do this once they actually have - by email, on paper, or at the door.`
           </button>
         </form>
       )}
-      {status === "cancelled" && (
+      {status === "cancelled" && !refunded && (
         <form
           action={restoreRegistration}
           onSubmit={(e) => {
@@ -129,6 +148,41 @@ Only do this once they actually have - by email, on paper, or at the door.`
           </button>
         </form>
       )}
+      {!refunded && refundMaximum > 0 && (status === "paid" || status === "cancelled") && (
+        <details className="w-full">
+          <summary className="min-h-12 px-3 py-2 border-2 border-ink font-bold cursor-pointer">Refund given</summary>
+          <form action={recordRefundGiven} className="space-y-3 p-3 border-2 border-t-0 border-ink"
+            onSubmit={(e) => {
+              if (!confirm(`Record the refund already given to ${name} and cancel this booking? This does not send money.`)) e.preventDefault();
+            }}>
+            <input type="hidden" name="registrationId" value={registrationId} />
+            <p className="text-base">Record a refund already sent through Stripe, e-transfer or cash. This cancels the booking and frees its spot.</p>
+            <label className="block font-bold">Amount returned ($, including tax)
+              <input name="refundAmount" type="number" min="0.01" max={refundMaximum} step="0.01" required
+                defaultValue={refundMaximum.toFixed(2)} className="block w-full min-h-12 border-2 border-ink px-2" />
+            </label>
+            <label className="block font-bold">Date given
+              <input name="refundGivenOn" type="date" max={todayToronto()} defaultValue={todayToronto()} required
+                className="block w-full min-h-12 border-2 border-ink px-2" />
+            </label>
+            <label className="block font-bold">Method / reference
+              <input name="refundReference" required maxLength={255} placeholder="E-transfer reference, Stripe refund ID, or cash"
+                className="block w-full min-h-12 border-2 border-ink px-2" />
+            </label>
+            <label className="flex gap-2 text-base">
+              <input name="refundConfirmed" type="checkbox" required className="h-6 w-6" />
+              I confirm this money has already been returned.
+            </label>
+            <button className="min-h-12 px-3 border-2 border-ink font-bold hover:bg-court">Save refund record</button>
+          </form>
+        </details>
+      )}
+      <form action={deleteRegistration} onSubmit={(e) => {
+        if (!confirm(`Move ${name}'s registration to Deleted? This cancels the booking and frees its spot. You can recover it using the Deleted filter. No money is refunded.`)) e.preventDefault();
+      }}>
+        <input type="hidden" name="registrationId" value={registrationId} />
+        <button className="min-h-12 px-3 border-2 border-brand text-brand font-bold hover:bg-brand hover:text-white">Delete</button>
+      </form>
     </div>
   );
 }

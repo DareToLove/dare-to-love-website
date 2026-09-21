@@ -13,6 +13,7 @@ import {
   type ContactInquiryInput,
 } from "@/lib/contact-inquiry";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
+import { looksLikeBotSubmission } from "@/lib/form-spam";
 import {
   contactReceivedHtml,
   adminNewContactHtml,
@@ -48,6 +49,7 @@ export async function submitContactInquiry(
   // submission does, so the bot has nothing to tune against. The second check
   // is for the bots that only fill visible fields - see looksLikeFormSpam.
   if (s("company_url").trim()) redirect("/thank-you");
+  if (looksLikeBotSubmission(input.name, [input.message])) redirect("/thank-you");
   if (looksLikeFormSpam(input.message)) {
     console.warn("contact form: dropped a message with a link", { from: input.email });
     redirect("/thank-you");

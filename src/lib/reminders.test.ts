@@ -95,6 +95,22 @@ describe("shouldExpirePendingEtransfer", () => {
     expect(shouldExpirePendingEtransfer(stale, NOW)).toBe(true);
   });
 
+  it("restarts the clock from a restore or reminder stamp", () => {
+    const threeWeeksOld = new Date(NOW.getTime() - 21 * 24 * HOUR).toISOString();
+    const restoredYesterday = reg({
+      created_at: threeWeeksOld,
+      reminder_sent_at: new Date(NOW.getTime() - 24 * HOUR).toISOString(),
+    });
+    expect(shouldExpirePendingEtransfer(restoredYesterday, NOW)).toBe(false);
+    const restoredLongAgo = reg({
+      created_at: threeWeeksOld,
+      reminder_sent_at: new Date(
+        NOW.getTime() - PENDING_ETRANSFER_EXPIRE_AFTER_HOURS * HOUR
+      ).toISOString(),
+    });
+    expect(shouldExpirePendingEtransfer(restoredLongAgo, NOW)).toBe(true);
+  });
+
   it("leaves fresh, paid, cancelled, card, and malformed rows alone", () => {
     expect(shouldExpirePendingEtransfer(reg(), NOW)).toBe(false);
     expect(shouldExpirePendingEtransfer(reg({ status: "paid" }), NOW)).toBe(false);

@@ -8,6 +8,7 @@ import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { isReturningPlayer } from "@/lib/queries/dropin-codes";
 import { MAX_COURTS, issueNewPlayerCodes, offerCourts } from "@/lib/queries/new-player-codes";
 import { sendEmail } from "@/lib/email/send";
+import { looksLikeBotSubmission } from "@/lib/form-spam";
 import { newPlayerCodesHtml } from "@/lib/email/templates";
 import { publicSiteOrigin } from "@/lib/site-url";
 
@@ -31,6 +32,7 @@ export async function requestNewPlayerCodes(formData: FormData) {
 
   // Honeypot: a hidden field only a bot fills in. Answered like a success.
   if (s("company_url")) redirect("/free-drop-in?sent=1");
+  if (looksLikeBotSubmission(`${firstName} ${lastName}`, [])) redirect("/free-drop-in?sent=1");
 
   if (!firstName || !lastName || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || chosen.length === 0) {
     redirect("/free-drop-in?error=details");

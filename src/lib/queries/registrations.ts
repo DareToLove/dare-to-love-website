@@ -12,6 +12,7 @@ import { isBookableBy } from "@/lib/session-date-status";
 import { discountCents, type PromoCode } from "@/lib/promo-code";
 import {
   recordPromoRedemption,
+  releasePromoForRegistration,
   releasePromoUse,
   reservePromoUse,
   resolvePromoCode,
@@ -20,6 +21,7 @@ import {
   getRedemptionForRegistration,
   recordRedemption,
   releaseCodeUse,
+  releaseRedemptionForRegistration,
   reserveCodeUse,
   resolveDropinCode,
 } from "@/lib/queries/dropin-codes";
@@ -693,5 +695,23 @@ export async function markRegistrationPaid(registrationId: string): Promise<bool
     // retry a payment that already succeeded, so the email is logged and lost.
     console.error("paid-confirmation email failed", registrationId, e);
   }
+  return true;
+}
+
+/**
+ * Cancels a booking and hands back any code use it was holding. The one place
+ * a registration becomes cancelled by hand - staff's Cancel button and a card
+ * checkout that failed to open both come through here, so neither can leave a
+ * promo or drop-in use burned on a booking nobody is playing.
+ *
+ * Returns true when this call is the one that cancelled it.
+ */
+export async function cancelRegistrationById(registrationId: string): Promise<boolean> {
+  const res = await exec(`UPDATE dtl_registrations SET status = 'cancelled' WHERE id = ? AND status <> 'cancelled'`, [
+    registrationId,
+  ]);
+  if (res.affectedRows === 0) return false;
+  await releaseRedemptionForRegistration(registrationId);
+  await releasePromoForRegistration(registrationId);
   return true;
 }

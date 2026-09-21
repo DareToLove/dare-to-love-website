@@ -14,6 +14,7 @@ import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
 import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { registrationBlock } from "@/lib/sanctions";
 import { sanctionsForEmail } from "@/lib/queries/sanctions";
+import { looksLikeBotSubmission } from "@/lib/form-spam";
 
 /**
  * Booking a season for a group, as one act.
@@ -49,6 +50,9 @@ export async function submitGroupBooking(
     sessionId: values.sessionId,
     members: parseRoster(values.roster),
   };
+
+  if (looksLikeBotSubmission(`${values.organiserFirstName} ${values.organiserLastName}`, [values.notes]))
+    redirect(`/group-booking?sent=${input.members.length}`);
 
   const problems = validateGroupBooking(input);
   if (problems.length > 0) return { problems, values };

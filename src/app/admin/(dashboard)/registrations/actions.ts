@@ -9,6 +9,7 @@ import { publicSiteOrigin } from "@/lib/site-url";
 import { sendEmailWithStatus } from "@/lib/email/send";
 import { consentRequestHtml } from "@/lib/email/templates";
 import {
+  cancelRegistrationById,
   getRegistrationById,
   insertRegistration,
   markRegistrationPaid,
@@ -18,16 +19,15 @@ import {
   sendRegistrationEmails,
 } from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
-import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
 import {
   recordPromoRedemption,
-  releasePromoForRegistration,
   reservePromoUse,
   resolvePromoCode,
 } from "@/lib/queries/promo-codes";
 import { discountCents } from "@/lib/promo-code";
 import { isValidDob } from "@/lib/dob";
 import { todayToronto } from "@/lib/dates";
+import { adjustRegistration, type RegistrationAdjustment } from "@/lib/queries/registration-adjustments";
 import type { AgeBracket } from "@/lib/db/types";
 
 export async function markPaid(formData: FormData) {
@@ -187,14 +187,45 @@ export async function sendConsentRequests() {
 export async function cancelRegistration(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("registrationId"));
-  const res = await exec(`UPDATE dtl_registrations SET status = 'cancelled' WHERE id = ?`, [id]);
-  // The night is no longer being played, so any code that paid for it is owed
-  // back to whoever holds it.
-  if (res.affectedRows > 0) {
-    await releaseRedemptionForRegistration(id);
-    await releasePromoForRegistration(id);
-  }
+  await cancelRegistrationById(id);
   revalidatePath("/admin/registrations");
+}
+
+async function saveAdjustment(formData: FormData, adjustment: RegistrationAdjustment) {
+  const { userId, email } = await requireRole("admin");
+  const id = String(formData.get("registrationId") ?? "");
+  const result = await adjustRegistration(id, adjustment, email ?? userId);
+  if (!result.ok) redirect(`/admin/registrations?adjustmentError=${encodeURIComponent(result.error ?? "Unable to update registration.")}`);
+  const actor = await requestActor();
+  await recordSecurityEvent("registration.adjusted", {
+    actorUserId: userId, actorEmail: email, ip: actor.ip, userAgent: actor.userAgent,
+    detail: `registration ${id}: ${adjustment.kind}`,
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/ambassador", "layout");
+  revalidatePath("/account", "layout");
+  redirect(`/admin/registrations?adjusted=${adjustment.kind}`);
+}
+
+export async function deleteRegistration(formData: FormData) {
+  await requireRole("admin");
+  await saveAdjustment(formData, { kind: "delete" });
+}
+
+export async function recoverRegistration(formData: FormData) {
+  await requireRole("admin");
+  await saveAdjustment(formData, { kind: "undelete" });
+}
+
+export async function recordRefundGiven(formData: FormData) {
+  await requireRole("admin");
+  if (formData.get("refundConfirmed") !== "on")
+    redirect("/admin/registrations?adjustmentError=Confirm%20the%20refund%20has%20already%20been%20given.");
+  await saveAdjustment(formData, {
+    kind: "refund", amount: String(formData.get("refundAmount") ?? ""),
+    givenOn: String(formData.get("refundGivenOn") ?? ""),
+    reference: String(formData.get("refundReference") ?? ""),
+  });
 }
 
 /**
@@ -252,12 +283,18 @@ export async function applyPromoToRegistration(formData: FormData) {
  * use the cancellation handed back is not taken again: the amount on the row
  * already carries the discount, so the code is worth one more use than it
  * should be, which is the cheaper of the two mistakes.
+ *
+ * `reminderSentAt` is stamped with the restore time: it is what the sweep
+ * measures its fortnight from, so a booking created three weeks ago and
+ * revived today is not cancelled again tomorrow morning. It also means no
+ * automated nudge goes out - staff restoring it are already in touch.
  */
 export async function restoreRegistration(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("registrationId"));
   await exec(
-    `UPDATE dtl_registrations SET status = 'pending_payment' WHERE id = ? AND status = 'cancelled'`,
+    `UPDATE dtl_registrations SET status = 'pending_payment', reminderSentAt = NOW()
+      WHERE id = ? AND status = 'cancelled' AND deletedAt IS NULL AND refundedAt IS NULL`,
     [id]
   );
   revalidatePath("/admin/registrations");

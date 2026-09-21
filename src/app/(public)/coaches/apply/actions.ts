@@ -7,6 +7,7 @@ import { RATE_LIMITS, clientIp } from "@/lib/rate-limit";
 import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { applyAsCoach as insertApplication, coachProfileFromForm } from "@/lib/queries/coaches";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
+import { looksLikeBotSubmission } from "@/lib/form-spam";
 import { adminNewCoachApplicationHtml, coachApplicationReceivedHtml } from "@/lib/email/templates";
 
 /**
@@ -19,6 +20,7 @@ export async function applyAsCoach(formData: FormData) {
   if (s("company_url")) redirect("/coaches/apply?sent=1");
 
   const profile = coachProfileFromForm(formData);
+  if (looksLikeBotSubmission(profile.name, [profile.bio])) redirect("/coaches/apply?sent=1");
   if (!profile.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(profile.email) || !profile.bio) {
     redirect("/coaches/apply?error=details");
   }

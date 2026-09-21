@@ -361,7 +361,10 @@ export async function requestPlayerCode(
       : PLAYER_SIGNUP;
   const join = failurePath.includes("?") ? "&" : "?";
   const { ip, userAgent } = await requestActor();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
+  // Two dots in a row is not an address, and it is what the gmail dot-trick
+  // bots send (q.uic.k..c@gmail.com, 2026-09-16/17). Resend rejects it after
+  // Supabase has already made the account, so refuse it here first.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || address.includes(".."))
     redirect(`${failurePath}${join}error=email`);
 
   const stop = await throttlePlayer(address, ip);

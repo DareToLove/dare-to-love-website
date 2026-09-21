@@ -68,12 +68,22 @@ export function shouldRemind(reg: ReminderCandidate, now: Date): boolean {
   return ageHours >= REMINDER_AFTER_HOURS && ageHours < PENDING_ETRANSFER_EXPIRE_AFTER_HOURS;
 }
 
-/** Whether an unpaid e-transfer hold is old enough to release. */
+/**
+ * Whether an unpaid e-transfer hold is old enough to release.
+ *
+ * Measured from the later of when it was made and when it was last touched -
+ * a reminder, or staff putting it back after a cancellation. Restoring a
+ * booking stamps `reminder_sent_at` with the restore time, so a row staff just
+ * revived is not swept again a morning later because its `created_at` is
+ * already a fortnight old.
+ */
 export function shouldExpirePendingEtransfer(reg: ReminderCandidate, now: Date): boolean {
   if (reg.status !== "pending_payment" || reg.payment_method !== "etransfer") return false;
   const createdMs = parseUtcTimestamp(reg.created_at);
   if (Number.isNaN(createdMs)) return false;
-  return (now.getTime() - createdMs) / HOUR_MS >= PENDING_ETRANSFER_EXPIRE_AFTER_HOURS;
+  const touchedMs = reg.reminder_sent_at ? parseUtcTimestamp(reg.reminder_sent_at) : NaN;
+  const sinceMs = Math.max(createdMs, Number.isNaN(touchedMs) ? createdMs : touchedMs);
+  return (now.getTime() - sinceMs) / HOUR_MS >= PENDING_ETRANSFER_EXPIRE_AFTER_HOURS;
 }
 
 /**

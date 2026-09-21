@@ -12,7 +12,11 @@ import {
   type RegistrationInput,
   type RegistrationProblem,
 } from "@/lib/registration-validate";
-import { insertRegistration, sendRegistrationEmails } from "@/lib/queries/registrations";
+import {
+  cancelRegistrationById,
+  insertRegistration,
+  sendRegistrationEmails,
+} from "@/lib/queries/registrations";
 import { resolveDropinCode } from "@/lib/queries/dropin-codes";
 import { resolvePromoCode } from "@/lib/queries/promo-codes";
 import { describePromo, discountCents, type PromoCode } from "@/lib/promo-code";
@@ -384,7 +388,13 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
     return { ok: true, mode: "stripe", checkoutUrl: checkout.url };
   } catch (e) {
     console.error("stripe checkout failed", e);
-    // Registration exists as pending; fall back so the person isn't stuck.
+    // The card page never opened, so this row can never be paid. Cancel it
+    // before sending the person back to choose e-transfer, or their second
+    // submit lands beside a pending card booking nobody can finish and staff
+    // see them twice (Gerard, 2026-09-15).
+    await cancelRegistrationById(registration.id).catch((err) =>
+      console.error("orphan card booking not cancelled", registration.id, err)
+    );
     return {
       ok: false,
       error:

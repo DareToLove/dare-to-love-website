@@ -9,6 +9,7 @@ import {
   type VolunteerApplicationInput,
 } from "@/lib/volunteer-application";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
+import { looksLikeBotSubmission } from "@/lib/form-spam";
 import {
   volunteerThanksHtml,
   adminNewVolunteerHtml,
@@ -34,6 +35,11 @@ export async function submitVolunteerApplication(formData: FormData) {
     availability: s("availability").trim(),
     experience: s("experience").trim(),
   };
+
+  // Same answer as the honeypot: the keyboard-mash bots fill only the
+  // visible fields, so this is the check that actually stops them.
+  if (looksLikeBotSubmission(input.name, [input.availability, input.experience]))
+    redirect("/volunteer?submitted=1#signup");
 
   const problem = validateVolunteerApplication(input);
   if (problem) fail(problem);

@@ -64,6 +64,16 @@ export default async function CodesPage({
             <input id="expiresAt" name="expiresAt" type="date" className={inputCls} />
           </div>
           <div>
+            <label className={labelCls} htmlFor="issuedToEmail">Only for (email, optional)</label>
+            <input id="issuedToEmail" name="issuedToEmail" type="email" placeholder="player@example.com"
+              className={inputCls} />
+            <p className="mt-1 text-base text-ink/70">
+              Ties the code to one person: it works only on a registration with this address. For
+              a 12-night pass or a comp for lost nights, set the uses to the nights and put their
+              email here.
+            </p>
+          </div>
+          <div>
             <label className={labelCls} htmlFor="count">How many</label>
             <input id="count" name="count" type="number" min={1} max={100} defaultValue={1}
               className={inputCls} />

@@ -45,6 +45,7 @@ export type SecurityEventName =
   // an action taken on somebody else's inbox, and a run of them is either a
   // mail problem or somebody working through a list.
   | "registration.confirmation_resent"
+  | "registration.adjusted"
   // Staff warned a member, or stopped them booking, or lifted one of those.
   // The most disputable thing staff can do to a member, so who and when is not
   // optional.

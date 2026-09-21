@@ -14,6 +14,7 @@ import {
 import { isDraftKey } from "@/lib/application-drafts";
 import { deleteDraft } from "@/lib/queries/application-drafts";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
+import { looksLikeBotSubmission } from "@/lib/form-spam";
 import {
   vendorApplicationReceivedHtml,
   adminNewVendorApplicationHtml,
@@ -47,6 +48,9 @@ export async function submitVendorApplication(formData: FormData) {
     password: s("password"),
     confirm: s("confirm"),
   };
+
+  if (looksLikeBotSubmission(input.contactName, [input.description, input.serviceArea]))
+    redirect("/partners/join?submitted=1");
 
   const problem = validateVendorApplication(input);
   if (problem) fail(problem);

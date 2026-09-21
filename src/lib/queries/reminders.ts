@@ -29,26 +29,23 @@ export async function getReminderCandidates(): Promise<ReminderCandidate[]> {
  * transfer paid after the initial candidate query.
  */
 export async function expireStaleEtransferRegistrations(): Promise<string[]> {
-  const candidates = await q<{ id: string }>(
-    `SELECT CAST(id AS CHAR) AS id
-       FROM dtl_registrations
-      WHERE status = 'pending_payment'
+  // Same rule as shouldExpirePendingEtransfer: the clock runs from the later
+  // of createdAt and reminderSentAt, which a staff restore also stamps.
+  const stale = `status = 'pending_payment'
         AND paymentMethod = 'etransfer'
         AND createdAt <= UTC_TIMESTAMP() - INTERVAL ? HOUR
-      ORDER BY createdAt`,
-    [PENDING_ETRANSFER_EXPIRE_AFTER_HOURS]
+        AND (reminderSentAt IS NULL OR reminderSentAt <= UTC_TIMESTAMP() - INTERVAL ? HOUR)`;
+  const hours = PENDING_ETRANSFER_EXPIRE_AFTER_HOURS;
+  const candidates = await q<{ id: string }>(
+    `SELECT CAST(id AS CHAR) AS id FROM dtl_registrations WHERE ${stale} ORDER BY createdAt`,
+    [hours, hours]
   );
 
   const expired: string[] = [];
   for (const candidate of candidates) {
     const result = await exec(
-      `UPDATE dtl_registrations
-          SET status = 'cancelled'
-        WHERE id = ?
-          AND status = 'pending_payment'
-          AND paymentMethod = 'etransfer'
-          AND createdAt <= UTC_TIMESTAMP() - INTERVAL ? HOUR`,
-      [candidate.id, PENDING_ETRANSFER_EXPIRE_AFTER_HOURS]
+      `UPDATE dtl_registrations SET status = 'cancelled' WHERE id = ? AND ${stale}`,
+      [candidate.id, hours, hours]
     );
     if (result.affectedRows > 0) expired.push(candidate.id);
   }

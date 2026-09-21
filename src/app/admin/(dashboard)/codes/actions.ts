@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { exec } from "@/lib/db/mysql";
 import { MAX_BATCH, batchCodes, normalizeCode } from "@/lib/dropin-code";
 import { findDropinCode } from "@/lib/queries/dropin-codes";
+import { normalizeEmail } from "@/lib/member-key";
 
 function fail(message: string): never {
   redirect(`/admin/codes?error=${encodeURIComponent(message)}`);
@@ -22,6 +23,9 @@ export async function createDropinCode(formData: FormData) {
   // every code has had until now.
   const newPlayersOnly = formData.get("newPlayersOnly") !== null;
   const count = Number(formData.get("count") ?? 1);
+  // Stored the way the registration form's address is compared, so a code
+  // issued to "Jay@Example.com" still opens for jay@example.com.
+  const issuedTo = normalizeEmail(String(formData.get("issuedToEmail") ?? "")) || null;
 
   if (!/^[A-Z0-9-]{3,32}$/.test(code))
     fail("Codes are 3–32 characters: letters, numbers and dashes.");
@@ -33,13 +37,15 @@ export async function createDropinCode(formData: FormData) {
   // One code is checked before it is written; a batch's suffixes are random
   // enough that a clash is left to the unique index, which one retry clears.
   if (count === 1 && (await findDropinCode(code))) fail(`${code} already exists.`);
+  if (issuedTo && !issuedTo.includes("@")) fail("Only for: that is not an email address.");
+  if (issuedTo && count > 1) fail("A code for one person is one code, not a batch.");
 
   for (const c of batchCodes(code, count)) {
     await exec(
       `INSERT INTO dtl_dropin_codes
-         (code, freeNights, usesRemaining, totalUses, expiresAt, note, newPlayersOnly)
-       VALUES (?,?,?,?,?,?,?)`,
-      [c, freeNights, totalUses, totalUses, expiresAt, note, newPlayersOnly ? 1 : 0]
+         (code, freeNights, usesRemaining, totalUses, expiresAt, note, newPlayersOnly, issuedToEmail)
+       VALUES (?,?,?,?,?,?,?,?)`,
+      [c, freeNights, totalUses, totalUses, expiresAt, note, newPlayersOnly ? 1 : 0, issuedTo]
     );
   }
   revalidatePath("/admin/codes");

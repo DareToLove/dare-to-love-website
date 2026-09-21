@@ -30,6 +30,7 @@ import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
 import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { registrationBlock } from "@/lib/sanctions";
 import { sanctionsForEmail } from "@/lib/queries/sanctions";
+import { looksLikeBotSubmission } from "@/lib/form-spam";
 
 /**
  * Asking for a lesson.
@@ -57,6 +58,8 @@ export async function submitLessonRequest(
     phone: field("phone"),
     notes: field("notes"),
   };
+
+  if (looksLikeBotSubmission(`${values.firstName} ${values.lastName}`, [values.notes])) redirect("/lessons?sent=1");
 
   const problems = validateLessonRequest(values);
   if (problems.length > 0) return { problems, values };

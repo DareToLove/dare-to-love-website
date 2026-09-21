@@ -31,11 +31,13 @@ export default async function RegistrationsPage({
     remaining?: string;
     promo?: string;
     name?: string;
+    adjusted?: string;
+    adjustmentError?: string;
   }>;
 }) {
   const {
     q: search, status, session, from, to, sort, waiver, bracket, city, region, country,
-    consent, remaining, promo, name: promoName,
+    consent, remaining, promo, name: promoName, adjusted, adjustmentError,
   } = await searchParams;
   const oldestFirst = sort === "oldest";
 
@@ -49,6 +51,9 @@ export default async function RegistrationsPage({
                     r.email, r.phone, r.amountCents AS amount_cents, r.status,
                     r.paymentMethod AS payment_method, r.etransferRef AS etransfer_ref,
                     r.createdAt AS created_at,
+                    r.deletedAt AS deleted_at, r.refundedAt AS refunded_at,
+                    DATE_FORMAT(r.refundGivenOn, '%Y-%m-%d') AS refund_given_on,
+                    r.refundAmountCents AS refund_amount_cents, r.refundReference AS refund_reference,
                     r.waiverAcceptedAt AS waiver_accepted_at,
                     r.city, r.region, r.country,
                     l.name AS location_name, po.label AS package_label
@@ -56,12 +61,13 @@ export default async function RegistrationsPage({
                JOIN dtl_sessions s ON s.id = r.sessionId
                JOIN dtl_locations l ON l.id = s.locationId
                JOIN dtl_price_options po ON po.id = r.priceOptionId
-              WHERE 1 = 1`;
+              WHERE r.deletedAt IS ${status === "deleted" ? "NOT " : ""}NULL`;
   const params: unknown[] = [];
   if (status && ["pending_payment", "paid", "cancelled"].includes(status)) {
     sql += ` AND r.status = ?`;
     params.push(status);
   }
+  if (status === "refunded") sql += ` AND r.refundedAt IS NOT NULL`;
   if (session) {
     sql += ` AND r.sessionId = ?`;
     params.push(session);
@@ -120,6 +126,11 @@ export default async function RegistrationsPage({
     payment_method: string;
     etransfer_ref: string | null;
     created_at: string;
+    deleted_at: string | null;
+    refunded_at: string | null;
+    refund_given_on: string | null;
+    refund_amount_cents: number | null;
+    refund_reference: string | null;
     waiver_accepted_at: string | null;
     location_name: string;
     package_label: string;
@@ -198,6 +209,14 @@ export default async function RegistrationsPage({
         </p>
       )}
 
+      {adjustmentError && <p role="alert" className="border-2 border-brand text-brand p-4 mb-6 text-lg">{adjustmentError}</p>}
+      {adjusted && ["delete", "undelete", "refund"].includes(adjusted) && (
+        <p role="status" className="border-2 border-ink bg-court p-4 mb-6 text-lg">
+          {adjusted === "delete" ? "Registration deleted. Use the Deleted filter to recover it. No money was refunded."
+            : adjusted === "undelete" ? "Entry recovered as Cancelled. No spot has been reserved."
+            : "Refund recorded and booking cancelled. This records money already returned; it does not send a payment."}
+        </p>
+      )}
       {promo === "ok" && (
         <p role="status" className="border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
           Code applied to {promoName}. If it covered the whole amount, they are marked paid and
@@ -219,6 +238,8 @@ export default async function RegistrationsPage({
           <option value="pending_payment">Pending payment</option>
           <option value="paid">Paid</option>
           <option value="cancelled">Cancelled</option>
+          <option value="refunded">Refund given</option>
+          <option value="deleted">Deleted</option>
         </select>
         <select name="session" defaultValue={session ?? ""}
           className="min-h-12 border-2 border-ink px-3 text-lg">
@@ -325,7 +346,13 @@ export default async function RegistrationsPage({
                   {r.status === "pending_payment" && (
                     <span className="text-amber-700 font-bold">Pending ({r.payment_method})</span>
                   )}
-                  {r.status === "cancelled" && <span className="text-ink/50">Cancelled</span>}
+                  {r.status === "cancelled" && <span className="text-ink/50">{r.deleted_at ? "Deleted" : "Cancelled"}</span>}
+                  {r.refunded_at && (
+                    <span className="block text-base font-bold">
+                      Refund given: ${((r.refund_amount_cents ?? 0) / 100).toFixed(2)}
+                      <span className="block font-normal">{r.refund_given_on} · {r.refund_reference}</span>
+                    </span>
+                  )}
                 </td>
                 <td className="px-2 py-3">
                   {r.etransfer_ref ? (
@@ -352,6 +379,7 @@ export default async function RegistrationsPage({
                 <td className="px-2 py-3">
                   <RowActions registrationId={r.id} status={r.status}
                     paymentMethod={r.payment_method}
+                    amountCents={r.amount_cents} deleted={Boolean(r.deleted_at)} refunded={Boolean(r.refunded_at)}
                     waiverOnFile={Boolean(r.waiver_accepted_at)}
                     name={`${r.first_name} ${r.last_name}`} />
                 </td>
