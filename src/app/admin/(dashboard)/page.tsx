@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { getRosterForDate } from "@/lib/queries/roster";
 import { Icon } from "@/components/Icon";
 import { todayToronto, formatDateLong } from "@/lib/dates";
+import { priceKindLabel } from "@/lib/pricing";
 import { PrintButton } from "@/components/PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,12 @@ export default async function AdminTodayPage({
         {rosters.map((r) => (
           <section key={r.sessionId} className="border-2 border-ink">
             <header className="bg-ink text-white px-4 py-3 flex flex-wrap justify-between gap-2">
-              <h3 className="font-display text-xl uppercase">{r.locationName}</h3>
+              <h3 className="font-display text-xl uppercase">
+                {r.locationName}
+                {/* One venue hosts pickleball on Tuesday and basketball on
+                    Thursday, so the sport belongs beside the name. */}
+                <span className="block text-base font-nav normal-case">{r.programName}</span>
+              </h3>
               <p className="text-lg">
                 {r.timeLabel} · <strong>{r.players.length} / {r.capacity}</strong>
               </p>
@@ -78,6 +84,7 @@ export default async function AdminTodayPage({
                 <thead>
                   <tr className="text-left border-t-2 border-ink">
                     <th className="px-4 py-2">Player</th>
+                    <th className="px-4 py-2">Booked</th>
                     <th className="px-4 py-2">Skill</th>
                     <th className="px-4 py-2">Age</th>
                     <th className="px-4 py-2">Paid</th>
@@ -95,6 +102,7 @@ export default async function AdminTodayPage({
                           <span className="block text-sm font-normal">sub for {p.subFor}</span>
                         )}
                       </td>
+                      <td className="px-4 py-2">{priceKindLabel(p.purchase)}</td>
                       <td className="px-4 py-2">{p.skill}</td>
                       <td className="px-4 py-2">{p.ageBracket}</td>
                       <td className="px-4 py-2">
@@ -120,7 +128,7 @@ export default async function AdminTodayPage({
                         nothing is printed - never "none". */}
                     {(p.allergies || p.medicalNotes) && (
                       <tr className={p.status !== "paid" ? "bg-amber-50" : ""}>
-                        <td colSpan={6} className="px-4 pb-3 -mt-1">
+                        <td colSpan={7} className="px-4 pb-3 -mt-1">
                           <div className="border-l-4 border-brand pl-3 text-base space-y-1">
                             {p.allergies && (
                               <p>

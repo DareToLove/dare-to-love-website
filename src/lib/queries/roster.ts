@@ -1,7 +1,7 @@
 import "server-only";
 import { q, one } from "@/lib/db/mysql";
 import { formatTime } from "@/lib/queries/locations";
-import type { PaymentMethod, RegistrationStatus } from "@/lib/db/types";
+import type { PaymentMethod, PriceKind, RegistrationStatus } from "@/lib/db/types";
 import { formatEmergencyContact } from "@/lib/emergency-contact";
 import { activeSub, subIsFilled, type NightSub } from "@/lib/night-sub";
 import { bracketFromDob } from "@/lib/dob";
@@ -39,6 +39,13 @@ export interface RosterPlayer {
    * turn up either.
    */
   subFor: string | null;
+  /**
+   * Which package this seat was sold under. On the night it answers the
+   * question staff ask at the door - is this one a drop-in or somebody paid up
+   * for the season - and it is already the fact that decides whether the
+   * booking covers this date at all (see the filter below).
+   */
+  purchase: PriceKind;
 }
 
 export interface LocationRoster {
@@ -49,6 +56,8 @@ export interface LocationRoster {
   coachNames: string[];
   capacity: number;
   players: RosterPlayer[];
+  /** Pickleball, Basketball, and so on: one venue can host either. */
+  programName: string;
 }
 
 /** One playable night, with the times it actually runs at. */
@@ -61,6 +70,7 @@ interface DateRow {
   capacity: number | null;
   loc_name: string;
   loc_default_capacity: number;
+  program_name: string;
 }
 
 // A night can be moved on its own, so its own times win over the weekly ones.
@@ -68,11 +78,13 @@ const DATE_COLS = `CAST(d.id AS CHAR) AS id, CAST(d.sessionId AS CHAR) AS sessio
   d.playDate AS play_date,
   COALESCE(d.startTime, s.startTime) AS start_time,
   COALESCE(d.endTime, s.endTime) AS end_time,
-  s.capacity, l.name AS loc_name, l.defaultCapacity AS loc_default_capacity`;
+  s.capacity, l.name AS loc_name, l.defaultCapacity AS loc_default_capacity,
+  pr.name AS program_name`;
 
 const DATE_FROM = `FROM dtl_session_dates d
   JOIN dtl_sessions s ON s.id = d.sessionId
-  JOIN dtl_locations l ON l.id = s.locationId`;
+  JOIN dtl_locations l ON l.id = s.locationId
+  JOIN dtl_programs pr ON pr.id = s.programId`;
 
 /**
  * Who is expected on one specific night: drop-ins who picked it, plus
@@ -169,6 +181,8 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
           allergies: sub.allergies,
           medicalNotes: sub.medical_notes,
           subFor: bought,
+          // The seat's package, not the sub's: the sub bought nothing.
+          purchase: r.kind as PriceKind,
         };
       }
       return {
@@ -188,6 +202,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
         allergies: r.allergies,
         medicalNotes: r.medical_notes,
         subFor: null,
+        purchase: r.kind as PriceKind,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -202,6 +217,7 @@ function toRoster(date: DateRow, players: RosterPlayer[], coachNames: string[]):
     coachNames,
     capacity: date.capacity ?? date.loc_default_capacity,
     players,
+    programName: date.program_name,
   };
 }
 

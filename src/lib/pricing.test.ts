@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { bookingUnitLabel, computeAmountCents, isPriceOptionOnSale } from "./pricing";
+import { bookingUnitLabel, computeAmountCents, isPriceOptionOnSale, priceKindLabel } from "./pricing";
+
+describe("priceKindLabel", () => {
+  it("names each package the way staff say it", () => {
+    expect(priceKindLabel("dropin")).toBe("Drop-in");
+    expect(priceKindLabel("season")).toBe("Full season");
+    expect(priceKindLabel("session")).toBe("Sessions");
+  });
+});
 
 describe("computeAmountCents", () => {
   it("season/session ignore date count", () => {

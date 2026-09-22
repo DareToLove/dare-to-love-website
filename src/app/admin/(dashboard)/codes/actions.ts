@@ -60,6 +60,22 @@ export async function setDropinCodeActive(formData: FormData) {
   revalidatePath("/admin/codes");
 }
 
+/**
+ * Moves a code's expiry, or clears it.
+ *
+ * Extending is the point: a pass sold for "up to 12 nights before December 18"
+ * gets pushed out when the club loses nights to gym repairs, and re-issuing the
+ * code would strand the uses already spent against the old one.
+ */
+export async function setDropinCodeExpiry(formData: FormData) {
+  await requireRole("admin");
+  const id = String(formData.get("codeId"));
+  const raw = String(formData.get("expiresAt") ?? "").trim();
+  if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) fail("Enter an expiry date, or leave it empty.");
+  await exec(`UPDATE dtl_dropin_codes SET expiresAt = ? WHERE id = ?`, [raw || null, id]);
+  revalidatePath("/admin/codes");
+}
+
 /** Tops a code back up without changing what it's worth. */
 export async function addDropinCodeUses(formData: FormData) {
   await requireRole("admin");

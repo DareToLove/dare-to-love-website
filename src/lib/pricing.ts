@@ -21,6 +21,11 @@ export function bookingUnitLabel(programSlug: string): "night" | "day" {
   return programSlug === "summer-camp" ? "day" : "night";
 }
 
+/** What a player bought, in the words staff use on a roster. */
+export function priceKindLabel(kind: PriceKind): string {
+  return kind === "dropin" ? "Drop-in" : kind === "season" ? "Full season" : "Sessions";
+}
+
 /**
  * `freeNights` comes from a redeemed drop-in code and only ever reduces the
  * night count - a code worth more nights than were picked leaves a $0 booking,

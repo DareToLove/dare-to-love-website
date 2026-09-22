@@ -1,6 +1,6 @@
 import { listDropinCodes } from "@/lib/queries/dropin-codes";
 import { todayToronto } from "@/lib/dates";
-import { addDropinCodeUses, createDropinCode, setDropinCodeActive } from "./actions";
+import { addDropinCodeUses, createDropinCode, setDropinCodeActive, setDropinCodeExpiry } from "./actions";
 import { CopyButton } from "@/components/CopyButton";
 
 export const dynamic = "force-dynamic";
@@ -8,10 +8,19 @@ export const dynamic = "force-dynamic";
 export default async function CodesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; made?: string; stem?: string }>;
+  searchParams: Promise<{ error?: string; made?: string; stem?: string; q?: string }>;
 }) {
-  const { error, made, stem } = await searchParams;
-  const codes = await listDropinCodes();
+  const { error, made, stem, q: search } = await searchParams;
+  const needle = (search ?? "").trim().toLowerCase();
+  // Same three fields the promo search matches, plus the address a code was
+  // issued to - which is how a pass handed to one player is found again.
+  const codes = (await listDropinCodes()).filter(
+    (c) =>
+      !needle ||
+      c.code.toLowerCase().includes(needle) ||
+      (c.note ?? "").toLowerCase().includes(needle) ||
+      (c.issued_to_email ?? "").toLowerCase().includes(needle)
+  );
   const today = todayToronto();
 
   const inputCls = "w-full min-h-12 border-2 border-ink px-3 text-lg";
@@ -97,6 +106,14 @@ export default async function CodesPage({
       </form>
 
       <h2 className="font-display text-2xl uppercase mb-4">All codes ({codes.length})</h2>
+      <form method="get" className="flex flex-wrap gap-3 mb-4">
+        <input name="q" defaultValue={search ?? ""} placeholder="Search code, note or email"
+          aria-label="Search drop-in codes"
+          className="min-h-12 border-2 border-ink px-3 text-lg flex-1 min-w-60" />
+        <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+          Search
+        </button>
+      </form>
       <ul className="space-y-4">
         {codes.map((c) => {
           const expired = Boolean(c.expires_at && c.expires_at < today);
@@ -151,11 +168,27 @@ export default async function CodesPage({
                     Add
                   </button>
                 </form>
+                <form action={setDropinCodeExpiry} className="flex items-end gap-2">
+                  <input type="hidden" name="codeId" value={c.id} />
+                  <div>
+                    <label className="block font-bold" htmlFor={`exp-${c.id}`}>Expires</label>
+                    <input id={`exp-${c.id}`} name="expiresAt" type="date" defaultValue={c.expires_at ?? ""}
+                      className="min-h-12 border-2 border-ink px-2 text-lg" />
+                  </div>
+                  <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">
+                    Save date
+                  </button>
+                </form>
               </div>
+              <p className="mt-1 text-base text-ink/70">
+                Leave the date empty and save to let this code run with no expiry.
+              </p>
             </li>
           );
         })}
-        {codes.length === 0 && <li className="text-lg">No codes yet.</li>}
+        {codes.length === 0 && (
+          <li className="text-lg">{needle ? "No code matches." : "No codes yet."}</li>
+        )}
       </ul>
     </div>
   );

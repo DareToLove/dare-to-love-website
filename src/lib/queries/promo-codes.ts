@@ -164,6 +164,11 @@ export async function createPromoCode(input: {
 }
 
 /** Staff kill switch. Existing redemptions are untouched. */
+/** Moves a promo's expiry, or clears it when `expiresAt` is null. */
+export async function setPromoExpiry(promoId: string, expiresAt: string | null): Promise<void> {
+  await exec(`UPDATE dtl_promo_codes SET expiresAt = ? WHERE id = ?`, [expiresAt, promoId]);
+}
+
 export async function setPromoActive(promoId: string, active: boolean): Promise<void> {
   await exec(`UPDATE dtl_promo_codes SET active = ? WHERE id = ?`, [active ? 1 : 0, promoId]);
 }

@@ -2,7 +2,7 @@ import { q } from "@/lib/db/mysql";
 import { listPromoCodes } from "@/lib/queries/promo-codes";
 import { describePromo } from "@/lib/promo-code";
 import { todayToronto } from "@/lib/dates";
-import { createPromo, togglePromo } from "./actions";
+import { createPromo, togglePromo, updatePromoExpiry } from "./actions";
 import { CopyButton } from "@/components/CopyButton";
 
 export const dynamic = "force-dynamic";
@@ -159,7 +159,21 @@ export default async function PromosPage({
                       <span className="block text-base text-ink/60">{p.redemptions} used</span>
                     </td>
                     <td className="py-2">
-                      {p.expires_at ?? " - "}
+                      {/* Editable in place: extending a code people already
+                          hold beats issuing a second one, which would split
+                          the record of who was covered. Empty means no expiry. */}
+                      <form action={updatePromoExpiry} className="flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="promoId" value={p.id} />
+                        <label className="sr-only" htmlFor={`exp-${p.id}`}>
+                          Expiry date for {p.code}
+                        </label>
+                        <input id={`exp-${p.id}`} name="expiresAt" type="date"
+                          defaultValue={p.expires_at ?? ""}
+                          className="min-h-12 border-2 border-ink px-2 text-lg" />
+                        <button className="min-h-12 px-3 border-2 border-ink font-bold hover:bg-court">
+                          Save
+                        </button>
+                      </form>
                       {expired && <span className="block text-base text-brand">Expired</span>}
                       {spent && !expired && (
                         <span className="block text-base text-brand">Fully used</span>

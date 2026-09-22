@@ -10,6 +10,7 @@ import {
   type DateAttendees,
 } from "@/app/admin/(dashboard)/calendar/actions";
 import type { SessionDateStatus } from "@/lib/db/types";
+import { priceKindLabel } from "@/lib/pricing";
 
 export interface CalendarEvent {
   sessionDateId: string;
@@ -150,6 +151,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                 <thead>
                   <tr>
                     <th className="border border-ink bg-ink text-white p-2 text-left">Player</th>
+                    <th className="border border-ink bg-ink text-white p-2 text-left">Booked</th>
                     <th className="border border-ink bg-ink text-white p-2 text-left">Skill</th>
                     <th className="border border-ink bg-ink text-white p-2 text-left">Paid</th>
                     <th className="border border-ink bg-ink text-white p-2 text-left">Phone</th>
@@ -165,6 +167,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                             <span className="block text-sm">sub for {p.subFor}</span>
                           )}
                         </td>
+                        <td className="border border-ink p-2">{priceKindLabel(p.purchase)}</td>
                         <td className="border border-ink p-2">{p.skill}</td>
                         <td className="border border-ink p-2">
                           {p.status === "paid" ? "Paid" : `Pending (${p.method})`}
@@ -177,7 +180,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                           not "none". */}
                       {(p.allergies || p.medicalNotes) && (
                         <tr>
-                          <td colSpan={4} className="border border-ink p-2">
+                          <td colSpan={5} className="border border-ink p-2">
                             <div className="border-l-4 border-brand pl-3 space-y-1">
                               {p.allergies && (
                                 <p>

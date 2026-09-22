@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { MAX_BATCH, batchCodes, normalizeCode } from "@/lib/dropin-code";
-import { createPromoCode, setPromoActive } from "@/lib/queries/promo-codes";
+import { createPromoCode, setPromoActive, setPromoExpiry } from "@/lib/queries/promo-codes";
 
 function fail(message: string): never {
   redirect(`/admin/promos?error=${encodeURIComponent(message)}`);
@@ -54,6 +54,21 @@ export async function createPromo(formData: FormData) {
 
   revalidatePath("/admin/promos");
   redirect(count > 1 ? `/admin/promos?made=${count}&stem=${encodeURIComponent(code)}` : "/admin/promos");
+}
+
+/**
+ * Moves a promo's expiry, or clears it.
+ *
+ * Extending beats re-issuing: a code already handed to a group keeps working,
+ * and the uses spent against it stay on the same row, so the count of who was
+ * covered does not split across two codes.
+ */
+export async function updatePromoExpiry(formData: FormData) {
+  await requireRole("admin");
+  const raw = String(formData.get("expiresAt") ?? "").trim();
+  if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) fail("Enter an expiry date, or leave it empty.");
+  await setPromoExpiry(String(formData.get("promoId")), raw || null);
+  revalidatePath("/admin/promos");
 }
 
 export async function togglePromo(formData: FormData) {
