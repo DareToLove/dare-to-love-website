@@ -1,4 +1,6 @@
 import { PageHero } from "@/components/PageHero";
+import { TURNSTILE_ERROR } from "@/lib/turnstile";
+import { Turnstile } from "@/components/Turnstile";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Button } from "@/components/Button";
 import { CoachProfileFields } from "@/components/CoachProfileFields";
@@ -60,6 +62,11 @@ export default async function CoachApplyPage({
                 Please give your name, a valid email, and a short bio.
               </p>
             )}
+            {error === "check" && (
+              <p role="alert" className="mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
+                {TURNSTILE_ERROR}
+              </p>
+            )}
             {error === "busy" && (
               <p role="alert" className="mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
                 Too many submissions from this connection just now. Try again in a few minutes.
@@ -83,6 +90,7 @@ export default async function CoachApplyPage({
               <div className="hidden" aria-hidden="true">
                 <label htmlFor="company_url">Company website</label>
                 <input id="company_url" name="company_url" tabIndex={-1} autoComplete="off" />
+                <Turnstile />
               </div>
               <div>
                 <label htmlFor="photoUrl" className={labelCls}>

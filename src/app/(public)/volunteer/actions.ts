@@ -1,5 +1,7 @@
 "use server";
 
+import { TURNSTILE_ERROR, verifyHuman } from "@/lib/turnstile";
+
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { headers } from "next/headers";
@@ -43,6 +45,9 @@ export async function submitVolunteerApplication(formData: FormData) {
   // visible fields, so this is the check that actually stops them.
   if (looksLikeBotSubmission(input.name, [input.availability, input.experience]))
     redirect("/volunteer?submitted=1#signup");
+
+  // Real browser, real person: see src/lib/turnstile.ts.
+  if (!(await verifyHuman(formData, clientIp(await headers())))) { fail(TURNSTILE_ERROR); }
 
   const problem = validateVolunteerApplication(input);
   if (problem) fail(problem);

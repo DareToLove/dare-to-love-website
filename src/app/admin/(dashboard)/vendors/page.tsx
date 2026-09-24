@@ -40,7 +40,7 @@ export default async function VendorsAdminPage({
       </h2>
       <ul className="space-y-4 mb-10">
         {pending.map((v) => (
-          <li key={v.id} className="border-2 border-ink p-4">
+          <li key={v.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
             <p className="text-lg">
               <strong>{v.business_name}</strong>
               {v.contact_name && <> · {v.contact_name}</>}
@@ -65,14 +65,14 @@ export default async function VendorsAdminPage({
             </p>
             {v.description && <p className="text-base mt-2">{v.description}</p>}
             <div className="mt-3 flex gap-2">
-              <form action={setVendorStatus}>
+              <form action={setVendorStatus} className="reveal-actions">
                 <input type="hidden" name="vendorId" value={v.id} />
                 <input type="hidden" name="status" value="approved" />
                 <button className="min-h-10 px-3 border-2 border-go text-go font-bold hover:bg-go hover:text-white">
                   Approve
                 </button>
               </form>
-              <form action={setVendorStatus}>
+              <form action={setVendorStatus} className="reveal-actions">
                 <input type="hidden" name="vendorId" value={v.id} />
                 <input type="hidden" name="status" value="rejected" />
                 <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
@@ -100,7 +100,7 @@ export default async function VendorsAdminPage({
       </p>
       <ul className="space-y-2 mb-10">
         {vendors.map((v) => (
-          <li key={v.id} className="border-2 border-ink p-3 text-lg">
+          <li key={v.id} tabIndex={0} className="reveal-row border-2 border-ink p-3 text-lg">
             <div className="flex flex-wrap justify-between gap-2">
               <span>
                 <strong>{v.business_name}</strong> · {v.contact_email}
@@ -117,7 +117,7 @@ export default async function VendorsAdminPage({
             {/* An application in the queue above is approved or declined there;
                 this is the switch for a partner already on the books. */}
             {v.status !== "pending" && (
-              <form action={setVendorStatus} className="mt-2">
+              <form action={setVendorStatus} className="reveal-actions mt-2">
                 <input type="hidden" name="vendorId" value={v.id} />
                 <input
                   type="hidden"
@@ -137,7 +137,7 @@ export default async function VendorsAdminPage({
       <h2 className="font-bold text-2xl mb-3">Posts</h2>
       <ul className="space-y-4">
         {posts.map((p) => (
-          <li key={p.id} className="border-2 border-ink p-4">
+          <li key={p.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
             <p className="text-lg">
               <strong>{p.title}</strong> ({p.business_name})
               <span className={`ml-2 font-bold ${
@@ -151,7 +151,7 @@ export default async function VendorsAdminPage({
             {p.link_url && <p className="text-base mt-1 text-ink/70">{p.link_url}</p>}
             <div className="mt-3 flex gap-2">
               {p.status !== "approved" && (
-                <form action={setPostStatus}>
+                <form action={setPostStatus} className="reveal-actions">
                   <input type="hidden" name="postId" value={p.id} />
                   <input type="hidden" name="status" value="approved" />
                   <button className="min-h-10 px-3 border-2 border-go text-go font-bold hover:bg-go hover:text-white">
@@ -160,7 +160,7 @@ export default async function VendorsAdminPage({
                 </form>
               )}
               {p.status !== "archived" && (
-                <form action={setPostStatus}>
+                <form action={setPostStatus} className="reveal-actions">
                   <input type="hidden" name="postId" value={p.id} />
                   <input type="hidden" name="status" value="archived" />
                   <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Turnstile } from "@/components/Turnstile";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
@@ -184,6 +185,7 @@ export default async function PartnerJoinPage({
               aria-hidden="true"
               className="hidden"
             />
+              <Turnstile />
 
             <Button type="submit" size="lg" className="w-full sm:w-auto">
               Send application

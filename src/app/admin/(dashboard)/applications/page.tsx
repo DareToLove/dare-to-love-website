@@ -97,7 +97,7 @@ export default async function UnfinishedApplicationsPage({
           const filled = DRAFT_FIELD_ORDER.filter((f) => draft[FIELD_KEYS[f]]);
 
           return (
-            <li key={draft.id} className="border-2 border-ink p-4">
+            <li key={draft.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
               <div className="flex flex-wrap justify-between gap-2">
                 <strong className="text-lg">
                   {draft.business_name ?? <span className="text-ink/60">No business name yet</span>}
@@ -120,7 +120,7 @@ export default async function UnfinishedApplicationsPage({
                 ))}
               </dl>
 
-              <form action={discardDraft} className="mt-3">
+              <form action={discardDraft} className="reveal-actions mt-3">
                 <input type="hidden" name="draftId" value={draft.id} />
                 <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
                   Delete

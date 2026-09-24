@@ -147,7 +147,7 @@ export default async function PromosPage({
                 const expired = Boolean(p.expires_at && p.expires_at < today);
                 const spent = p.uses_remaining < 1;
                 return (
-                  <tr key={p.id} className="border-b border-ink/15 align-top">
+                  <tr key={p.id} tabIndex={0} className="reveal-row border-b border-ink/15 align-top">
                     <td className="py-2">
                       <strong>{p.code}</strong>
                       <CopyButton value={p.code} label="Copy code" className="mt-2" />
@@ -188,7 +188,7 @@ export default async function PromosPage({
                       )}
                     </td>
                     <td className="py-2">
-                      <form action={togglePromo}>
+                      <form action={togglePromo} className="reveal-actions">
                         <input type="hidden" name="promoId" value={p.id} />
                         <input type="hidden" name="active" value={p.active ? "0" : "1"} />
                         <button type="submit"

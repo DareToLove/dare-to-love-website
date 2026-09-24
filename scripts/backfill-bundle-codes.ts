@@ -23,13 +23,14 @@ async function main() {
   const { getRegistrationById, sendRegistrationEmails } = await import(
     "../src/lib/queries/registrations"
   );
-  const { todayToronto } = await import("../src/lib/dates");
+  const { torontoDateOf } = await import("../src/lib/dates");
 
   const send = process.argv.includes("--send");
-  const today = todayToronto();
 
-  const rows = await q<{ id: string; email: string; name: string; kind: "season" | "session" | "dropin" }>(
-    `SELECT CAST(r.id AS CHAR) AS id, r.email, CONCAT(r.firstName, ' ', r.lastName) AS name, po.kind
+  const rows = await q<{
+    id: string; email: string; name: string; kind: "season" | "session" | "dropin"; created_at: string;
+  }>(
+    `SELECT CAST(r.id AS CHAR) AS id, r.email, r.createdAt AS created_at, CONCAT(r.firstName, ' ', r.lastName) AS name, po.kind
        FROM dtl_registrations r
        JOIN dtl_price_options po ON po.id = r.priceOptionId
        JOIN dtl_code_promotions cp ON cp.triggerKind = po.kind AND cp.active = 1
@@ -43,7 +44,16 @@ async function main() {
 
   for (const row of rows) {
     const minted = send
-      ? await grantPromoCodes({ registrationId: row.id, email: row.email, purchasedKind: row.kind, today })
+      ? await grantPromoCodes({
+          registrationId: row.id,
+          email: row.email,
+          purchasedKind: row.kind,
+          // The day they bought, not today: they earned the codes while the
+          // promotion ran, and a backfill run after it ends must still honour
+          // that. Found 2026-09-24, when this ran the day after endsAt and
+          // minted nothing.
+          today: torontoDateOf(row.created_at) ?? "",
+        })
       : [];
     let mailed = "";
     if (send && minted.length) {

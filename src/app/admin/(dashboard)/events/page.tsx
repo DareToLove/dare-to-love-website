@@ -119,7 +119,7 @@ export default async function AdminEventsPage({
             const state = eventState(event, today);
             const time = eventTimeLabel(event.start_time, event.end_time);
             return (
-              <li key={event.id} className="border-2 border-ink p-4">
+              <li key={event.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xl font-bold">{event.title}</p>
                   <span className="text-lg font-bold">
@@ -133,14 +133,14 @@ export default async function AdminEventsPage({
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-4">
                   <a className="text-lg underline" href={`/admin/events?edit=${event.id}`}>Edit</a>
-                  <form action={toggleEventCancelled}>
+                  <form action={toggleEventCancelled} className="reveal-actions">
                     <input type="hidden" name="eventId" value={event.id} />
                     <input type="hidden" name="cancel" value={event.cancelled_at ? "0" : "1"} />
                     <button type="submit" className="text-lg underline">
                       {event.cancelled_at ? "Un-cancel" : "Cancel this event"}
                     </button>
                   </form>
-                  <form action={removeClubEvent}>
+                  <form action={removeClubEvent} className="reveal-actions">
                     <input type="hidden" name="eventId" value={event.id} />
                     <button type="submit" className="text-lg underline text-brand">
                       Delete

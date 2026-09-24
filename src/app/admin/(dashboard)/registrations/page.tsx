@@ -254,51 +254,60 @@ export default async function RegistrationsPage({
             </option>
           ))}
         </select>
-        <div>
-          <label className="block font-bold text-base mb-1" htmlFor="from">Registered from</label>
-          <input type="date" id="from" name="from" defaultValue={from ?? ""}
+        {/* Rarely used filters fold away, and open by themselves when one of
+            them is in use so a filtered list never hides why it is short. */}
+        <details className="w-full order-last" open={Boolean(from || to || waiver || bracket || region || country || city)}>
+          <summary className="min-h-12 cursor-pointer content-center text-lg font-bold underline underline-offset-4">
+            More filters
+          </summary>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+          <div>
+            <label className="block font-bold text-base mb-1" htmlFor="from">Registered from</label>
+            <input type="date" id="from" name="from" defaultValue={from ?? ""}
+              className="min-h-12 border-2 border-ink px-3 text-lg" />
+          </div>
+          <div>
+            <label className="block font-bold text-base mb-1" htmlFor="to">Registered to</label>
+            <input type="date" id="to" name="to" defaultValue={to ?? ""}
+              className="min-h-12 border-2 border-ink px-3 text-lg" />
+          </div>
+          <select name="waiver" defaultValue={waiver ?? ""}
+            className="min-h-12 border-2 border-ink px-3 text-lg">
+            <option value="">Waiver: any</option>
+            <option value="missing">Waiver: not on file</option>
+          </select>
+          {/* The segments Lillian asked for. They filter the list and ride
+              through to the CSV, so a download is whatever is on screen. */}
+          <select name="bracket" defaultValue={bracket ?? ""}
+            className="min-h-12 border-2 border-ink px-3 text-lg">
+            <option value="">Age: any</option>
+            {AGE_BRACKETS.map((b) => (
+              <option key={b.value} value={b.value}>Age: {b.label}</option>
+            ))}
+          </select>
+          <select name="region" defaultValue={region ?? ""}
+            className="min-h-12 border-2 border-ink px-3 text-lg">
+            <option value="">Any province</option>
+            {CANADIAN_REGIONS.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <select name="country" defaultValue={country ?? ""}
+            className="min-h-12 border-2 border-ink px-3 text-lg">
+            <option value="">Any country</option>
+            {COUNTRIES.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          <input name="city" defaultValue={city ?? ""} placeholder="City"
+            aria-label="City"
             className="min-h-12 border-2 border-ink px-3 text-lg" />
-        </div>
-        <div>
-          <label className="block font-bold text-base mb-1" htmlFor="to">Registered to</label>
-          <input type="date" id="to" name="to" defaultValue={to ?? ""}
-            className="min-h-12 border-2 border-ink px-3 text-lg" />
-        </div>
-        <select name="waiver" defaultValue={waiver ?? ""}
-          className="min-h-12 border-2 border-ink px-3 text-lg">
-          <option value="">Waiver: any</option>
-          <option value="missing">Waiver: not on file</option>
-        </select>
-        {/* The segments Lillian asked for. They filter the list and ride
-            through to the CSV, so a download is whatever is on screen. */}
-        <select name="bracket" defaultValue={bracket ?? ""}
-          className="min-h-12 border-2 border-ink px-3 text-lg">
-          <option value="">Age: any</option>
-          {AGE_BRACKETS.map((b) => (
-            <option key={b.value} value={b.value}>Age: {b.label}</option>
-          ))}
-        </select>
-        <select name="region" defaultValue={region ?? ""}
-          className="min-h-12 border-2 border-ink px-3 text-lg">
-          <option value="">Any province</option>
-          {CANADIAN_REGIONS.map((option) => (
-            <option key={option.code} value={option.code}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <select name="country" defaultValue={country ?? ""}
-          className="min-h-12 border-2 border-ink px-3 text-lg">
-          <option value="">Any country</option>
-          {COUNTRIES.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-        <input name="city" defaultValue={city ?? ""} placeholder="City"
-          aria-label="City"
-          className="min-h-12 border-2 border-ink px-3 text-lg" />
+          </div>
+        </details>
         <select name="sort" defaultValue={oldestFirst ? "oldest" : "newest"}
           className="min-h-12 border-2 border-ink px-3 text-lg">
           <option value="newest">Newest first</option>
@@ -308,15 +317,12 @@ export default async function RegistrationsPage({
       </form>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-lg min-w-200">
+        <table className="w-full text-lg">
           <thead>
             <tr className="text-left border-b-2 border-ink">
-              <th className="px-2 py-2">Name</th>
-              <th className="px-2 py-2">Registered</th>
-              <th className="px-2 py-2">Location</th>
-              <th className="px-2 py-2">Package</th>
-              <th className="px-2 py-2">Amount paid</th>
-              <th className="px-2 py-2">Status</th>
+              <th className="px-2 py-2">Person</th>
+              <th className="px-2 py-2">Booking</th>
+              <th className="px-2 py-2">Payment</th>
               <th className="px-2 py-2">Ref</th>
               <th className="px-2 py-2">Waiver</th>
               <th className="px-2 py-2">Actions</th>
@@ -324,19 +330,22 @@ export default async function RegistrationsPage({
           </thead>
           <tbody>
             {regs.map((r) => (
-              <tr key={r.id} className="border-b border-ink/15 align-top">
+              <tr key={r.id} tabIndex={0} className="reveal-row border-b border-ink/15 align-top hover:bg-court/40">
                 <td className="px-2 py-3">
                   <Link href={memberHref(r.email, `${r.first_name} ${r.last_name}`)}
                     className="font-bold underline underline-offset-4">
                     {r.first_name} {r.last_name}
                   </Link>
-                  <span className="block text-base text-ink/70">{r.email} · {r.phone}</span>
+                  <span className="block text-base text-ink/70 break-all">{r.email}</span>
+                  <span className="block text-base text-ink/70">{r.phone}</span>
+                  <span className="block text-base text-ink/70">
+                    {r.created_at ? formatTimestampToronto(r.created_at) : ""}
+                  </span>
                 </td>
-                <td className="px-2 py-3 whitespace-nowrap">
-                  {r.created_at ? formatTimestampToronto(r.created_at) : "-"}
+                <td className="px-2 py-3">
+                  <strong>{r.location_name}</strong>
+                  <span className="block text-base">{r.package_label}</span>
                 </td>
-                <td className="px-2 py-3">{r.location_name}</td>
-                <td className="px-2 py-3">{r.package_label}</td>
                 <td className="px-2 py-3 whitespace-nowrap">
                   {/* The package alone is never what anyone was charged, so the
                       row shows the with-tax total and how it was reached. */}
@@ -344,8 +353,7 @@ export default async function RegistrationsPage({
                   <span className="block text-base text-ink/70">
                     {priceBreakdownForMethod(r.amount_cents, r.payment_method).detail}
                   </span>
-                </td>
-                <td className="px-2 py-3">
+                  <span className="block mt-1">
                   {r.status === "paid" && <span className="text-go font-bold">Paid</span>}
                   {r.status === "pending_payment" && (
                     <span className="text-amber-700 font-bold">Pending ({r.payment_method})</span>
@@ -357,6 +365,7 @@ export default async function RegistrationsPage({
                       <span className="block font-normal">{r.refund_given_on} · {r.refund_reference}</span>
                     </span>
                   )}
+                  </span>
                 </td>
                 <td className="px-2 py-3">
                   {r.etransfer_ref ? (

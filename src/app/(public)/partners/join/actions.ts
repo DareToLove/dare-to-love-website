@@ -1,5 +1,7 @@
 "use server";
 
+import { TURNSTILE_ERROR, verifyHuman } from "@/lib/turnstile";
+
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { headers } from "next/headers";
@@ -54,6 +56,9 @@ export async function submitVendorApplication(formData: FormData) {
 
   if (looksLikeBotSubmission(input.contactName, [input.description, input.serviceArea]))
     redirect("/partners/join?submitted=1");
+
+  // Real browser, real person: see src/lib/turnstile.ts.
+  if (!(await verifyHuman(formData, clientIp(await headers())))) { fail(TURNSTILE_ERROR); }
 
   const problem = validateVendorApplication(input);
   if (problem) fail(problem);

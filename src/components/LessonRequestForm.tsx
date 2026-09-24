@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Turnstile } from "@/components/Turnstile";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/Button";
 import { submitLessonRequest } from "@/app/(public)/lessons/actions";
@@ -144,6 +145,7 @@ export function LessonRequestForm({
           className={textareaCls} />
       </div>
 
+      <Turnstile key={JSON.stringify(state)} />
       <SubmitButton />
     </form>
   );

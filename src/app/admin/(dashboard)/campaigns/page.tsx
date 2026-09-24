@@ -148,7 +148,8 @@ export default async function PromotionsPage({
           return (
             <li
               key={p.id}
-              className={`border-2 p-4 ${live ? "border-ink" : "border-ink/40 bg-court/40"}`}
+              tabIndex={0}
+              className={`reveal-row border-2 p-4 ${live ? "border-ink" : "border-ink/40 bg-court/40"}`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <strong className="text-xl">{p.name}</strong>
@@ -179,7 +180,7 @@ export default async function PromotionsPage({
                 redeemed
               </p>
 
-              <form action={togglePromotion} className="mt-3">
+              <form action={togglePromotion} className="reveal-actions mt-3">
                 <input type="hidden" name="promotionId" value={p.id} />
                 <input type="hidden" name="active" value={p.active ? "0" : "1"} />
                 <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">

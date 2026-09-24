@@ -1,5 +1,6 @@
 "use client";
 
+import { Turnstile } from "@/components/Turnstile";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
@@ -157,6 +158,7 @@ export function ContactForm() {
         aria-hidden="true"
         className="hidden"
       />
+      <Turnstile key={JSON.stringify(state)} />
 
       <SubmitButton />
       <p className="text-base text-muted">

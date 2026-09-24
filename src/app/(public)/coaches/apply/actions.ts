@@ -1,5 +1,7 @@
 "use server";
 
+import { verifyHuman } from "@/lib/turnstile";
+
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -24,6 +26,9 @@ export async function applyAsCoach(formData: FormData) {
   if (!profile.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(profile.email) || !profile.bio) {
     redirect("/coaches/apply?error=details");
   }
+
+  // Real browser, real person: see src/lib/turnstile.ts.
+  if (!(await verifyHuman(formData, clientIp(await headers())))) { redirect("/coaches/apply?error=check"); }
 
   const decision = await hitPublicFormRateLimit(clientIp(await headers()), profile.email);
   if (!decision.allowed) redirect("/coaches/apply?error=busy");

@@ -1,4 +1,6 @@
 import { PageHero } from "@/components/PageHero";
+import { TURNSTILE_ERROR } from "@/lib/turnstile";
+import { Turnstile } from "@/components/Turnstile";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { Button } from "@/components/Button";
 import { CLUB_SMS, pageMetadata } from "@/lib/seo";
@@ -69,6 +71,11 @@ export default async function FreeDropInPage({
                 to book, or get in touch if you think this is wrong.
               </p>
             )}
+            {error === "check" && (
+              <p role="alert" className="mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
+                {TURNSTILE_ERROR}
+              </p>
+            )}
             {error === "busy" && (
               <p role="alert" className="mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
                 Too many requests from this connection just now. Try again in a few minutes.
@@ -102,6 +109,7 @@ export default async function FreeDropInPage({
               <div className="hidden" aria-hidden="true">
                 <label htmlFor="company_url">Company website</label>
                 <input id="company_url" name="company_url" tabIndex={-1} autoComplete="off" />
+                <Turnstile />
               </div>
 
               <fieldset>

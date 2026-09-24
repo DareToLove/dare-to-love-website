@@ -1,5 +1,7 @@
 "use server";
 
+import { TURNSTILE_ERROR, verifyHuman } from "@/lib/turnstile";
+
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -60,6 +62,9 @@ export async function submitLessonRequest(
   };
 
   if (looksLikeBotSubmission(`${values.firstName} ${values.lastName}`, [values.notes])) redirect("/lessons?sent=1");
+
+  // Real browser, real person: see src/lib/turnstile.ts.
+  if (!(await verifyHuman(formData, clientIp(await headers())))) { return { problems: [TURNSTILE_ERROR], values }; }
 
   const problems = validateLessonRequest(values);
   if (problems.length > 0) return { problems, values };

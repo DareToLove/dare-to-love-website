@@ -194,3 +194,25 @@ textarea {
 [id^="field-"] {
   scroll-margin-top: calc(var(--header-h) + 1rem);
 }
+
+/* Admin lists: a row's buttons stay out of the way until the row is pointed at
+   (hover), tapped, or tabbed to. The row carries tabIndex=0, so a tap on a
+   phone focuses it and :focus-within keeps the buttons open while they are in
+   use. Written as "hide unless" so the element keeps whatever display (flex,
+   grid) its own classes give it once shown. */
+.reveal-row:not(:hover):not(:focus-within) .reveal-actions {
+  display: none;
+}
+.reveal-row {
+  cursor: pointer;
+}
+.reveal-row:focus-visible {
+  outline: 3px solid var(--brand-red);
+  outline-offset: 2px;
+}
+/* In a table the hidden cell keeps its width, or every hover would resize the
+   whole column. revert-layer hands display back to the element's own classes. */
+tr.reveal-row:not(:hover):not(:focus-within) .reveal-actions {
+  display: revert-layer;
+  visibility: hidden;
+}

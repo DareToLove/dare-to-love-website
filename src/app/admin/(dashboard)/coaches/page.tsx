@@ -85,18 +85,18 @@ export default async function CoachesPage({
           </p>
           <ul className="space-y-2">
             {reviews.map((r) => (
-              <li key={r.id} className="border-2 border-ink p-3 text-lg">
+              <li key={r.id} tabIndex={0} className="reveal-row border-2 border-ink p-3 text-lg">
                 <p>
                   <strong>{r.coach_name}</strong> · {r.rating}/5 · {r.author_name}{" "}
                   <span className="text-ink/70">{r.author_email} · {r.created_at}</span>
                 </p>
                 {r.body && <p className="mt-1 whitespace-pre-line">{r.body}</p>}
                 <span className="mt-2 flex gap-2">
-                  <form action={approveCoachReview}>
+                  <form action={approveCoachReview} className="reveal-actions">
                     <input type="hidden" name="id" value={r.id} />
                     <button className="min-h-10 px-3 border-2 border-ink bg-brand text-white font-bold">Approve</button>
                   </form>
-                  <form action={deleteCoachReview}>
+                  <form action={deleteCoachReview} className="reveal-actions">
                     <input type="hidden" name="id" value={r.id} />
                     <button className="min-h-10 px-3 border-2 border-brand text-brand font-bold hover:bg-brand hover:text-white">Delete</button>
                   </form>
@@ -110,7 +110,7 @@ export default async function CoachesPage({
       <h2 className="font-bold text-2xl mb-3">Coach list</h2>
       <ul className="space-y-2 mb-10 max-w-2xl">
         {coaches.map((c) => (
-          <li key={c.id} className="border-2 border-ink p-3 text-lg">
+          <li key={c.id} tabIndex={0} className="reveal-row border-2 border-ink p-3 text-lg">
            <div className="flex items-center justify-between gap-3">
             <span>
               <strong>{c.name}</strong>
@@ -129,7 +129,7 @@ export default async function CoachesPage({
                 className="min-h-10 px-3 inline-flex items-center border-2 border-ink font-bold hover:bg-court">
                 Assign dates
               </a>
-              <form action={deleteCoach}>
+              <form action={deleteCoach} className="reveal-actions">
                 <input type="hidden" name="id" value={c.id} />
                 <button className="min-h-10 px-3 border-2 border-brand text-brand font-bold hover:bg-brand hover:text-white">
                   Remove

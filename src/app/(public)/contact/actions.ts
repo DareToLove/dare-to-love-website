@@ -1,5 +1,7 @@
 "use server";
 
+import { TURNSTILE_ERROR, verifyHuman } from "@/lib/turnstile";
+
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { after } from "next/server";
@@ -54,6 +56,9 @@ export async function submitContactInquiry(
     console.warn("contact form: dropped a message with a link", { from: input.email });
     redirect("/thank-you");
   }
+
+  // Real browser, real person: see src/lib/turnstile.ts.
+  if (!(await verifyHuman(formData, clientIp(await headers())))) { return { error: TURNSTILE_ERROR, values: input }; }
 
   const problem = validateContactInquiry(input);
   if (problem) return { error: problem, values: input };

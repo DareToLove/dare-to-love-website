@@ -1,5 +1,6 @@
 // PARTNERS PAGE OFF - Link was only used by the partner-application line below.
 // import Link from "next/link";
+import { Turnstile } from "@/components/Turnstile";
 import { Button } from "@/components/Button";
 import { PageHero } from "@/components/PageHero";
 import { submitVolunteerApplication } from "./actions";
@@ -154,6 +155,7 @@ export default async function VolunteerPage({
                   {/* Honeypot: hidden from people, catnip for bots. */}
                   <input type="text" name="company_url" tabIndex={-1} autoComplete="off"
                     aria-hidden="true" className="hidden" />
+                  <Turnstile />
 
                   <Button type="submit" size="lg" className="w-full sm:w-auto">
                     Send my offer to help

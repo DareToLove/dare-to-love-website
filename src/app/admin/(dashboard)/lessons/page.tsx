@@ -74,7 +74,7 @@ export default async function AdminLessonsPage({
           {requests.map((request) => {
             const option = lessonOption(request.option_id);
             return (
-              <li key={request.id} className="border-2 border-ink p-4">
+              <li key={request.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xl font-bold">
                     {request.first_name} {request.last_name}
@@ -90,7 +90,8 @@ export default async function AdminLessonsPage({
                   {request.email} · {request.phone} · asked {request.created_at}
                 </p>
                 {request.notes && <p className="mt-2 whitespace-pre-line text-lg">{request.notes}</p>}
-                <form action={updateLessonRequest} className="mt-3 flex flex-wrap items-end gap-3">
+                {request.staff_note && <p className="mt-2 text-lg"><strong>Note:</strong> {request.staff_note}</p>}
+                <form action={updateLessonRequest} className="reveal-actions mt-3 flex flex-wrap items-end gap-3">
                   <input type="hidden" name="requestId" value={request.id} />
                   <div>
                     <label className="block text-base font-bold" htmlFor={`status-${request.id}`}>
@@ -128,7 +129,7 @@ export default async function AdminLessonsPage({
           {bookings.map((booking) => {
             const roster = rosterFor(booking.id);
             return (
-              <li key={booking.id} className="border-2 border-ink p-4">
+              <li key={booking.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xl font-bold">
                     {booking.organiser_first_name} {booking.organiser_last_name} · {booking.people}{" "}
@@ -157,7 +158,7 @@ export default async function AdminLessonsPage({
                     </li>
                   ))}
                 </ol>
-                <form action={updateGroupBooking} className="mt-3 flex flex-wrap items-end gap-3">
+                <form action={updateGroupBooking} className="reveal-actions mt-3 flex flex-wrap items-end gap-3">
                   <input type="hidden" name="bookingId" value={booking.id} />
                   <div>
                     <label className="block text-base font-bold" htmlFor={`gstatus-${booking.id}`}>

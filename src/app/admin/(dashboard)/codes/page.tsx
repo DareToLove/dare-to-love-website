@@ -120,7 +120,7 @@ export default async function CodesPage({
           const spent = c.uses_remaining < 1;
           const dead = !c.active || expired || spent;
           return (
-            <li key={c.id} className={`border-2 p-4 ${dead ? "border-ink/40 bg-court/40" : "border-ink"}`}>
+            <li key={c.id} tabIndex={0} className={`reveal-row border-2 p-4 ${dead ? "border-ink/40 bg-court/40" : "border-ink"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="flex flex-wrap items-center gap-2">
                   <strong className="text-xl">{c.code}</strong>
@@ -149,7 +149,7 @@ export default async function CodesPage({
                 </p>
               )}
 
-              <div className="mt-3 flex flex-wrap items-end gap-2">
+              <div className="reveal-actions mt-3 flex flex-wrap items-end gap-2">
                 <form action={setDropinCodeActive}>
                   <input type="hidden" name="codeId" value={c.id} />
                   <input type="hidden" name="active" value={c.active ? "0" : "1"} />
@@ -180,7 +180,7 @@ export default async function CodesPage({
                   </button>
                 </form>
               </div>
-              <p className="mt-1 text-base text-ink/70">
+              <p className="reveal-actions mt-1 text-base text-ink/70">
                 Leave the date empty and save to let this code run with no expiry.
               </p>
             </li>

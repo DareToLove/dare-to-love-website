@@ -45,7 +45,7 @@ export function RowActions({
   );
   const refundMaximum = refundTotalCents(amountCents ?? 0, paymentMethod ?? "manual") / 100;
   return (
-    <div className="flex flex-wrap gap-2 min-w-64">
+    <div className="reveal-actions flex flex-wrap gap-2 min-w-64">
       {status === "pending_payment" && paymentMethod === "stripe" && (
         // The webhook usually does this. When it has not - endpoint not
         // configured yet, signing secret rotated, Stripe running behind - this

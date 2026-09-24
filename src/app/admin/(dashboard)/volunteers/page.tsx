@@ -59,7 +59,7 @@ export default async function VolunteersAdminPage({
 
       <ul className="space-y-4">
         {volunteers.map((v) => (
-          <li key={v.id} className="border-2 border-ink p-4">
+          <li key={v.id} tabIndex={0} className="reveal-row border-2 border-ink p-4 hover:bg-court/40">
             <div className="flex flex-wrap justify-between gap-2">
               <strong className="text-lg">{v.name}</strong>
               <span className={`font-bold ${STATUS_STYLE[v.status] ?? ""}`}>
@@ -73,8 +73,11 @@ export default async function VolunteersAdminPage({
             {v.availability && <p className="text-base mt-1"><strong>Available:</strong> {v.availability}</p>}
             {v.experience && <p className="text-base mt-2">{v.experience}</p>}
             <p className="text-base mt-1 text-ink/70">Signed up {v.created_at.slice(0, 16)}</p>
+            {/* The notes box only opens with the row's buttons, so what is
+                already saved is shown here where it can be read at a glance. */}
+            {v.notes && <p className="text-base mt-2"><strong>Notes:</strong> {v.notes}</p>}
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="reveal-actions mt-3 flex flex-wrap gap-2">
               {VOLUNTEER_STATUSES.filter((s) => s.value !== v.status).map((s) => (
                 <form key={s.value} action={setVolunteerStatus}>
                   <input type="hidden" name="volunteerId" value={v.id} />
@@ -86,7 +89,7 @@ export default async function VolunteersAdminPage({
               ))}
             </div>
 
-            <form action={saveVolunteerNotes} className="mt-3 flex flex-wrap items-end gap-2">
+            <form action={saveVolunteerNotes} className="reveal-actions mt-3 flex flex-wrap items-end gap-2">
               <input type="hidden" name="volunteerId" value={v.id} />
               <div className="flex-1 min-w-64">
                 <label className="block font-bold" htmlFor={`notes-${v.id}`}>Notes</label>

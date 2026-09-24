@@ -174,11 +174,11 @@ export default async function AdminClinicsPage({
                     </h3>
                     <ul className="mt-1 space-y-1 text-lg">
                       {split.seasonPlayers.map((signup) => (
-                        <li key={signup.id} className="flex flex-wrap items-baseline gap-2">
+                        <li key={signup.id} tabIndex={0} className="reveal-row flex flex-wrap items-baseline gap-2">
                           <span>
                             {signup.first_name} {signup.last_name} · {signup.phone}
                           </span>
-                          <form action={removeSignup}>
+                          <form action={removeSignup} className="reveal-actions">
                             <input type="hidden" name="signupId" value={signup.id} />
                             <input type="hidden" name="clinicId" value={clinic.id} />
                             <button type="submit" className="underline text-brand">Remove</button>
@@ -192,7 +192,7 @@ export default async function AdminClinicsPage({
                     <h3 className="text-lg font-bold">Drop-ins ({split.dropIns.length})</h3>
                     <ul className="mt-1 space-y-1 text-lg">
                       {split.dropIns.map((signup) => (
-                        <li key={signup.id} className="flex flex-wrap items-baseline gap-2">
+                        <li key={signup.id} tabIndex={0} className="reveal-row flex flex-wrap items-baseline gap-2">
                           <span>
                             {signup.first_name} {signup.last_name} · {signup.phone} ·{" "}
                             {signup.status === "paid"
@@ -200,12 +200,12 @@ export default async function AdminClinicsPage({
                               : `owes ${clinicPriceLabel(signup.amount_cents)}`}
                           </span>
                           {signup.status === "reserved" && (
-                            <form action={markSignupPaid}>
+                            <form action={markSignupPaid} className="reveal-actions">
                               <input type="hidden" name="signupId" value={signup.id} />
                               <button type="submit" className="underline">Mark paid</button>
                             </form>
                           )}
-                          <form action={removeSignup}>
+                          <form action={removeSignup} className="reveal-actions">
                             <input type="hidden" name="signupId" value={signup.id} />
                             <input type="hidden" name="clinicId" value={clinic.id} />
                             <button type="submit" className="underline text-brand">Remove</button>

@@ -1,5 +1,7 @@
 "use server";
 
+import { verifyHuman } from "@/lib/turnstile";
+
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -37,6 +39,9 @@ export async function requestNewPlayerCodes(formData: FormData) {
   if (!firstName || !lastName || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || chosen.length === 0) {
     redirect("/free-drop-in?error=details");
   }
+
+  // Real browser, real person: see src/lib/turnstile.ts.
+  if (!(await verifyHuman(formData, clientIp(await headers())))) { redirect("/free-drop-in?error=check"); }
 
   const decision = await hitRateLimit(RATE_LIMITS.publicForm, clientIp(await headers()));
   if (!decision.allowed) redirect("/free-drop-in?error=busy");
