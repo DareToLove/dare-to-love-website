@@ -20,6 +20,7 @@ import {
 } from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
 import {
+  reclaimPromoForRegistration,
   recordPromoRedemption,
   reservePromoUse,
   resolvePromoCode,
@@ -279,10 +280,9 @@ export async function applyPromoToRegistration(formData: FormData) {
  * Puts a cancelled booking back to pending, so it can be marked paid.
  *
  * The sweep cancels unpaid e-transfer bookings after a fortnight (see
- * src/lib/reminders.ts), and the money sometimes arrives after that. A code
- * use the cancellation handed back is not taken again: the amount on the row
- * already carries the discount, so the code is worth one more use than it
- * should be, which is the cheaper of the two mistakes.
+ * src/lib/reminders.ts), and the money sometimes arrives after that. The
+ * promo use the cancellation handed back is taken again, since the amount on
+ * the row still carries the discount; see reclaimPromoForRegistration.
  *
  * `reminderSentAt` is stamped with the restore time: it is what the sweep
  * measures its fortnight from, so a booking created three weeks ago and
@@ -292,11 +292,12 @@ export async function applyPromoToRegistration(formData: FormData) {
 export async function restoreRegistration(formData: FormData) {
   await requireRole("admin");
   const id = String(formData.get("registrationId"));
-  await exec(
+  const res = await exec(
     `UPDATE dtl_registrations SET status = 'pending_payment', reminderSentAt = NOW()
       WHERE id = ? AND status = 'cancelled' AND deletedAt IS NULL AND refundedAt IS NULL`,
     [id]
   );
+  if (res.affectedRows > 0) await reclaimPromoForRegistration(id);
   revalidatePath("/admin/registrations");
 }
 

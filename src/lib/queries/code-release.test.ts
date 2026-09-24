@@ -17,7 +17,7 @@ vi.mock("@/lib/db/mysql", () => ({
 }));
 
 import { releaseRedemptionForRegistration } from "./dropin-codes";
-import { releasePromoForRegistration } from "./promo-codes";
+import { reclaimPromoForRegistration, releasePromoForRegistration } from "./promo-codes";
 
 describe("registration code release", () => {
   beforeEach(() => {
@@ -43,7 +43,7 @@ describe("registration code release", () => {
     expect(db.query.mock.calls[2][0]).toContain("usesRemaining = usesRemaining + 1");
   });
 
-  it("restores a promo use in the same transaction that removes its redemption", async () => {
+  it("restores a promo use in the same transaction that releases its redemption", async () => {
     db.query
       .mockResolvedValueOnce([[{ id: "redemption", promo_id: "promo" }], []])
       .mockResolvedValueOnce([{ affectedRows: 1 }, []])
@@ -54,8 +54,40 @@ describe("registration code release", () => {
     expect(db.withTransaction).toHaveBeenCalledOnce();
     expect(db.query).toHaveBeenCalledTimes(3);
     expect(db.query.mock.calls[0][0]).toContain("FOR UPDATE");
-    expect(db.query.mock.calls[1][0]).toContain("DELETE FROM dtl_promo_redemptions");
+    expect(db.query.mock.calls[0][0]).toContain("releasedAt IS NULL");
+    // Stamped, not deleted: the row is the record of which code was used.
+    expect(db.query.mock.calls[1][0]).toContain("SET releasedAt = UTC_TIMESTAMP()");
+    expect(db.query.mock.calls[1][0]).not.toContain("DELETE");
     expect(db.query.mock.calls[2][0]).toContain("usesRemaining = usesRemaining + 1");
+  });
+
+  it("takes the use back and clears the stamp when a booking is restored", async () => {
+    db.query
+      .mockResolvedValueOnce([[{ id: "redemption", promo_id: "promo" }], []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+    await expect(reclaimPromoForRegistration("registration")).resolves.toBe(true);
+
+    expect(db.query.mock.calls[0][0]).toContain("releasedAt IS NOT NULL");
+    expect(db.query.mock.calls[1][0]).toContain("usesRemaining = usesRemaining - 1");
+    expect(db.query.mock.calls[1][0]).toContain("usesRemaining > 0");
+    expect(db.query.mock.calls[2][0]).toContain("SET releasedAt = NULL");
+  });
+
+  it("leaves the stamp when the code has no uses left to take", async () => {
+    db.query
+      .mockResolvedValueOnce([[{ id: "redemption", promo_id: "promo" }], []])
+      .mockResolvedValueOnce([{ affectedRows: 0 }, []]);
+
+    await expect(reclaimPromoForRegistration("registration")).resolves.toBe(false);
+    expect(db.query).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing on restore when no code was released", async () => {
+    db.query.mockResolvedValueOnce([[], []]);
+    await expect(reclaimPromoForRegistration("registration")).resolves.toBe(false);
+    expect(db.query).toHaveBeenCalledTimes(1);
   });
 
   it("treats an unapplied optional redemption-table migration as no reserved use", async () => {

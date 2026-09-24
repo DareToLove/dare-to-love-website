@@ -62,6 +62,13 @@ export async function recordPromoRedemption(
   registrationId: string,
   discountCents: number
 ): Promise<void> {
+  // One redemption per booking (uq_dtl_promo_per_registration). A released one
+  // left from an earlier cancellation gives way to the code applied now; a live
+  // one still makes the INSERT fail, as before.
+  await exec(
+    `DELETE FROM dtl_promo_redemptions WHERE registrationId = ? AND releasedAt IS NOT NULL`,
+    [registrationId]
+  );
   await exec(
     `INSERT INTO dtl_promo_redemptions (promoId, registrationId, discountCents)
      VALUES (?,?,?)`,
@@ -80,7 +87,7 @@ export async function releasePromoForRegistration(registrationId: string): Promi
       const [rows] = await conn.query<RedemptionRow[]>(
         `SELECT CAST(id AS CHAR) AS id, CAST(promoId AS CHAR) AS promo_id
            FROM dtl_promo_redemptions
-          WHERE registrationId = ?
+          WHERE registrationId = ? AND releasedAt IS NULL
           FOR UPDATE`,
         [registrationId]
       );
@@ -88,9 +95,12 @@ export async function releasePromoForRegistration(registrationId: string): Promi
       if (!row) return;
 
       // These two statements must commit together. If restoring the use fails,
-      // rollback restores the redemption row so a later cleanup can retry.
+      // rollback un-stamps the redemption so a later cleanup can retry.
       const [deleted] = await conn.query<ResultSetHeader>(
-        `DELETE FROM dtl_promo_redemptions WHERE id = ?`,
+        // Stamped, not deleted: the row is the only record of which code the
+        // booking used, and a restored booking needs it back (0054).
+        `UPDATE dtl_promo_redemptions SET releasedAt = UTC_TIMESTAMP()
+          WHERE id = ? AND releasedAt IS NULL`,
         [row.id]
       );
       if (deleted.affectedRows > 0) {
@@ -109,6 +119,38 @@ export async function releasePromoForRegistration(registrationId: string): Promi
   }
 }
 
+/**
+ * Takes the code use back for a booking being restored after cancellation.
+ *
+ * The cancellation handed the use back; the booking's amount still carries the
+ * discount, so the use belongs to it again. Returns false when there was
+ * nothing to reclaim, or the code has no uses left - in that case the stamp
+ * stays and the promo is simply worth one more use than intended, the cheaper
+ * mistake than refusing the restore.
+ */
+export async function reclaimPromoForRegistration(registrationId: string): Promise<boolean> {
+  return withTransaction(async (conn) => {
+    type Row = RowDataPacket & { id: string; promo_id: string };
+    const [rows] = await conn.query<Row[]>(
+      `SELECT CAST(id AS CHAR) AS id, CAST(promoId AS CHAR) AS promo_id
+         FROM dtl_promo_redemptions
+        WHERE registrationId = ? AND releasedAt IS NOT NULL
+        FOR UPDATE`,
+      [registrationId]
+    );
+    const row = rows[0];
+    if (!row) return false;
+    const [taken] = await conn.query<ResultSetHeader>(
+      `UPDATE dtl_promo_codes SET usesRemaining = usesRemaining - 1
+        WHERE id = ? AND usesRemaining > 0`,
+      [row.promo_id]
+    );
+    if (taken.affectedRows === 0) return false;
+    await conn.query(`UPDATE dtl_promo_redemptions SET releasedAt = NULL WHERE id = ?`, [row.id]);
+    return true;
+  });
+}
+
 export interface PromoListRow extends PromoCode {
   redemptions: number;
   program_name: string | null;
@@ -123,7 +165,8 @@ export async function listPromoCodes(): Promise<PromoListRow[]> {
             CAST(c.programId AS CHAR) AS program_id, c.minSpendCents AS min_spend_cents,
             c.note, c.active, c.createdAt AS created_at,
             p.name AS program_name,
-            (SELECT COUNT(*) FROM dtl_promo_redemptions r WHERE r.promoId = c.id) AS redemptions
+            (SELECT COUNT(*) FROM dtl_promo_redemptions r
+              WHERE r.promoId = c.id AND r.releasedAt IS NULL) AS redemptions
        FROM dtl_promo_codes c
        LEFT JOIN dtl_programs p ON p.id = c.programId
       ORDER BY c.active DESC, c.createdAt DESC`

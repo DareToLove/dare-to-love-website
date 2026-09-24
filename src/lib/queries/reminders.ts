@@ -75,7 +75,9 @@ export async function getCancelledRegistrationsWithReservedCodes(): Promise<stri
     hasDropin
       ? "LEFT JOIN dtl_dropin_code_redemptions d ON d.registrationId = r.id"
       : "",
-    hasPromo ? "LEFT JOIN dtl_promo_redemptions p ON p.registrationId = r.id" : "",
+    hasPromo
+      ? "LEFT JOIN dtl_promo_redemptions p ON p.registrationId = r.id AND p.releasedAt IS NULL"
+      : "",
   ]
     .filter(Boolean)
     .join("\n");

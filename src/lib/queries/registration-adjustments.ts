@@ -13,10 +13,12 @@ type Booking = RowDataPacket & {
 // transaction as cancellation so a failure cannot leave a half-applied refund.
 async function releaseCodes(conn: PoolConnection, id: string) {
   const [promos] = await conn.query<(RowDataPacket & { id: number; promoId: number })[]>(
-    `SELECT id, promoId FROM dtl_promo_redemptions WHERE registrationId = ? FOR UPDATE`, [id],
+    `SELECT id, promoId FROM dtl_promo_redemptions
+      WHERE registrationId = ? AND releasedAt IS NULL FOR UPDATE`, [id],
   );
   for (const promo of promos) {
-    await conn.query(`DELETE FROM dtl_promo_redemptions WHERE id = ?`, [promo.id]);
+    // Stamped, not deleted, so the record of the code used survives (0054).
+    await conn.query(`UPDATE dtl_promo_redemptions SET releasedAt = UTC_TIMESTAMP() WHERE id = ?`, [promo.id]);
     await conn.query(`UPDATE dtl_promo_codes SET usesRemaining = usesRemaining + 1 WHERE id = ?`, [promo.promoId]);
   }
   const [codes] = await conn.query<(RowDataPacket & { id: number; codeId: number })[]>(

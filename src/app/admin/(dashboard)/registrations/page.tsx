@@ -56,11 +56,14 @@ export default async function RegistrationsPage({
                     r.refundAmountCents AS refund_amount_cents, r.refundReference AS refund_reference,
                     r.waiverAcceptedAt AS waiver_accepted_at,
                     r.city, r.region, r.country,
-                    l.name AS location_name, po.label AS package_label
+                    l.name AS location_name, po.label AS package_label,
+                    pc.code AS promo_code
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
                JOIN dtl_locations l ON l.id = s.locationId
                JOIN dtl_price_options po ON po.id = r.priceOptionId
+               LEFT JOIN dtl_promo_redemptions pr ON pr.registrationId = r.id
+               LEFT JOIN dtl_promo_codes pc ON pc.id = pr.promoId
               WHERE r.deletedAt IS ${status === "deleted" ? "NOT " : ""}NULL`;
   const params: unknown[] = [];
   if (status && ["pending_payment", "paid", "cancelled"].includes(status)) {
@@ -125,6 +128,7 @@ export default async function RegistrationsPage({
     status: string;
     payment_method: string;
     etransfer_ref: string | null;
+    promo_code: string | null;
     created_at: string;
     deleted_at: string | null;
     refunded_at: string | null;
@@ -362,6 +366,13 @@ export default async function RegistrationsPage({
                     </div>
                   ) : (
                     "-"
+                  )}
+                  {/* Which promo the booking used, so staff can look up what it
+                      was for. Kept after a cancellation (0054). */}
+                  {r.promo_code && (
+                    <span className="mt-2 block whitespace-nowrap text-base text-ink/70">
+                      Code: {r.promo_code}
+                    </span>
                   )}
                 </td>
                 <td className="px-2 py-3 whitespace-nowrap">
