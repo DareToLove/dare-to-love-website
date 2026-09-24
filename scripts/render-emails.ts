@@ -305,8 +305,8 @@ const entries: Entry[] = [
     to: "the sender",
     subject: "Thanks for offering to help at DARE to LOVE",
     source: "src/lib/email/templates/applications.ts · volunteerThanksHtml",
-    values: "Repeats the roles they ticked.",
-    html: volunteerThanksHtml({ name: "Maria Santos", email: "maria.santos@example.com", phone: "905-555-0142", roles: "Court set-up, Welcome desk", availability: "Monday evenings", experience: "Ran the sign-in table at my church league." }),
+    values: "Fixed text: nothing the sender typed is repeated back.",
+    html: volunteerThanksHtml(),
   },
   {
     group: "Public forms",
@@ -326,7 +326,7 @@ const entries: Entry[] = [
     subject: "We got your DARE to LOVE partner application",
     source: "src/lib/email/templates/applications.ts · vendorApplicationReceivedHtml",
     values: "",
-    html: vendorApplicationReceivedHtml({ businessName: "Peel Physio", contactName: "Jordan Lee", email: "jordan@example.com", phone: "905-555-0199", website: "https://example.com", description: "Sports physiotherapy clinic.", serviceType: "Health", address: "1 Main St., Brampton", serviceArea: "Peel Region", businessNumber: null }),
+    html: vendorApplicationReceivedHtml(),
   },
   {
     group: "Public forms",
@@ -356,7 +356,7 @@ const entries: Entry[] = [
     subject: "We have your coach application - DARE to LOVE Sports Club",
     source: "src/lib/email/templates/applications.ts · coachApplicationReceivedHtml",
     values: "New on 2026-09-13.",
-    html: coachApplicationReceivedHtml("Ahmed"),
+    html: coachApplicationReceivedHtml(),
   },
   {
     group: "Public forms",

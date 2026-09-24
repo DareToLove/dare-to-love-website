@@ -3,8 +3,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { RATE_LIMITS, clientIp } from "@/lib/rate-limit";
-import { hitRateLimit } from "@/lib/queries/rate-limit";
+import { clientIp } from "@/lib/rate-limit";
+import { hitPublicFormRateLimit } from "@/lib/queries/rate-limit";
 import { applyAsCoach as insertApplication, coachProfileFromForm } from "@/lib/queries/coaches";
 import { sendEmail, adminNotifyEmail } from "@/lib/email/send";
 import { looksLikeBotSubmission } from "@/lib/form-spam";
@@ -25,7 +25,7 @@ export async function applyAsCoach(formData: FormData) {
     redirect("/coaches/apply?error=details");
   }
 
-  const decision = await hitRateLimit(RATE_LIMITS.publicForm, clientIp(await headers()));
+  const decision = await hitPublicFormRateLimit(clientIp(await headers()), profile.email);
   if (!decision.allowed) redirect("/coaches/apply?error=busy");
 
   await insertApplication(profile);
@@ -38,7 +38,7 @@ export async function applyAsCoach(formData: FormData) {
     await sendEmail(
       profile.email,
       "We have your coach application - DARE to LOVE Sports Club",
-      coachApplicationReceivedHtml(profile.name)
+      coachApplicationReceivedHtml()
     );
   });
 

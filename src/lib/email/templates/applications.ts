@@ -15,13 +15,17 @@ export interface VendorApplicationSummary {
   businessNumber: string | null;
 }
 
-export function vendorApplicationReceivedHtml(v: VendorApplicationSummary): string {
+// The recipient has not proved email ownership. Never reflect submitted names,
+// business names or links into these receipts: mail clients can auto-link even
+// escaped plain text, letting a bot send its own pitch from the club's domain.
+export function vendorApplicationReceivedHtml(): string {
   return wrap(`
-  <h2>Thanks, ${esc(v.contactName)} - we got your application</h2>
-  <p>We've received the partner application for <strong>${esc(v.businessName)}</strong>.
+  <h2>We got your partner application</h2>
+  <p>We've received a partner application using this email address.
   Someone from the club reviews these by hand, so give us a few days.</p>
   <p>Your sign-in is already set up with the password you chose. Once you're approved
-  you can post to our Partners page from the partner portal.</p>`);
+  you can post to our Partners page from the partner portal.</p>
+  <p>If you did not apply, ignore this email or contact the club.</p>`);
 }
 
 export function adminNewVendorApplicationHtml(v: VendorApplicationSummary): string {
@@ -55,13 +59,13 @@ export interface VolunteerSummary {
   experience: string;
 }
 
-export function volunteerThanksHtml(v: VolunteerSummary): string {
+export function volunteerThanksHtml(): string {
   return wrap(`
-  <h2>Thanks, ${esc(v.name)} - we got your offer to help</h2>
-  <p>You told us you'd like to help with: <strong>${esc(v.roles)}</strong>.</p>
+  <h2>Thanks - we got your offer to help</h2>
   <p>Our Volunteer Committee will be in touch to arrange a short call. Before you start
   we'll ask you to complete free Safe Sport Training and provide a Vulnerable Sector
-  Check - we'll walk you through both.</p>`);
+  Check - we'll walk you through both.</p>
+  <p>If you did not volunteer, ignore this email.</p>`);
 }
 
 export function adminNewVolunteerHtml(v: VolunteerSummary): string {
@@ -101,7 +105,7 @@ export interface ContactInquirySummary {
  */
 export function contactReceivedHtml(c: ContactInquirySummary): string {
   return wrap(`
-  <h2>Thanks, ${esc(c.name)} - we have your message</h2>
+  <h2>Thanks - we have your message</h2>
   <p>Your question about <strong>${esc(c.topic)}</strong> is with the club.</p>
   <p>We reply to everything within <strong>${esc(c.responseTime)}</strong>. If it is urgent,
   text the club at <strong>${CLUB_SMS}</strong> - that number receives text messages only.</p>
@@ -138,7 +142,7 @@ export interface LessonRequestSummary {
  */
 export function lessonRequestReceivedHtml(r: LessonRequestSummary): string {
   return wrap(`
-  <h2>Thanks, ${esc(r.name)} - we have your lesson request</h2>
+  <h2>Thanks - we have your lesson request</h2>
   <p>You asked about <strong>${esc(r.lesson)}</strong>. The club arranges the date, the court
   and the coach by phone, so expect a call or a text at the number you gave.</p>
   <p>If you do not hear from us within a few days, text the club at <strong>${CLUB_SMS}</strong>
@@ -160,9 +164,9 @@ export function adminNewLessonRequestHtml(r: LessonRequestSummary): string {
   <p>Every request is listed at /admin/lessons.</p>`);
 }
 
-export function coachApplicationReceivedHtml(name: string): string {
+export function coachApplicationReceivedHtml(): string {
   return wrap(`
-  <h2>Thanks, ${esc(name)} - we have your coach profile</h2>
+  <h2>Thanks - we have your coach profile</h2>
   <p>The club reads every application. Once yours is approved it appears on the coaches
   page exactly as you wrote it, and players book you through the club.</p>
   <p>Questions in the meantime? Text <strong>${CLUB_SMS}</strong>.</p>`);

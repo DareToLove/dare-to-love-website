@@ -2,6 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { headers } from "next/headers";
+import { clientIp, retryMessage } from "@/lib/rate-limit";
+import { hitPublicFormRateLimit } from "@/lib/queries/rate-limit";
 import { exec } from "@/lib/db/mysql";
 import {
   cleanRoles,
@@ -44,6 +47,9 @@ export async function submitVolunteerApplication(formData: FormData) {
   const problem = validateVolunteerApplication(input);
   if (problem) fail(problem);
 
+  const decision = await hitPublicFormRateLimit(clientIp(await headers()), input.email);
+  if (!decision.allowed) fail(retryMessage(decision.retryAfterSeconds));
+
   const roles = cleanRoles(input.roles);
   await exec(
     `INSERT INTO dtl_volunteer_applications
@@ -74,7 +80,7 @@ export async function submitVolunteerApplication(formData: FormData) {
     await sendEmail(
       input.email,
       "Thanks for offering to help at DARE to LOVE",
-      volunteerThanksHtml(summary)
+      volunteerThanksHtml()
     );
     const notify = adminNotifyEmail();
     if (notify) {

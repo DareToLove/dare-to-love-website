@@ -108,6 +108,8 @@ export const RATE_LIMITS = {
    * and library wi-fi where a whole group shares one address.
    */
   publicForm: { name: "public.form", limit: 20, windowSeconds: 60 * MINUTE },
+  /** Shared across inquiry forms so rotating IPs/forms cannot flood one inbox. */
+  publicFormRecipient: { name: "public.form.recipient", limit: 5, windowSeconds: 60 * MINUTE },
 
   /**
    * The two links sent to one person: the waiver consent page and the

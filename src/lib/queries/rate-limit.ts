@@ -3,6 +3,7 @@ import { exec, one } from "@/lib/db/mysql";
 import {
   bucketKey,
   decide,
+  RATE_LIMITS,
   type RateLimitDecision,
   type RateLimitPolicy,
 } from "@/lib/rate-limit";
@@ -55,6 +56,17 @@ export async function hitRateLimit(
     console.error("rate limit check failed", policy.name, String(error));
     return { allowed: true, retryAfterSeconds: 0 };
   }
+}
+
+/** Count the caller and the destination independently before writing or emailing. */
+export async function hitPublicFormRateLimit(
+  ip: string,
+  email: string,
+  policy: RateLimitPolicy = RATE_LIMITS.publicForm,
+): Promise<RateLimitDecision> {
+  const caller = await hitRateLimit(policy, ip);
+  if (!caller.allowed) return caller;
+  return hitRateLimit(RATE_LIMITS.publicFormRecipient, email);
 }
 
 /**

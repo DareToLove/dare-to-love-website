@@ -2,6 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { headers } from "next/headers";
+import { clientIp, retryMessage } from "@/lib/rate-limit";
+import { hitPublicFormRateLimit } from "@/lib/queries/rate-limit";
 import { getSupabaseAdmin } from "@/lib/db/server";
 import { exec, one } from "@/lib/db/mysql";
 import {
@@ -54,6 +57,9 @@ export async function submitVendorApplication(formData: FormData) {
 
   const problem = validateVendorApplication(input);
   if (problem) fail(problem);
+
+  const decision = await hitPublicFormRateLimit(clientIp(await headers()), input.email);
+  if (!decision.allowed) fail(retryMessage(decision.retryAfterSeconds));
 
   const website = normalizeWebsite(input.website);
   if (website === false) fail("That website address doesn't look right.");
@@ -126,7 +132,7 @@ export async function submitVendorApplication(formData: FormData) {
     await sendEmail(
       input.email,
       "We got your DARE to LOVE partner application",
-      vendorApplicationReceivedHtml(summary)
+      vendorApplicationReceivedHtml()
     );
     const notify = adminNotifyEmail();
     if (notify) {

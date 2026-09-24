@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
-import { hitRateLimit } from "@/lib/queries/rate-limit";
+import { hitPublicFormRateLimit } from "@/lib/queries/rate-limit";
 import {
   looksLikeFormSpam,
   validateContactInquiry,
@@ -61,7 +61,7 @@ export async function submitContactInquiry(
   // Checked after validation so a malformed submission never spends someone's
   // allowance, and before the sends because the allowance is what those sends
   // are for.
-  const decision = await hitRateLimit(RATE_LIMITS.contactForm, clientIp(await headers()));
+  const decision = await hitPublicFormRateLimit(clientIp(await headers()), input.email, RATE_LIMITS.contactForm);
   if (!decision.allowed) {
     return { error: retryMessage(decision.retryAfterSeconds), values: input };
   }

@@ -26,8 +26,8 @@ import {
   hasSeasonBooking,
   introLessonTaken,
 } from "@/lib/queries/lessons";
-import { RATE_LIMITS, clientIp, retryMessage } from "@/lib/rate-limit";
-import { hitRateLimit } from "@/lib/queries/rate-limit";
+import { clientIp, retryMessage } from "@/lib/rate-limit";
+import { hitPublicFormRateLimit } from "@/lib/queries/rate-limit";
 import { registrationBlock } from "@/lib/sanctions";
 import { sanctionsForEmail } from "@/lib/queries/sanctions";
 import { looksLikeBotSubmission } from "@/lib/form-spam";
@@ -64,7 +64,7 @@ export async function submitLessonRequest(
   const problems = validateLessonRequest(values);
   if (problems.length > 0) return { problems, values };
 
-  const decision = await hitRateLimit(RATE_LIMITS.publicForm, clientIp(await headers()));
+  const decision = await hitPublicFormRateLimit(clientIp(await headers()), values.email);
   if (!decision.allowed) return { problems: [retryMessage(decision.retryAfterSeconds)], values };
 
   const block = registrationBlock(await sanctionsForEmail(values.email));
