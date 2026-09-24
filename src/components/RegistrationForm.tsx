@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { Icon } from "./Icon";
 import { useRouter } from "next/navigation";
 import { Button } from "./Button";
@@ -16,7 +23,12 @@ import {
 } from "@/lib/region";
 import { HEARD_ABOUT_OPTIONS } from "@/lib/intake";
 import { ALLERGIES_MAX, MEDICAL_NOTES_MAX } from "@/lib/registration-validate";
-import { WAIVER_SUMMARY, WAIVER_TEXT, MEDIA_CONSENT_TEXT, REFUND_POLICY_TEXT } from "@/lib/waiver";
+import {
+  WAIVER_SUMMARY,
+  WAIVER_TEXT,
+  MEDIA_CONSENT_TEXT,
+  REFUND_POLICY_TEXT,
+} from "@/lib/waiver";
 import { formatDateLong } from "@/lib/dates";
 import { normalizeName } from "@/lib/member-key";
 import { formatMoney } from "@/lib/money";
@@ -34,7 +46,10 @@ import {
 } from "@/app/(public)/register/[sessionId]/actions";
 import { SeatHoldBanner } from "./SeatHoldBanner";
 import { computeAmountCents } from "@/lib/pricing";
-import type { RegistrationField, RegistrationProblem } from "@/lib/registration-validate";
+import type {
+  RegistrationField,
+  RegistrationProblem,
+} from "@/lib/registration-validate";
 import {
   initialPrefill,
   mergeDefaults,
@@ -102,7 +117,10 @@ const DETAIL_FIELDS: RegistrationField[] = [
  * at the wrapper rather than the input, so a label stays on screen above the
  * box the player was sent to fix.
  */
-const FIELD_ANCHORS: Record<RegistrationField, { label: string; href: string }> = {
+const FIELD_ANCHORS: Record<
+  RegistrationField,
+  { label: string; href: string }
+> = {
   priceOption: { label: "Package", href: "#package" },
   selectedDates: { label: "Which nights", href: "#package" },
   firstName: { label: "First name", href: "#field-firstName" },
@@ -113,8 +131,14 @@ const FIELD_ANCHORS: Record<RegistrationField, { label: string; href: string }> 
   skillLevel: { label: "Skill level", href: "#field-skillLevel" },
   city: { label: "City", href: "#field-city" },
   heardAbout: { label: "How you heard about us", href: "#field-heardAbout" },
-  emergencyName: { label: "Emergency contact name", href: "#field-emergencyName" },
-  emergencyPhone: { label: "Emergency contact phone", href: "#field-emergencyPhone" },
+  emergencyName: {
+    label: "Emergency contact name",
+    href: "#field-emergencyName",
+  },
+  emergencyPhone: {
+    label: "Emergency contact phone",
+    href: "#field-emergencyPhone",
+  },
   emergencyRelationship: {
     label: "How your contact is related to you",
     href: "#field-emergencyRelationship",
@@ -148,8 +172,12 @@ function StepHeading({
         {number}
       </span>
       <div>
-        <h2 className="font-display text-2xl uppercase leading-none sm:text-3xl">{title}</h2>
-        <p className="mt-2 text-base leading-relaxed text-ink/70 sm:text-lg">{description}</p>
+        <h2 className="font-display text-2xl uppercase leading-none sm:text-3xl">
+          {title}
+        </h2>
+        <p className="mt-2 text-base leading-relaxed text-ink/70 sm:text-lg">
+          {description}
+        </p>
       </div>
     </div>
   );
@@ -256,7 +284,9 @@ export function RegistrationForm({
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [emergencyName, setEmergencyName] = useState(opening.emergencyName);
   const [emergencyPhone, setEmergencyPhone] = useState(opening.emergencyPhone);
-  const [emergencyRelationship, setEmergencyRelationship] = useState(opening.emergencyRelationship);
+  const [emergencyRelationship, setEmergencyRelationship] = useState(
+    opening.emergencyRelationship,
+  );
   // Health is never prefilled - not from a past booking here, and not from
   // PKLball+, which does send a medical note. Both are asked fresh every time
   // so a coach reads what the player affirmed for this booking. Do not seed
@@ -277,22 +307,22 @@ export function RegistrationForm({
   const [problems, setProblems] = useState<RegistrationProblem[]>([]);
   const problemSummary = useRef<HTMLDivElement | null>(null);
   const [codeInput, setCodeInput] = useState("");
-  const [appliedCode, setAppliedCode] = useState<{ code: string; freeNights: number } | null>(null);
+  const [appliedCode, setAppliedCode] = useState<{
+    code: string;
+    freeNights: number;
+  } | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [codePending, startCodeTransition] = useTransition();
   const [promoInput, setPromoInput] = useState("");
   // The promo's terms, not the discount it happened to be worth when applied:
   // the night count can change afterwards, and only the terms survive that.
-  const [appliedPromo, setAppliedPromo] = useState<
-    | {
-        code: string;
-        label: string;
-        kind: "percent" | "amount";
-        value: number;
-        minSpendCents: number;
-      }
-    | null
-  >(null);
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    label: string;
+    kind: "percent" | "amount";
+    value: number;
+    minSpendCents: number;
+  } | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoPending, startPromoTransition] = useTransition();
   // Seat hold: taken once the player commits to a night, not on arrival.
@@ -303,7 +333,9 @@ export function RegistrationForm({
   const heldKeyRef = useRef<string | null>(null);
   // Which person in the household this booking is for. Starts on whoever
   // booked most recently on this address, and is null only for a guest.
-  const [bookingFor, setBookingFor] = useState<string | null>(opening.bookingFor);
+  const [bookingFor, setBookingFor] = useState<string | null>(
+    opening.bookingFor,
+  );
   /**
    * Whether the fifteen boxes are on screen, or the one-line summary is.
    *
@@ -313,11 +345,15 @@ export function RegistrationForm({
    * gets the boxes. Never collapsed over an unanswered required field: they
    * would pay, be refused, and not be able to see the box the message names.
    */
-  const [detailsOpen, setDetailsOpen] = useState(() => !prefillIsComplete(opening));
+  const [detailsOpen, setDetailsOpen] = useState(
+    () => !prefillIsComplete(opening),
+  );
   // The two health questions, folded away while they are empty. They are still
   // asked fresh at every booking and still start blank - only the scrolling is
   // saved, never the answer.
-  const [healthOpen, setHealthOpen] = useState(() => !prefillIsComplete(opening));
+  const [healthOpen, setHealthOpen] = useState(
+    () => !prefillIsComplete(opening),
+  );
 
   /**
    * Fills the form from what this person told us on their last booking.
@@ -332,7 +368,9 @@ export function RegistrationForm({
     setBookingFor(person.nameKey);
     // Their details fold away again if this person's last booking answered
     // everything, and stay on screen if it did not.
-    setDetailsOpen(!prefillIsComplete({ ...filled, email, bookingFor: person.nameKey }));
+    setDetailsOpen(
+      !prefillIsComplete({ ...filled, email, bookingFor: person.nameKey }),
+    );
     setFirstName(filled.firstName);
     setLastName(filled.lastName);
     setPhone(filled.phone);
@@ -378,7 +416,8 @@ export function RegistrationForm({
    */
   const selfPerson: Person | null = useMemo(() => {
     if (people.length > 0 || !savedDefaults) return null;
-    const name = `${savedDefaults.firstName ?? ""} ${savedDefaults.lastName ?? ""}`.trim();
+    const name =
+      `${savedDefaults.firstName ?? ""} ${savedDefaults.lastName ?? ""}`.trim();
     if (!name) return null;
     return {
       nameKey: normalizeName(name),
@@ -396,7 +435,8 @@ export function RegistrationForm({
   }, [people.length, savedDefaults]);
 
   /** Who the picker offers: real past bookings, or the account holder alone. */
-  const pickerPeople = people.length > 0 ? people : selfPerson ? [selfPerson] : [];
+  const pickerPeople =
+    people.length > 0 ? people : selfPerson ? [selfPerson] : [];
 
   function chooseSomeoneElse() {
     setBookingFor("");
@@ -443,7 +483,10 @@ export function RegistrationForm({
    */
   const problemProps = (field: RegistrationField) =>
     problemFor(field)
-      ? ({ "aria-invalid": true, "aria-describedby": `${field}-error` } as const)
+      ? ({
+          "aria-invalid": true,
+          "aria-describedby": `${field}-error`,
+        } as const)
       : {};
 
   /** The message itself, under the box it belongs to. */
@@ -464,7 +507,9 @@ export function RegistrationForm({
   const total = useMemo(() => {
     if (!price) return 0;
     if (price.kind !== "dropin") return price.amount_cents;
-    return selectedDates.length ? computeAmountCents(price, selectedDates.length, freeNights) : 0;
+    return selectedDates.length
+      ? computeAmountCents(price, selectedDates.length, freeNights)
+      : 0;
   }, [price, selectedDates, freeNights]);
 
   // Recomputed from the code's own terms against the current total, exactly as
@@ -475,7 +520,10 @@ export function RegistrationForm({
   const promoDiscount = useMemo(() => {
     if (!appliedPromo) return 0;
     if (total < appliedPromo.minSpendCents) return 0;
-    return discountCents({ kind: appliedPromo.kind, value: appliedPromo.value }, total);
+    return discountCents(
+      { kind: appliedPromo.kind, value: appliedPromo.value },
+      total,
+    );
   }, [appliedPromo, total]);
   const payable = total - promoDiscount;
 
@@ -484,11 +532,15 @@ export function RegistrationForm({
     packagePerNight: isDropin,
     packageCents: price?.amount_cents ?? 0,
     dates: isDropin
-      ? dates.filter((d) => selectedDates.includes(d.id)).map((d) => ({ date: d.date }))
+      ? dates
+          .filter((d) => selectedDates.includes(d.id))
+          .map((d) => ({ date: d.date }))
       : [],
     totalCents: payable,
     appliedCode: isDropin ? appliedCode : null,
-    appliedPromo: appliedPromo ? { label: appliedPromo.label, discountCents: promoDiscount } : null,
+    appliedPromo: appliedPromo
+      ? { label: appliedPromo.label, discountCents: promoDiscount }
+      : null,
   };
 
   function applyCode() {
@@ -496,7 +548,12 @@ export function RegistrationForm({
     const typed = codeInput.trim();
     if (!typed) return;
     startCodeTransition(async () => {
-      const res = await checkDropinCode(typed, email, { firstName, lastName }, sessionId);
+      const res = await checkDropinCode(
+        typed,
+        email,
+        { firstName, lastName },
+        sessionId,
+      );
       if (!res.ok) {
         setAppliedCode(null);
         setCodeError(res.error);
@@ -545,7 +602,7 @@ export function RegistrationForm({
 
   function toggleDate(id: string) {
     setSelectedDates((cur) =>
-      cur.includes(id) ? cur.filter((d) => d !== id) : [...cur, id]
+      cur.includes(id) ? cur.filter((d) => d !== id) : [...cur, id],
     );
     // Picking a night is the moment someone stops browsing and starts booking.
     setCommitted(true);
@@ -589,7 +646,9 @@ export function RegistrationForm({
         // Drop the nights that went while they were choosing, so the summary and
         // the total stop counting something they cannot have.
         if (res.fullDateIds.length)
-          setSelectedDates((cur) => cur.filter((d) => !res.fullDateIds.includes(d)));
+          setSelectedDates((cur) =>
+            cur.filter((d) => !res.fullDateIds.includes(d)),
+          );
         return;
       }
       setHoldError(null);
@@ -615,7 +674,9 @@ export function RegistrationForm({
       if (!res.ok) {
         setHoldError(res.error);
         if (res.fullDateIds.length)
-          setSelectedDates((cur) => cur.filter((d) => !res.fullDateIds.includes(d)));
+          setSelectedDates((cur) =>
+            cur.filter((d) => !res.fullDateIds.includes(d)),
+          );
         return;
       }
       heldKeyRef.current = holdKey;
@@ -662,8 +723,13 @@ export function RegistrationForm({
         // A message about a box nobody can see is a dead end, so anything
         // folded away opens before the message lands. The details card hides
         // most of the form's boxes; the health section hides two more.
-        if (found.some((p) => DETAIL_FIELDS.includes(p.field))) setDetailsOpen(true);
-        if (found.some((p) => p.field === "allergies" || p.field === "medicalNotes"))
+        if (found.some((p) => DETAIL_FIELDS.includes(p.field)))
+          setDetailsOpen(true);
+        if (
+          found.some(
+            (p) => p.field === "allergies" || p.field === "medicalNotes",
+          )
+        )
           setHealthOpen(true);
         // Only the bare message when the refusal names no field - a full
         // session, a closed gate, a code already spent.
@@ -725,148 +791,160 @@ export function RegistrationForm({
         data-clarity-mask="true"
         className="space-y-6 pb-24 lg:order-1 lg:col-span-3 lg:pb-0"
       >
-      <SeatHoldBanner
-        expiresAtMs={holdExpiresAt}
-        onExpired={handleHoldExpired}
-        onRecheck={recheckHold}
-        rechecking={holdPending}
-      />
-      {holdError && (
-        <p aria-live="polite" className="rounded-xl border-2 border-brand bg-brand-tint p-4 text-lg font-bold text-brand">
-          {holdError}
-        </p>
-      )}
-
-      {/* Package */}
-      <fieldset id="package" tabIndex={-1} className={sectionCls}>
-        <legend className="sr-only">1. Choose your package</legend>
-        <StepHeading
-          number="1"
-          title="Choose your package"
-          description={`Join for the season, or choose only the ${unit}s that work for you.`}
+        <SeatHoldBanner
+          expiresAtMs={holdExpiresAt}
+          onExpired={handleHoldExpired}
+          onRecheck={recheckHold}
+          rechecking={holdPending}
         />
-        <div className="space-y-3">
-          {prices.map((p) => (
-            <label
-              key={p.id}
-              className={`relative flex cursor-pointer items-center gap-4 rounded-xl border-2 p-4 text-lg transition duration-200 sm:p-5 ${
-                priceId === p.id
-                  ? "border-brand bg-brand-tint/60 shadow-[0_6px_18px_rgb(226_43_43_/_0.14)] ring-2 ring-brand/20"
-                  : "border-ink/25 bg-white hover:-translate-y-0.5 hover:border-ink/60 hover:shadow-md"
-              }`}
-            >
-              {priceId === p.id && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-2.5 -top-2.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand text-lg font-bold leading-none text-white shadow-md"
-                >
-                  <Icon name="check" className="h-5 w-5" />
-                </span>
-              )}
-              <input
-                type="radio"
-                name="package"
-                checked={priceId === p.id}
-                onChange={() => choosePackage(p.id)}
-                className="h-6 w-6 accent-brand"
-              />
-              <span className="min-w-0 flex-1">
-                <strong className="block leading-tight">{p.label}</strong>
-                {p.window_start && p.window_end && (
-                  <span className="mt-1 block text-base text-ink/70">
-                    {formatDateLong(p.window_start)} – {formatDateLong(p.window_end)}
+        {holdError && (
+          <p
+            aria-live="polite"
+            className="rounded-xl border-2 border-brand bg-brand-tint p-4 text-lg font-bold text-brand"
+          >
+            {holdError}
+          </p>
+        )}
+
+        {/* Package */}
+        <fieldset id="package" tabIndex={-1} className={sectionCls}>
+          <legend className="sr-only">1. Choose your package</legend>
+          <StepHeading
+            number="1"
+            title="Choose your package"
+            description={`Join for the season, or choose only the ${unit}s that work for you.`}
+          />
+          <div className="space-y-3">
+            {prices.map((p) => (
+              <label
+                key={p.id}
+                className={`relative flex cursor-pointer items-center gap-4 rounded-xl border-2 p-4 text-lg transition duration-200 sm:p-5 ${
+                  priceId === p.id
+                    ? "border-brand bg-brand-tint/60 shadow-[0_6px_18px_rgb(226_43_43_/_0.14)] ring-2 ring-brand/20"
+                    : "border-ink/25 bg-white hover:-translate-y-0.5 hover:border-ink/60 hover:shadow-md"
+                }`}
+              >
+                {priceId === p.id && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-2.5 -top-2.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand text-lg font-bold leading-none text-white shadow-md"
+                  >
+                    <Icon name="check" className="h-5 w-5" />
                   </span>
                 )}
-                {/* The campaign, on the option it applies to. The notice above
+                <input
+                  type="radio"
+                  name="package"
+                  checked={priceId === p.id}
+                  onChange={() => choosePackage(p.id)}
+                  className="h-6 w-6 accent-brand"
+                />
+                <span className="min-w-0 flex-1">
+                  <strong className="block leading-tight">{p.label}</strong>
+                  {p.window_start && p.window_end && (
+                    <span className="mt-1 block text-base text-ink/70">
+                      {formatDateLong(p.window_start)} –{" "}
+                      {formatDateLong(p.window_end)}
+                    </span>
+                  )}
+                  {/* The campaign, on the option it applies to. The notice above
                     the form says it in full; this is what stops somebody
                     picking a different package without knowing what it costs
                     them. */}
-                {p.offer && (
-                  <span className="mt-2 flex items-start gap-1.5 text-base font-bold">
-                    <Icon name="spark" className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{p.offer}</span>
-                  </span>
-                )}
-              </span>
-              <strong className="shrink-0 text-right text-xl">
-                {formatMoney(p.amount_cents)}
-                {p.kind === "dropin" ? `/${unit}` : ""}
-                {p.amount_cents > 0 && <span className="block text-sm font-normal">+tax</span>}
-              </strong>
-            </label>
-          ))}
-        </div>
-
-        {isDropin && (
-          <>
-            <div className="mt-6">
-              <p className={labelCls}>Pick your {unit}(s):</p>
-              <DateCalendar
-                dates={dates}
-                selectedIds={selectedDates}
-                onToggle={toggleDate}
-                timeLabel={court.timeLabel}
-              />
-            </div>
-
-            <div className="mt-6 rounded-xl bg-court/50 p-4 sm:p-5">
-              <label htmlFor="dropinCode" className={labelCls}>
-                Have a code? (optional)
+                  {p.offer && (
+                    <span className="mt-2 flex items-start gap-1.5 text-base font-bold">
+                      <Icon name="spark" className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{p.offer}</span>
+                    </span>
+                  )}
+                </span>
+                <strong className="shrink-0 text-right text-xl">
+                  {formatMoney(p.amount_cents)}
+                  {p.kind === "dropin" ? `/${unit}` : ""}
+                  {p.amount_cents > 0 && (
+                    <span className="block text-sm font-normal">+tax</span>
+                  )}
+                </strong>
               </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  id="dropinCode"
-                  className={inputCls}
-                  value={codeInput}
-                  placeholder="BDAY-7K2Q"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  onChange={(e) => {
-                    setCodeInput(e.target.value);
-                    setAppliedCode(null);
-                    setCodeError(null);
-                  }}
+            ))}
+          </div>
+
+          {isDropin && (
+            <>
+              <div className="mt-6">
+                <p className={labelCls}>Pick your {unit}(s):</p>
+                <DateCalendar
+                  dates={dates}
+                  selectedIds={selectedDates}
+                  onToggle={toggleDate}
+                  timeLabel={court.timeLabel}
                 />
-                <button
-                  type="button"
-                  onClick={applyCode}
-                  disabled={codePending || !codeInput.trim()}
-                  // Two "Apply" buttons sit on this page now, so each says which
-                  // one it is to anyone navigating by button rather than by eye.
-                  aria-label="Apply drop-in code"
-                  className="min-h-12 shrink-0 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-ink hover:text-white disabled:border-ink/20 disabled:bg-white disabled:text-ink/30"
-                >
-                  {codePending ? "Checking…" : "Apply"}
-                </button>
               </div>
-              {appliedCode && (
-                <p aria-live="polite" className="mt-2 text-lg font-bold text-go">
-                  {appliedCode.code} applied - {appliedCode.freeNights} night
-                  {appliedCode.freeNights === 1 ? "" : "s"} free.
-                </p>
-              )}
-              {codeError && (
-                <p aria-live="polite" className="mt-2 text-lg font-bold text-brand">
-                  {codeError}
-                </p>
-              )}
-            </div>
-          </>
-        )}
-      </fieldset>
 
-      {/* About you */}
-      {/* Typing your name is the other way to commit to a night: a season
+              <div className="mt-6 rounded-xl bg-court/50 p-4 sm:p-5">
+                <label htmlFor="dropinCode" className={labelCls}>
+                  Have a code? (optional)
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="dropinCode"
+                    className={inputCls}
+                    value={codeInput}
+                    placeholder="BDAY-7K2Q"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    onChange={(e) => {
+                      setCodeInput(e.target.value);
+                      setAppliedCode(null);
+                      setCodeError(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={applyCode}
+                    disabled={codePending || !codeInput.trim()}
+                    // Two "Apply" buttons sit on this page now, so each says which
+                    // one it is to anyone navigating by button rather than by eye.
+                    aria-label="Apply drop-in code"
+                    className="min-h-12 shrink-0 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-ink hover:text-white disabled:border-ink/20 disabled:bg-white disabled:text-ink/30"
+                  >
+                    {codePending ? "Checking…" : "Apply"}
+                  </button>
+                </div>
+                {appliedCode && (
+                  <p
+                    aria-live="polite"
+                    className="mt-2 text-lg font-bold text-go"
+                  >
+                    {appliedCode.code} applied - {appliedCode.freeNights} night
+                    {appliedCode.freeNights === 1 ? "" : "s"} free.
+                  </p>
+                )}
+                {codeError && (
+                  <p
+                    aria-live="polite"
+                    className="mt-2 text-lg font-bold text-brand"
+                  >
+                    {codeError}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </fieldset>
+
+        {/* About you */}
+        {/* Typing your name is the other way to commit to a night: a season
           package has no date to click, so this is where its hold starts. */}
-      <fieldset onFocus={() => setCommitted(true)} className={sectionCls}>
-        <legend className="sr-only">2. About you</legend>
-        <StepHeading
-          number="2"
-          title="About you"
-          description="Tell us who is playing and how to reach you about this booking."
-        />
+        <fieldset onFocus={() => setCommitted(true)} className={sectionCls}>
+          <legend className="sr-only">2. About you</legend>
+          <StepHeading
+            number="2"
+            title="About you"
+            description="Tell us who is playing and how to reach you about this booking."
+          />
 
-        {/* Where the answers came from. Said out loud, because a form that
+          {/* Where the answers came from. Said out loud, because a form that
             fills itself in without explanation is unsettling, and because the
             player is the only one who knows whether the phone number is still
             right. Every box below is theirs to change.
@@ -876,81 +954,83 @@ export function RegistrationForm({
             saying "filled in from..." one above the other said it twice - in
             two different ways, since this one named the account and that one
             named the last booking. */}
-        {detailsOpen && (pklDefaults || savedDefaults) && (
-          <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5 text-lg">
-            <p>
-              <strong>{prefillSourceLine}</strong> Please check it over - you can change anything
-              here, and what you submit is what we use.
-            </p>
-          </div>
-        )}
+          {detailsOpen && (pklDefaults || savedDefaults) && (
+            <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5 text-lg">
+              <p>
+                <strong>{prefillSourceLine}</strong> Please check it over - you
+                can change anything here, and what you submit is what we use.
+              </p>
+            </div>
+          )}
 
-        {/* The household picker. One email covers several people - a parent
+          {/* The household picker. One email covers several people - a parent
             enters their own address for each of their kids - so the address
             alone is not the person. Choosing one fills the rest of this
             section from that person's last booking. The health questions
             further down are never filled in: they are asked fresh every time,
             on purpose. */}
-        {pickerPeople.length > 0 && (detailsOpen || pickerPeople.length > 1) && (
-          <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5">
-            <p className={labelCls}>Who is this booking for?</p>
-            <div className="mt-2 flex flex-wrap gap-3">
-              {pickerPeople.map((person) => (
-                <button
-                  key={person.nameKey}
-                  type="button"
-                  onClick={() => choosePerson(person)}
-                  aria-pressed={bookingFor === person.nameKey}
-                  className={`min-h-12 rounded-full border-2 px-5 text-lg font-bold transition ${
-                    bookingFor === person.nameKey
-                      ? "border-brand bg-brand text-white"
-                      : "border-ink bg-white hover:bg-brand-tint"
-                  }`}
-                >
-                  {person.name}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={chooseSomeoneElse}
-                aria-pressed={bookingFor === ""}
-                className={`min-h-12 rounded-full border-2 px-5 text-lg font-bold transition ${
-                  bookingFor === ""
-                    ? "border-brand bg-brand text-white"
-                    : "border-ink bg-white hover:bg-brand-tint"
-                }`}
-              >
-                + Someone else
-              </button>
-            </div>
-            {bookingFor && detailsOpen && (
-              <p aria-live="polite" className="mt-3 text-lg">
-                Filled in from last time. Please check it is still right - you can change
-                anything below.
-              </p>
+          {pickerPeople.length > 0 &&
+            (detailsOpen || pickerPeople.length > 1) && (
+              <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5">
+                <p className={labelCls}>Who is this booking for?</p>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {pickerPeople.map((person) => (
+                    <button
+                      key={person.nameKey}
+                      type="button"
+                      onClick={() => choosePerson(person)}
+                      aria-pressed={bookingFor === person.nameKey}
+                      className={`min-h-12 rounded-full border-2 px-5 text-lg font-bold transition ${
+                        bookingFor === person.nameKey
+                          ? "border-brand bg-brand text-white"
+                          : "border-ink bg-white hover:bg-brand-tint"
+                      }`}
+                    >
+                      {person.name}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={chooseSomeoneElse}
+                    aria-pressed={bookingFor === ""}
+                    className={`min-h-12 rounded-full border-2 px-5 text-lg font-bold transition ${
+                      bookingFor === ""
+                        ? "border-brand bg-brand text-white"
+                        : "border-ink bg-white hover:bg-brand-tint"
+                    }`}
+                  >
+                    + Someone else
+                  </button>
+                </div>
+                {bookingFor && detailsOpen && (
+                  <p aria-live="polite" className="mt-3 text-lg">
+                    Filled in from last time. Please check it is still right -
+                    you can change anything below.
+                  </p>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        {/* The whole of sections 2 and 3, said back in two lines. A player who
+          {/* The whole of sections 2 and 3, said back in two lines. A player who
             books a night a month has answered these fifteen questions before,
             and the club's own worry is that registration is already too long.
             The values are all spelled out rather than summarised, because the
             phone number that changed over the summer is exactly what this card
             exists to catch. */}
-        {!detailsOpen && (
-          <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5">
-            <p className={labelCls}>Booking for</p>
-            <p className="mt-1 text-lg">{summary.person}</p>
-            {summary.emergency && (
-              <p className="mt-2 text-lg">
-                <span className="font-bold">In an emergency:</span> {summary.emergency}
+          {!detailsOpen && (
+            <div className="mb-6 rounded-xl border border-ink/15 bg-court/60 p-5">
+              <p className={labelCls}>Booking for</p>
+              <p className="mt-1 text-lg">{summary.person}</p>
+              {summary.emergency && (
+                <p className="mt-2 text-lg">
+                  <span className="font-bold">In an emergency:</span>{" "}
+                  {summary.emergency}
+                </p>
+              )}
+              <p className="mt-3 text-lg">
+                {prefillSourceLine} Please check it is still right.
               </p>
-            )}
-            <p className="mt-3 text-lg">
-              {prefillSourceLine} Please check it is still right.
-            </p>
-            {/* Two ways out of the summary, because they are different
+              {/* Two ways out of the summary, because they are different
                 intentions. A signed-in member booking their own night should
                 never have to open the fields at all - but the same member
                 booking their partner or their child has to be able to say so
@@ -958,423 +1038,521 @@ export function RegistrationForm({
                 Someone who has booked here before reaches this through the
                 household picker above; someone whose details came from their
                 account has no picker yet, and this is their only door. */}
-            <div className="mt-4 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => setDetailsOpen(true)}
-                className="min-h-12 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-brand-tint"
-              >
-                Change these details
-              </button>
-              <button
-                type="button"
-                onClick={chooseSomeoneElse}
-                className="min-h-12 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-brand-tint"
-              >
-                Booking for someone else
-              </button>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDetailsOpen(true)}
+                  className="min-h-12 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-brand-tint"
+                >
+                  Change these details
+                </button>
+                <button
+                  type="button"
+                  onClick={chooseSomeoneElse}
+                  className="min-h-12 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-brand-tint"
+                >
+                  Booking for someone else
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {detailsOpen && (
-        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-          <div id="field-firstName">
-            <label htmlFor="firstName" className={labelCls}>First name</label>
-            <input id="firstName" className={inputCls} value={firstName}
-              onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name"
-              {...problemProps("firstName")} />
-            {fieldError("firstName")}
-          </div>
-          <div id="field-lastName">
-            <label htmlFor="lastName" className={labelCls}>Last name</label>
-            <input id="lastName" className={inputCls} value={lastName}
-              onChange={(e) => setLastName(e.target.value)} autoComplete="family-name"
-              {...problemProps("lastName")} />
-            {fieldError("lastName")}
-          </div>
-          <div id="field-email">
-            <label htmlFor="email" className={labelCls}>Email</label>
-            <input id="email" type="email" className={inputCls} value={email}
-              onChange={(e) => setEmail(e.target.value)} autoComplete="email"
-              {...problemProps("email")} />
-            {fieldError("email")}
-          </div>
-          <div id="field-phone">
-            <label htmlFor="phone" className={labelCls}>Phone</label>
-            <input id="phone" type="tel" className={inputCls} value={phone}
-              onChange={(e) => setPhone(e.target.value)} autoComplete="tel"
-              {...problemProps("phone")} />
-            {fieldError("phone")}
-          </div>
-          {/* The three fields below own their own inputs, so the message sits
+          {detailsOpen && (
+            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+              <div id="field-firstName">
+                <label htmlFor="firstName" className={labelCls}>
+                  First name
+                </label>
+                <input
+                  id="firstName"
+                  className={inputCls}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  autoComplete="given-name"
+                  {...problemProps("firstName")}
+                />
+                {fieldError("firstName")}
+              </div>
+              <div id="field-lastName">
+                <label htmlFor="lastName" className={labelCls}>
+                  Last name
+                </label>
+                <input
+                  id="lastName"
+                  className={inputCls}
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  autoComplete="family-name"
+                  {...problemProps("lastName")}
+                />
+                {fieldError("lastName")}
+              </div>
+              <div id="field-email">
+                <label htmlFor="email" className={labelCls}>
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  className={inputCls}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  {...problemProps("email")}
+                />
+                {fieldError("email")}
+              </div>
+              <div id="field-phone">
+                <label htmlFor="phone" className={labelCls}>
+                  Phone
+                </label>
+                <input
+                  id="phone"
+                  type="tel"
+                  className={inputCls}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  autoComplete="tel"
+                  {...problemProps("phone")}
+                />
+                {fieldError("phone")}
+              </div>
+              {/* The three fields below own their own inputs, so the message sits
               under the whole group rather than on one box of it. */}
-          {/* The wrapper is the grid item, so the full-width span has to live on
+              {/* The wrapper is the grid item, so the full-width span has to live on
               it - the fieldset inside asks for `sm:col-span-2` and never got it,
               which squeezed three date boxes into half a row and left them
               hanging below the field beside them. */}
-          <div id="field-dob" className="sm:col-span-2">
-            <DobField value={dob} onChange={setDob} labelCls={labelCls} inputCls={inputCls} />
-            {fieldError("dob")}
-          </div>
-          <div id="field-skillLevel">
-            <label htmlFor="skillLevel" className={labelCls}>Skill level</label>
-            <SkillLevelSelect value={skillLevel} onChange={setSkillLevel} inputCls={inputCls} />
-            {fieldError("skillLevel")}
-          </div>
-          <div id="field-city">
-            <CityField
-              value={city}
-              onChange={(next) => {
-                setCity(next);
-                // Picking "Milton, ON" answers the province too. Typed text
-                // leaves whatever was chosen alone.
-                const picked = regionFromCityLabel(next);
-                if (picked) setRegion(picked);
-              }}
-              labelCls={labelCls}
-              inputCls={inputCls}
-            />
-            {fieldError("city")}
-          </div>
-          <div id="field-region">
-            <label htmlFor="region" className={labelCls}>
-              Province or state <span className="font-normal text-ink/70">(optional)</span>
-            </label>
-            <select
-              id="region"
-              className={inputCls}
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-            >
-              <option value="">Prefer not to say</option>
-              {CANADIAN_REGIONS.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.label}
-                </option>
-              ))}
-              {region && !CANADIAN_REGIONS.some((option) => option.code === region) && (
-                <option value={region}>{region}</option>
-              )}
-            </select>
-          </div>
-          <div id="field-country">
-            <label htmlFor="country" className={labelCls}>
-              Country <span className="font-normal text-ink/70">(optional)</span>
-            </label>
-            <select
-              id="country"
-              className={inputCls}
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-            >
-              {COUNTRIES.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-              <option value="Other">Somewhere else</option>
-            </select>
-          </div>
-          <div id="field-heardAbout">
-            <label htmlFor="heardAbout" className={labelCls}>
-              How did you hear about us? <span className="font-normal text-ink/70">(optional)</span>
-            </label>
-            <select
-              id="heardAbout"
-              className={inputCls}
-              value={heardAbout}
-              onChange={(e) => setHeardAbout(e.target.value)}
-            >
-              <option value="">Choose…</option>
-              {HEARD_ABOUT_OPTIONS.map((o) => (
-                <option key={o} value={o}>{o}</option>
-              ))}
-            </select>
-            {fieldError("heardAbout")}
-          </div>
-        </div>
-        )}
-      </fieldset>
+              <div id="field-dob" className="sm:col-span-2">
+                <DobField
+                  value={dob}
+                  onChange={setDob}
+                  labelCls={labelCls}
+                  inputCls={inputCls}
+                />
+                {fieldError("dob")}
+              </div>
+              <div id="field-skillLevel">
+                <label htmlFor="skillLevel" className={labelCls}>
+                  Skill level
+                </label>
+                <SkillLevelSelect
+                  value={skillLevel}
+                  onChange={setSkillLevel}
+                  inputCls={inputCls}
+                />
+                {fieldError("skillLevel")}
+              </div>
+              <div id="field-city">
+                <CityField
+                  value={city}
+                  onChange={(next) => {
+                    setCity(next);
+                    // Picking "Milton, ON" answers the province too. Typed text
+                    // leaves whatever was chosen alone.
+                    const picked = regionFromCityLabel(next);
+                    if (picked) setRegion(picked);
+                  }}
+                  labelCls={labelCls}
+                  inputCls={inputCls}
+                />
+                {fieldError("city")}
+              </div>
+              <div id="field-region">
+                <label htmlFor="region" className={labelCls}>
+                  Province or state{" "}
+                  <span className="font-normal text-ink/70">(optional)</span>
+                </label>
+                <select
+                  id="region"
+                  className={inputCls}
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                >
+                  <option value="">Prefer not to say</option>
+                  {CANADIAN_REGIONS.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.label}
+                    </option>
+                  ))}
+                  {region &&
+                    !CANADIAN_REGIONS.some(
+                      (option) => option.code === region,
+                    ) && <option value={region}>{region}</option>}
+                </select>
+              </div>
+              <div id="field-country">
+                <label htmlFor="country" className={labelCls}>
+                  Country{" "}
+                  <span className="font-normal text-ink/70">(optional)</span>
+                </label>
+                <select
+                  id="country"
+                  className={inputCls}
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                >
+                  {COUNTRIES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                  <option value="Other">Somewhere else</option>
+                </select>
+              </div>
+              <div id="field-heardAbout">
+                <label htmlFor="heardAbout" className={labelCls}>
+                  How did you hear about us?{" "}
+                  <span className="font-normal text-ink/70">(optional)</span>
+                </label>
+                <select
+                  id="heardAbout"
+                  className={inputCls}
+                  value={heardAbout}
+                  onChange={(e) => setHeardAbout(e.target.value)}
+                >
+                  <option value="">Choose…</option>
+                  {HEARD_ABOUT_OPTIONS.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+                {fieldError("heardAbout")}
+              </div>
+            </div>
+          )}
+        </fieldset>
 
-      {/* Emergency contact */}
-      {/* Everyone gives one, not only youth players: the club plays in school
+        {/* Emergency contact */}
+        {/* Everyone gives one, not only youth players: the club plays in school
           gyms with no staff on site after hours, and the roster the coach
           carries is the only place this number will ever be looked up. */}
-      <fieldset onFocus={() => setCommitted(true)} className={sectionCls}>
-        <legend className="sr-only">
-          {detailsOpen ? "3. Emergency contact and health" : "3. Health"}
-        </legend>
-        <StepHeading
-          number="3"
-          title={detailsOpen ? "Emergency contact & health" : "Health"}
-          description="This information stays private and helps our team respond safely if you need support."
-        />
-        {detailsOpen && (
-        <>
-        <p className="mb-5 rounded-xl bg-court/50 p-4 text-lg text-ink/70">
-          Someone we can reach if you get hurt while you&apos;re playing. Please don&apos;t use your
-          own number.
-        </p>
-        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-          <div id="field-emergencyName">
-            <label htmlFor="emergencyName" className={labelCls}>Contact name</label>
-            <input
-              id="emergencyName"
-              className={inputCls}
-              value={emergencyName}
-              onChange={(e) => setEmergencyName(e.target.value)}
-              autoComplete="off"
-              {...problemProps("emergencyName")}
-            />
-            {fieldError("emergencyName")}
-          </div>
-          <div id="field-emergencyPhone">
-            <label htmlFor="emergencyPhone" className={labelCls}>Contact phone</label>
-            <input
-              id="emergencyPhone"
-              type="tel"
-              className={inputCls}
-              value={emergencyPhone}
-              onChange={(e) => setEmergencyPhone(e.target.value)}
-              autoComplete="off"
-              {...problemProps("emergencyPhone")}
-            />
-            {fieldError("emergencyPhone")}
-          </div>
-          <div id="field-emergencyRelationship" className="sm:col-span-2 sm:max-w-xs">
-            <label htmlFor="emergencyRelationship" className={labelCls}>
-              How are they related to you?
-            </label>
-            <input
-              id="emergencyRelationship"
-              className={inputCls}
-              value={emergencyRelationship}
-              placeholder="Spouse, son, neighbour…"
-              onChange={(e) => setEmergencyRelationship(e.target.value)}
-              autoComplete="off"
-              {...problemProps("emergencyRelationship")}
-            />
-            {fieldError("emergencyRelationship")}
-          </div>
-        </div>
-        </>
-        )}
+        <fieldset onFocus={() => setCommitted(true)} className={sectionCls}>
+          <legend className="sr-only">
+            {detailsOpen ? "3. Emergency contact and health" : "3. Health"}
+          </legend>
+          <StepHeading
+            number="3"
+            title={detailsOpen ? "Emergency contact & health" : "Health"}
+            description="This information stays private and helps our team respond safely if you need support."
+          />
+          {detailsOpen && (
+            <>
+              <p className="mb-5 rounded-xl bg-court/50 p-4 text-lg text-ink/70">
+                Someone we can reach if you get hurt while you&apos;re playing.
+                Please don&apos;t use your own number.
+              </p>
+              <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                <div id="field-emergencyName">
+                  <label htmlFor="emergencyName" className={labelCls}>
+                    Contact name
+                  </label>
+                  <input
+                    id="emergencyName"
+                    className={inputCls}
+                    value={emergencyName}
+                    onChange={(e) => setEmergencyName(e.target.value)}
+                    autoComplete="off"
+                    {...problemProps("emergencyName")}
+                  />
+                  {fieldError("emergencyName")}
+                </div>
+                <div id="field-emergencyPhone">
+                  <label htmlFor="emergencyPhone" className={labelCls}>
+                    Contact phone
+                  </label>
+                  <input
+                    id="emergencyPhone"
+                    type="tel"
+                    className={inputCls}
+                    value={emergencyPhone}
+                    onChange={(e) => setEmergencyPhone(e.target.value)}
+                    autoComplete="off"
+                    {...problemProps("emergencyPhone")}
+                  />
+                  {fieldError("emergencyPhone")}
+                </div>
+                <div
+                  id="field-emergencyRelationship"
+                  className="sm:col-span-2 sm:max-w-xs"
+                >
+                  <label htmlFor="emergencyRelationship" className={labelCls}>
+                    How are they related to you?
+                  </label>
+                  <input
+                    id="emergencyRelationship"
+                    className={inputCls}
+                    value={emergencyRelationship}
+                    placeholder="Spouse, son, neighbour…"
+                    onChange={(e) => setEmergencyRelationship(e.target.value)}
+                    autoComplete="off"
+                    {...problemProps("emergencyRelationship")}
+                  />
+                  {fieldError("emergencyRelationship")}
+                </div>
+              </div>
+            </>
+          )}
 
-        {/* Health. Two optional questions, not a medical form: the club asked
+          {/* Health. Two optional questions, not a medical form: the club asked
             for this after a player had a heart attack at a session, and the
             same club's worry is that registration is already too long. Both
             answers go to the coach's roster and nowhere else - never emailed,
             never exported. See 0023_participant_medical.sql. */}
-        {/* Folded shut for a returning player, who is here to click and pay and
+          {/* Folded shut for a returning player, who is here to click and pay and
             has two empty optional boxes in their way. Folded, never filled: the
             answers still start blank every time. */}
-        <details
-          open={healthOpen}
-          onToggle={(e) => setHealthOpen(e.currentTarget.open)}
-          className={`group overflow-hidden rounded-xl border border-ink/15 bg-court/40 ${detailsOpen ? "mt-7" : ""}`}
-        >
-          <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-lg font-bold sm:px-5">
-            <span>Anything the coach should know if you need help on the court?</span>
-            <Icon
-              name="chevron"
-              className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <div className="border-t border-ink/15 bg-white px-4 pb-5 pt-4 sm:px-5">
-            <p className="mb-4 text-lg text-ink/70">
-              Both are optional, and only our staff see them.
-            </p>
-            <div className="space-y-5">
-            <div id="field-allergies">
-              <label htmlFor="allergies" className={labelCls}>
-                Allergies <span className="font-normal text-ink/70">(optional)</span>
-              </label>
+          <details
+            open={healthOpen}
+            onToggle={(e) => setHealthOpen(e.currentTarget.open)}
+            className={`group overflow-hidden rounded-xl border border-ink/15 bg-court/40 ${detailsOpen ? "mt-7" : ""}`}
+          >
+            <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-lg font-bold sm:px-5">
+              <span>
+                Anything the coach should know if you need help on the court?
+              </span>
+              <Icon
+                name="chevron"
+                className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div className="border-t border-ink/15 bg-white px-4 pb-5 pt-4 sm:px-5">
+              <p className="mb-4 text-lg text-ink/70">
+                Both are optional, and only our staff see them.
+              </p>
+              <div className="space-y-5">
+                <div id="field-allergies">
+                  <label htmlFor="allergies" className={labelCls}>
+                    Allergies{" "}
+                    <span className="font-normal text-ink/70">(optional)</span>
+                  </label>
+                  <input
+                    id="allergies"
+                    className={inputCls}
+                    value={allergies}
+                    maxLength={ALLERGIES_MAX}
+                    placeholder="Peanuts, bee stings, penicillin…"
+                    onChange={(e) => setAllergies(e.target.value)}
+                    autoComplete="off"
+                    {...problemProps("allergies")}
+                  />
+                  {fieldError("allergies")}
+                </div>
+                <div id="field-medicalNotes">
+                  <label htmlFor="medicalNotes" className={labelCls}>
+                    Medical conditions or medications{" "}
+                    <span className="font-normal text-ink/70">(optional)</span>
+                  </label>
+                  <textarea
+                    id="medicalNotes"
+                    className={`${textareaCls} min-h-24`}
+                    value={medicalNotes}
+                    maxLength={MEDICAL_NOTES_MAX}
+                    rows={3}
+                    placeholder="Asthma, inhaler in my bag. Heart condition. Diabetic."
+                    onChange={(e) => setMedicalNotes(e.target.value)}
+                    autoComplete="off"
+                    {...problemProps("medicalNotes")}
+                  />
+                  {fieldError("medicalNotes")}
+                </div>
+              </div>
+            </div>
+          </details>
+        </fieldset>
+
+        {/* Waiver */}
+        <fieldset className={sectionCls}>
+          <legend className="sr-only">4. Waiver</legend>
+          <StepHeading
+            number="4"
+            title="Waiver"
+            description="Please review the participation and media terms before continuing."
+          />
+          <p className="mb-4 text-lg leading-relaxed">{WAIVER_SUMMARY}</p>
+          <details className="group mb-5 overflow-hidden rounded-xl border border-ink/20 bg-court/40">
+            <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-lg font-bold sm:px-5">
+              <span>Read the full waiver & refund policy</span>
+              <Icon
+                name="chevron"
+                className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div className="space-y-3 border-t border-ink/15 bg-white px-4 pb-5 pt-4 text-base leading-relaxed sm:px-5">
+              <p>{WAIVER_TEXT}</p>
+              <p>{MEDIA_CONSENT_TEXT}</p>
+              <p>{REFUND_POLICY_TEXT}</p>
+            </div>
+          </details>
+          <div id="field-waiver">
+            <label className="flex cursor-pointer items-start gap-4 rounded-xl border-2 border-ink/20 bg-court/50 p-4 text-lg transition hover:border-ink/50 sm:p-5">
               <input
-                id="allergies"
-                className={inputCls}
-                value={allergies}
-                maxLength={ALLERGIES_MAX}
-                placeholder="Peanuts, bee stings, penicillin…"
-                onChange={(e) => setAllergies(e.target.value)}
-                autoComplete="off"
-                {...problemProps("allergies")}
+                type="checkbox"
+                checked={waiver}
+                onChange={(e) => setWaiver(e.target.checked)}
+                className="mt-1 h-6 w-6 accent-brand"
+                {...problemProps("waiver")}
               />
-              {fieldError("allergies")}
-            </div>
-            <div id="field-medicalNotes">
-              <label htmlFor="medicalNotes" className={labelCls}>
-                Medical conditions or medications{" "}
-                <span className="font-normal text-ink/70">(optional)</span>
-              </label>
-              <textarea
-                id="medicalNotes"
-                className={`${textareaCls} min-h-24`}
-                value={medicalNotes}
-                maxLength={MEDICAL_NOTES_MAX}
-                rows={3}
-                placeholder="Asthma, inhaler in my bag. Heart condition. Diabetic."
-                onChange={(e) => setMedicalNotes(e.target.value)}
-                autoComplete="off"
-                {...problemProps("medicalNotes")}
-              />
-              {fieldError("medicalNotes")}
-            </div>
-            </div>
+              <span className="font-bold">
+                I have read the waiver and media consent, and I agree.
+              </span>
+            </label>
+            {fieldError("waiver")}
           </div>
-        </details>
-      </fieldset>
+        </fieldset>
 
-      {/* Waiver */}
-      <fieldset className={sectionCls}>
-        <legend className="sr-only">4. Waiver</legend>
-        <StepHeading
-          number="4"
-          title="Waiver"
-          description="Please review the participation and media terms before continuing."
-        />
-        <p className="mb-4 text-lg leading-relaxed">{WAIVER_SUMMARY}</p>
-        <details className="group mb-5 overflow-hidden rounded-xl border border-ink/20 bg-court/40">
-          <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-lg font-bold sm:px-5">
-            <span>Read the full waiver</span>
-            <Icon
-              name="chevron"
-              className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <div className="space-y-3 border-t border-ink/15 bg-white px-4 pb-5 pt-4 text-base leading-relaxed sm:px-5">
-            <p>{WAIVER_TEXT}</p>
-            <p>{MEDIA_CONSENT_TEXT}</p>
-            <p>{REFUND_POLICY_TEXT}</p>
-          </div>
-        </details>
-        <div id="field-waiver">
-          <label className="flex cursor-pointer items-start gap-4 rounded-xl border-2 border-ink/20 bg-court/50 p-4 text-lg transition hover:border-ink/50 sm:p-5">
-            <input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)}
-              className="mt-1 h-6 w-6 accent-brand" {...problemProps("waiver")} />
-            <span className="font-bold">I have read the waiver and media consent, and I agree.</span>
-          </label>
-          {fieldError("waiver")}
-        </div>
-      </fieldset>
-
-      {/* Payment */}
-      <fieldset id="payment" tabIndex={-1} className={`${sectionCls} border-brand/35`}>
-        <legend className="sr-only">5. Pay and finish</legend>
-        <StepHeading
-          number="5"
-          title="Pay & finish"
-          description="Choose your payment method. We will email your confirmation immediately."
-        />
-        {/* Promo codes apply to any package, so this sits outside the drop-in
+        {/* Payment */}
+        <fieldset
+          id="payment"
+          tabIndex={-1}
+          className={`${sectionCls} border-brand/35`}
+        >
+          <legend className="sr-only">5. Pay and finish</legend>
+          <StepHeading
+            number="5"
+            title="Pay & finish"
+            description="Choose your payment method. We will email your confirmation immediately."
+          />
+          {/* Promo codes apply to any package, so this sits outside the drop-in
             branch that holds the free-nights code box. */}
-        <div className="mb-6 rounded-xl bg-court/50 p-4 sm:p-5">
-          <label htmlFor="promoCode" className={labelCls}>
-            Promo code? (optional)
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              id="promoCode"
-              className={inputCls}
-              value={promoInput}
-              placeholder="SPRING25"
-              autoCapitalize="characters"
-              autoComplete="off"
-              onChange={(e) => {
-                setPromoInput(e.target.value);
-                setAppliedPromo(null);
-                setPromoError(null);
-              }}
-            />
-            <button
-              type="button"
-              onClick={applyPromo}
-              disabled={promoPending || !promoInput.trim() || !hasPriceableSelection}
-              aria-label="Apply promo code"
-              className="min-h-12 shrink-0 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-ink hover:text-white disabled:border-ink/20 disabled:bg-white disabled:text-ink/30"
-            >
-              {promoPending ? "Checking…" : "Apply"}
-            </button>
+          <div className="mb-6 rounded-xl bg-court/50 p-4 sm:p-5">
+            <label htmlFor="promoCode" className={labelCls}>
+              Promo code? (optional)
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id="promoCode"
+                className={inputCls}
+                value={promoInput}
+                placeholder="SPRING25"
+                autoCapitalize="characters"
+                autoComplete="off"
+                onChange={(e) => {
+                  setPromoInput(e.target.value);
+                  setAppliedPromo(null);
+                  setPromoError(null);
+                }}
+              />
+              <button
+                type="button"
+                onClick={applyPromo}
+                disabled={
+                  promoPending || !promoInput.trim() || !hasPriceableSelection
+                }
+                aria-label="Apply promo code"
+                className="min-h-12 shrink-0 rounded-xl border-2 border-ink bg-white px-5 text-lg font-bold transition hover:bg-ink hover:text-white disabled:border-ink/20 disabled:bg-white disabled:text-ink/30"
+              >
+                {promoPending ? "Checking…" : "Apply"}
+              </button>
+            </div>
+            {appliedPromo && (
+              <p aria-live="polite" className="mt-2 text-lg font-bold text-go">
+                {appliedPromo.label} - {formatMoney(promoDiscount)} off.
+              </p>
+            )}
+            {promoError && (
+              <p
+                aria-live="polite"
+                className="mt-2 text-lg font-bold text-brand"
+              >
+                {promoError}
+              </p>
+            )}
           </div>
-          {appliedPromo && (
-            <p aria-live="polite" className="mt-2 text-lg font-bold text-go">
-              {appliedPromo.label} - {formatMoney(promoDiscount)} off.
-            </p>
-          )}
-          {promoError && (
-            <p aria-live="polite" className="mt-2 text-lg font-bold text-brand">
-              {promoError}
-            </p>
-          )}
-        </div>
 
-        <p className="mb-6 rounded-xl bg-ink px-5 py-4 text-xl text-white sm:text-2xl">
-          {hasPriceableSelection ? (
-            <>
-              Total: <strong>{formatMoney(payable)}{payable > 0 ? " +tax" : ""}</strong>
-            </>
-          ) : (
-            `Pick your ${unit}(s) above to see the total.`
-          )}
-        </p>
-        {/* Every unanswered question at once, each one a link to the box it
+          <p className="mb-6 rounded-xl bg-ink px-5 py-4 text-xl text-white sm:text-2xl">
+            {hasPriceableSelection ? (
+              <>
+                Total:{" "}
+                <strong>
+                  {formatMoney(payable)}
+                  {payable > 0 ? " +tax" : ""}
+                </strong>
+              </>
+            ) : (
+              `Pick your ${unit}(s) above to see the total.`
+            )}
+          </p>
+          {/* Every unanswered question at once, each one a link to the box it
             belongs to. The player pressed a button down here, so the list is
             here rather than at the top of a form seven screens long - and it
             takes focus, so a screen reader announces the count instead of
             leaving the message sitting silently in a distant fieldset. */}
-        {problems.length > 0 && (
-          <div
-            ref={problemSummary}
-            tabIndex={-1}
-            role="alert"
-            className="mb-6 rounded-xl border-2 border-brand bg-brand-tint/40 p-5"
-          >
-            <p className="text-lg font-bold text-brand">
-              {problems.length === 1
-                ? "Please check one answer below."
-                : `Please check ${problems.length} answers below.`}
-            </p>
-            <ul className="mt-3 space-y-2">
-              {problems.map((p) => (
-                <li key={p.field} className="text-lg">
-                  <a href={FIELD_ANCHORS[p.field].href} className="font-bold underline">
-                    {FIELD_ANCHORS[p.field].label}
-                  </a>
-                  {" - "}
-                  {p.message}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="mb-4 rounded-xl border-2 border-brand bg-brand-tint/40 p-4 text-lg font-bold text-brand">
-            {error}
-          </p>
-        )}
-        {hasPriceableSelection && payable === 0 ? (
-          <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
-            {pending ? "One moment…" : "Register for free"}
-          </Button>
-        ) : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Button size="lg" disabled={pending} onClick={() => submit("etransfer")}>
-                {pending ? "One moment…" : "Pay by Interac e-Transfer"}
-              </Button>
-              <Button size="lg" disabled={pending} onClick={() => submit("stripe")}>
-                {pending ? "One moment…" : "Pay by card"}
-              </Button>
+          {problems.length > 0 && (
+            <div
+              ref={problemSummary}
+              tabIndex={-1}
+              role="alert"
+              className="mb-6 rounded-xl border-2 border-brand bg-brand-tint/40 p-5"
+            >
+              <p className="text-lg font-bold text-brand">
+                {problems.length === 1
+                  ? "Please check one answer below."
+                  : `Please check ${problems.length} answers below.`}
+              </p>
+              <ul className="mt-3 space-y-2">
+                {problems.map((p) => (
+                  <li key={p.field} className="text-lg">
+                    <a
+                      href={FIELD_ANCHORS[p.field].href}
+                      className="font-bold underline"
+                    >
+                      {FIELD_ANCHORS[p.field].label}
+                    </a>
+                    {" - "}
+                    {p.message}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="mt-4 text-lg text-ink/70">
-              E-transfer instructions arrive by email right after you register.
+          )}
+          {error && (
+            <p
+              role="alert"
+              className="mb-4 rounded-xl border-2 border-brand bg-brand-tint/40 p-4 text-lg font-bold text-brand"
+            >
+              {error}
             </p>
-            {/* Card networks require the surcharge to be disclosed before the
+          )}
+          {hasPriceableSelection && payable === 0 ? (
+            <Button
+              size="lg"
+              disabled={pending}
+              onClick={() => submit("etransfer")}
+            >
+              {pending ? "One moment…" : "Register for free"}
+            </Button>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Button
+                  size="lg"
+                  disabled={pending}
+                  onClick={() => submit("etransfer")}
+                >
+                  {pending ? "One moment…" : "Pay by Interac e-Transfer"}
+                </Button>
+                <Button
+                  size="lg"
+                  disabled={pending}
+                  onClick={() => submit("stripe")}
+                >
+                  {pending ? "One moment…" : "Pay by card"}
+                </Button>
+              </div>
+              <p className="mt-4 text-lg text-ink/70">
+                E-transfer instructions arrive by email right after you
+                register.
+              </p>
+              {/* Card networks require the surcharge to be disclosed before the
                 player commits, not on the Stripe page after. */}
-            <p className="mt-2 text-lg text-ink/70">{formatCardFeeNote(payable)}</p>
-          </>
-        )}
-      </fieldset>
+              <p className="mt-2 text-lg text-ink/70">
+                {formatCardFeeNote(payable)}
+              </p>
+            </>
+          )}
+        </fieldset>
       </form>
 
       {price && (

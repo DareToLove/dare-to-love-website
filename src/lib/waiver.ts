@@ -23,7 +23,7 @@ export const MEDIA_CONSENT_TEXT =
 
 export const REFUND_POLICY_TEXT =
   "Refund Policy: There are no refunds within 14 days of the start of the program. However, " +
-  "you may find a sub and they can pay you for days missed.";
+  "you may find a sub and they can pay you for days missed. A $15 administrative fee will apply to all processed refunds.";
 
 export const WAIVER_SUMMARY =
   "I understand there are risks in participating, I release the club and its partners from " +
