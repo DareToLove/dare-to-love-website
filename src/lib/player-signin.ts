@@ -1,3 +1,4 @@
+import { TURNSTILE_ERROR } from "./turnstile";
 import { retryMessageFromParam } from "./rate-limit";
 
 /**
@@ -57,6 +58,8 @@ export function playerSignInMessage(
     case "send":
       // Deliberately not "we could not find that address": see the note above.
       return "We could not send a code just now. Please check the address and try again in a moment.";
+    case "check":
+      return TURNSTILE_ERROR;
     case "password":
       return "Wrong email or password. You can sign in with an emailed code instead.";
     default:

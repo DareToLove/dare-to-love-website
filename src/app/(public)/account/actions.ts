@@ -11,6 +11,7 @@ import {
   verifyPlayerCode,
 } from "@/lib/auth";
 import { playerPasswordError } from "@/lib/player-password";
+import { verifyHuman } from "@/lib/turnstile";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 import { setHiddenFromRosters } from "@/lib/queries/session-attendees";
 import { normalizeEmail } from "@/lib/member-key";
@@ -35,9 +36,17 @@ import { todayToronto } from "@/lib/dates";
  */
 
 export async function sendCode(formData: FormData) {
+  const source = formData.get("source") === "verify" ? "verify" : "signup";
+  // Creating an account emails a code to whatever address is typed, so the
+  // sign-up page carries the same human check as the public forms. The "send
+  // again" link on the verify page does not: that visitor already passed it,
+  // and the per-address rate limit covers repeats.
+  if (source === "signup" && !(await verifyHuman(formData, (await requestActor()).ip))) {
+    redirect("/account/signup?error=check");
+  }
   await requestPlayerCode(
     String(formData.get("email") ?? ""),
-    formData.get("source") === "verify" ? "verify" : "signup"
+    source
   );
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/Button";
+import { Turnstile } from "@/components/Turnstile";
 import { SignInLogo } from "@/components/SignInLogo";
 import { currentPlayer } from "@/lib/auth";
 import { CODE_LENGTH, playerSignInMessage } from "@/lib/player-signin";
@@ -45,6 +46,7 @@ export default async function PlayerSignupPage({
             className={inputCls}
           />
         </div>
+        <Turnstile />
         <Button type="submit" size="lg" className="w-full">Email me a code</Button>
       </form>
       <p className="mt-8 text-lg text-ink/70">
