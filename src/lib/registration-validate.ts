@@ -1,3 +1,4 @@
+import type { PaddleChoice } from "./paddle";
 import type { AgeBracket, PriceKind } from "./db/types";
 import { validateCity } from "./city";
 import { isValidDob } from "./dob";
@@ -55,6 +56,11 @@ export interface RegistrationInput {
   country?: string | null;
   waiverAccepted: boolean;
   paymentMethod: "stripe" | "etransfer";
+  /**
+   * The paddle question, asked on pickleball only. Absent = "own", which is
+   * what every path that does not ask (admin entry, the importer) means.
+   */
+  paddle?: PaddleChoice | null;
 }
 
 /** Digits only, so "(416) 555-0100" and "4165550100" compare equal. */

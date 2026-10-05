@@ -102,7 +102,7 @@ export default async function AdminTodayPage({
                           <span className="block text-sm font-normal">sub for {p.subFor}</span>
                         )}
                       </td>
-                      <td className="px-4 py-2">{priceKindLabel(p.purchase)}</td>
+                      <td className="px-4 py-2">{priceKindLabel(p.purchase)}{p.paddle && <span className="block font-bold">{p.paddle}</span>}</td>
                       <td className="px-4 py-2">{p.skill}</td>
                       <td className="px-4 py-2">{p.ageBracket}</td>
                       <td className="px-4 py-2">

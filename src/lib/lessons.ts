@@ -235,6 +235,25 @@ export interface LessonRequestInput {
   phone: string;
   /** Free text: when they can play, who they want in their group. */
   notes: string;
+  /** A PADDLE_OPTIONS id. */
+  paddle: string;
+}
+
+/**
+ * Asked on every lesson request (Lillian, 2026-09-28). Rental is paid with the
+ * lesson, which is priced by phone anyway; "buy" only tells the club to send
+ * what it has for sale, so both land in the notes the club is emailed.
+ */
+export const PADDLE_OPTIONS = [
+  { id: "own", label: "I have my own paddle", note: "" },
+  { id: "rent", label: "I don't have a paddle - rent me one for $5 for the night", note: "Paddle: wants to RENT one ($5 for the night)" },
+  { id: "buy", label: "I'm interested in buying a paddle", note: "Paddle: interested in BUYING one - send what we have for sale" },
+] as const;
+
+/** The notes as stored and emailed: the paddle answer on its own first line. */
+export function lessonNotesWithPaddle(input: LessonRequestInput): string {
+  const line = PADDLE_OPTIONS.find((p) => p.id === input.paddle)?.note ?? "";
+  return [line, input.notes].filter(Boolean).join("\n");
 }
 
 export interface LessonFormState {
@@ -250,6 +269,7 @@ export const emptyLessonForm: LessonRequestInput = {
   email: "",
   phone: "",
   notes: "",
+  paddle: "own",
 };
 
 /**
@@ -273,6 +293,7 @@ export function validateLessonRequest(input: LessonRequestInput): string[] {
     problems.push("Enter a phone number with area code.");
   }
   if (input.notes.length > 2000) problems.push("Keep the note under 2000 characters.");
+  if (!PADDLE_OPTIONS.some((p) => p.id === input.paddle)) problems.push("Tell us whether you need a paddle.");
   return problems;
 }
 

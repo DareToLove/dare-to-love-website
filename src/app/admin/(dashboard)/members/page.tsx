@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listMembers } from "@/lib/queries/members";
+import { listPklSignups } from "@/lib/queries/pkl-signups";
 import { MemberRow } from "@/components/admin/MemberRow";
 import { activeSanctionKeys } from "@/lib/queries/sanctions";
 import { memberKey } from "@/lib/member-key";
@@ -16,10 +17,17 @@ export default async function MembersPage({
   const { q: search } = await searchParams;
   // One query for every member with something in force, rather than one per
   // row: the list is the whole club, and a badge is not worth N round trips.
-  const [members, sanctions] = await Promise.all([
+  const [members, sanctions, pkl] = await Promise.all([
     listMembers(search?.trim() || null),
     activeSanctionKeys(),
+    // Never fatal: the table belongs to PKLball+, and the member list must
+    // still load if its shape ever changes under us.
+    listPklSignups().catch((e) => {
+      console.error("PKLball+ sign-ups unavailable", e);
+      return null;
+    }),
   ]);
+  const pklSignedUp = pkl?.filter((p) => p.signed_up) ?? [];
   const today = todayToronto();
 
   return (
@@ -91,6 +99,44 @@ export default async function MembersPage({
           </tbody>
         </table>
       </div>
+
+      <section className="mt-10">
+        <h2 className="font-display text-2xl uppercase mb-2">On PKLball+</h2>
+        {pkl === null ? (
+          <p className="text-lg">PKLball+ could not be read just now.</p>
+        ) : pklSignedUp.length === 0 ? (
+          <p className="text-lg">
+            Nobody yet. Players who sign up on pklballplus.com with the email they registered here
+            appear once PKLball+ matches them to their registration.
+          </p>
+        ) : (
+          <>
+            <p className="text-lg mb-4">
+              {pklSignedUp.length} club member{pklSignedUp.length === 1 ? " has" : "s have"} signed up on
+              pklballplus.com with the email they registered here.
+            </p>
+            <table className="w-full tabular-nums border-2 border-ink">
+              <thead>
+                <tr>
+                  {["Member", "Email", "Membership from", "Free until"].map((h) => (
+                    <th key={h} className="border border-ink bg-ink text-white p-2 text-lg text-left">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pklSignedUp.map((p) => (
+                  <tr key={p.email}>
+                    <td className="border border-ink p-2 text-lg">{p.name ?? "-"}</td>
+                    <td className="border border-ink p-2 text-lg">{p.email}</td>
+                    <td className="border border-ink p-2 text-lg">{p.granted_at}</td>
+                    <td className="border border-ink p-2 text-lg">{p.expires_at}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </section>
     </div>
   );
 }

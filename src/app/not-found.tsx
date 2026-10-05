@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 const DESTINATIONS = [
   { href: "/pickleball", title: "Pickleball", body: "Find a court, a night, and an open spot near you." },
   { href: "/pickleball/schedule", title: "The schedule", body: "Every play date this season, by location." },
-  { href: "/basketball", title: "FAITH over Fear", body: "Basketball for grades 4 to 8." },
+  { href: "/basketball", title: "FAITH over Fear", body: "Basketball for grades 7 and up." },
   { href: "/faq", title: "Common questions", body: "Payment, refunds, skill levels, and what to bring." },
   { href: "/who-we-are", title: "Our story", body: "Who runs the club, and why, since 1999." },
   { href: "/contact", title: "Contact us", body: `Ask a question. We reply within ${RESPONSE_TIME}.` },

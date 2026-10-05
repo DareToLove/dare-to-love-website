@@ -127,6 +127,10 @@ const PUBLIC_ENTRY_POINTS: Record<string, string> = {
     "Public form. Writes one unlisted coach row for staff to review; reads nothing back.",
   "src/app/(public)/group-booking/actions.ts::submitGroupBooking":
     "Public form. Writes one enquiry; charges nothing and reads nothing back.",
+  "src/app/(public)/shop/actions.ts::buyProduct":
+    "Public form. Writes one order and takes its stock; money is collected by Stripe or checked by staff before anything is handed over.",
+  "src/app/(public)/shop/actions.ts::submitShopInterest":
+    "Public form. Writes one enquiry; charges nothing and reads nothing back.",
   "src/app/(public)/clinic/[id]/actions.ts::submitClinicSignup":
     "Public form. Adds the sender to a clinic list, the way a sheet on a door works.",
 

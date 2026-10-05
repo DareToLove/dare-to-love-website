@@ -11,6 +11,7 @@ import {
 } from "@/app/admin/(dashboard)/calendar/actions";
 import type { SessionDateStatus } from "@/lib/db/types";
 import { priceKindLabel } from "@/lib/pricing";
+import { CLUB_CONTACT_LINE, CUSTOM_NOTICE_MAX, NOTICE_AUDIENCES } from "@/lib/cancellation-notice";
 
 export interface CalendarEvent {
   sessionDateId: string;
@@ -50,6 +51,10 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [attendees, setAttendees] = useState<DateAttendees | null>(null);
   const [loading, startLoading] = useTransition();
+  const [notify, setNotify] = useState(false);
+  const [mode, setMode] = useState<"standard" | "custom">("standard");
+  const [customText, setCustomText] = useState("");
+  const [reviewed, setReviewed] = useState(false);
 
   function open() {
     dialogRef.current?.showModal();
@@ -167,7 +172,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                             <span className="block text-sm">sub for {p.subFor}</span>
                           )}
                         </td>
-                        <td className="border border-ink p-2">{priceKindLabel(p.purchase)}</td>
+                        <td className="border border-ink p-2">{priceKindLabel(p.purchase)}{p.paddle && <span className="block font-bold">{p.paddle}</span>}</td>
                         <td className="border border-ink p-2">{p.skill}</td>
                         <td className="border border-ink p-2">
                           {p.status === "paid" ? "Paid" : `Pending (${p.method})`}
@@ -315,12 +320,75 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
             )}
             {!cancelled && (
               <label className="flex items-center gap-3 text-lg min-h-12">
-                <input type="checkbox" name="notifyPlayers" className="h-6 w-6 accent-[#e22b2b]" />
+                <input type="checkbox" name="notifyPlayers" checked={notify}
+                  onChange={(e) => setNotify(e.target.checked)} className="h-6 w-6 accent-[#e22b2b]" />
                 Email the registered players (once each)
               </label>
             )}
-            <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
-              {cancelled ? "Put this night back on" : "Cancel"}
+            {!cancelled && notify && (
+              <div className="mt-2 space-y-3 border-2 border-ink p-3">
+                <p className="text-base text-ink/70">
+                  For &quot;this night only&quot;. Losing the rest of the season sends one notice to everyone instead.
+                </p>
+                <fieldset>
+                  <legend className="font-bold text-lg">Who to email</legend>
+                  {NOTICE_AUDIENCES.map((a) => (
+                    <label key={a.id} className="flex items-center gap-3 text-lg min-h-12">
+                      <input type="checkbox" name="audience" value={a.id} defaultChecked
+                        className="h-6 w-6 accent-[#e22b2b]" />
+                      {a.label}
+                    </label>
+                  ))}
+                  <p className="text-base text-ink/70">
+                    Season bundlers are told their guaranteed number of nights still stands - no code, no refund.
+                  </p>
+                </fieldset>
+                <fieldset>
+                  <legend className="font-bold text-lg">Email to drop-ins and packagers</legend>
+                  <label className="flex items-center gap-3 text-lg min-h-12">
+                    <input type="radio" name="noticeMode" value="standard" checked={mode === "standard"}
+                      onChange={() => setMode("standard")} className="h-6 w-6 accent-[#e22b2b]" />
+                    Standard: a code for another night + $5 off, both expiring in 30 days
+                  </label>
+                  <label className="flex items-center gap-3 text-lg min-h-12">
+                    <input type="radio" name="noticeMode" value="custom" checked={mode === "custom"}
+                      onChange={() => { setMode("custom"); setReviewed(false); }}
+                      className="h-6 w-6 accent-[#e22b2b]" />
+                    Write my own
+                  </label>
+                </fieldset>
+                {mode === "custom" && (
+                  <div>
+                    <label className={labelCls} htmlFor={`custom-${event.sessionDateId}`}>
+                      Your message ({customText.length} / {CUSTOM_NOTICE_MAX})
+                    </label>
+                    <textarea id={`custom-${event.sessionDateId}`} name="customText" rows={6}
+                      maxLength={CUSTOM_NOTICE_MAX} value={customText}
+                      onChange={(e) => { setCustomText(e.target.value); setReviewed(false); }}
+                      className="w-full border-2 border-ink px-3 py-2 text-lg" />
+                    {!reviewed ? (
+                      <button type="button" disabled={!customText.trim()} onClick={() => setReviewed(true)}
+                        className="mt-2 min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+                        Review
+                      </button>
+                    ) : (
+                      <div className="mt-2 border-2 border-ink bg-court p-3 text-lg">
+                        <p className="font-bold">Each drop-in and packager will receive:</p>
+                        <p className="mt-2">Dear [their first name],</p>
+                        <p className="mt-2 whitespace-pre-line">{customText.trim()}</p>
+                        <p className="mt-2 text-base">{CLUB_CONTACT_LINE}</p>
+                        <p className="mt-2 text-base">Be well. God bless. The Admin Team at DARE to LOVE Sports Club</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            <button
+              disabled={!cancelled && notify && mode === "custom" && !reviewed}
+              className="mt-3 min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court disabled:opacity-50"
+            >
+              {cancelled ? "Put this night back on" : notify && mode === "custom" ? "Submit - cancel and email" : "Cancel"}
             </button>
             {cancelled && (
               <p className="mt-2 text-base text-ink/70">

@@ -5,7 +5,7 @@ import { Turnstile } from "@/components/Turnstile";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/Button";
 import { submitLessonRequest } from "@/app/(public)/lessons/actions";
-import { initialLessonState, LESSON_OPTIONS } from "@/lib/lessons";
+import { initialLessonState, LESSON_OPTIONS, PADDLE_OPTIONS } from "@/lib/lessons";
 import { formatPriceWithHst } from "@/lib/tax";
 import { inputCls, labelCls, sectionCls, textareaCls } from "@/components/form-styles";
 
@@ -135,6 +135,19 @@ export function LessonRequestForm({
             defaultValue={v.phone} autoComplete="tel" />
         </div>
       </div>
+
+      <fieldset>
+        <legend className={labelCls}>Paddle</legend>
+        <div className="mt-2 space-y-2">
+          {PADDLE_OPTIONS.map((p) => (
+            <label key={p.id} className="flex min-h-12 items-center gap-3 text-lg">
+              <input type="radio" name="paddle" value={p.id} defaultChecked={(v.paddle || "own") === p.id}
+                className="h-6 w-6" />
+              {p.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div>
         <label htmlFor="notes" className={labelCls}>

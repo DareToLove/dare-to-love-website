@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
+import { publicSiteOrigin } from "@/lib/site-url";
 import { exec } from "@/lib/db/mysql";
 import { getRegistrationById, markRegistrationPaid } from "@/lib/queries/registrations";
 import { releaseRedemptionForRegistration } from "@/lib/queries/dropin-codes";
@@ -11,12 +12,14 @@ import {
   membershipStartedHtml,
 } from "@/lib/email/templates";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
+import { cancelPendingOrder, markOrderPaid } from "@/lib/queries/shop";
 import { clientIp } from "@/lib/rate-limit";
 import { isEntitled, subscriptionUpsertFrom } from "@/lib/membership";
 import {
   getMembershipBySubscriptionId,
   upsertMembershipSubscription,
 } from "@/lib/queries/membership-subscriptions";
+import { formatCents } from "@/lib/money";
 
 /**
  * Stripe webhook.
@@ -78,19 +81,26 @@ export async function POST(req: NextRequest) {
         // marking them paid here would confirm a spot that is not paid for.
         if (session.payment_status === "paid") {
           await markPaid(session.metadata?.registration_id);
+          // A shop order carries its own id instead; see src/lib/queries/shop.ts.
+          if (session.metadata?.shop_order_id) await markOrderPaid(session.metadata.shop_order_id);
         }
         break;
       }
 
       case "checkout.session.async_payment_succeeded":
         await markPaid(event.data.object.metadata?.registration_id);
+        if (event.data.object.metadata?.shop_order_id)
+          await markOrderPaid(event.data.object.metadata.shop_order_id);
         break;
 
       case "checkout.session.async_payment_failed":
       case "checkout.session.expired":
         // The player walked away or their bank declined. Cancelling frees the
-        // seat for the next person and hands back any drop-in code use.
+        // seat for the next person and hands back any drop-in code use - or,
+        // for a shop order, puts the item back on the shelf.
         await cancelPending(event.data.object.metadata?.registration_id);
+        if (event.data.object.metadata?.shop_order_id)
+          await cancelPendingOrder(event.data.object.metadata.shop_order_id);
         break;
 
       case "charge.refunded":
@@ -196,7 +206,7 @@ async function notifyAdminOfDispute(dispute: Stripe.Dispute) {
   // has to be traced back through the payment intent that checkout created.
   const reg = await registrationForPaymentIntent(dispute.payment_intent);
   const who = reg ? `${reg.first_name} ${reg.last_name} (${reg.email})` : "unknown registration";
-  const amount = `$${(dispute.amount / 100).toFixed(2)}`;
+  const amount = formatCents(dispute.amount);
   await sendEmail(
     admin,
     `Card payment disputed: ${who}`,
@@ -214,7 +224,7 @@ async function notifyAdminOfDispute(dispute: Stripe.Dispute) {
 
 /** Where /account lives, for the links inside membership emails. */
 function siteUrl(): string {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  return publicSiteOrigin();
 }
 
 /**

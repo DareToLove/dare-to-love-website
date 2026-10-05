@@ -16,6 +16,7 @@ import { todayToronto } from "@/lib/dates";
 import {
   bundlerLessonState,
   canClaimBundlerLesson,
+  lessonNotesWithPaddle,
   lessonOption,
   validateLessonRequest,
   type LessonFormState,
@@ -59,6 +60,7 @@ export async function submitLessonRequest(
     email: field("email"),
     phone: field("phone"),
     notes: field("notes"),
+    paddle: field("paddle") || "own",
   };
 
   if (looksLikeBotSubmission(`${values.firstName} ${values.lastName}`, [values.notes])) redirect("/lessons?sent=1");
@@ -114,7 +116,8 @@ export async function submitLessonRequest(
     };
   }
 
-  const { alreadyClaimed, coachName } = await createLessonRequest(values, {
+  const notes = lessonNotesWithPaddle(values);
+  const { alreadyClaimed, coachName } = await createLessonRequest({ ...values, notes }, {
     claimBundlerLesson: wantsFreeLesson,
     claimIntroLesson: wantsIntroLesson,
   });
@@ -136,7 +139,7 @@ export async function submitLessonRequest(
     email: values.email,
     phone: values.phone,
     lesson: lessonOption(values.optionId)?.label ?? values.optionId,
-    notes: coachName ? `Coach requested: ${coachName}\n${values.notes}`.trim() : values.notes,
+    notes: coachName ? `Coach requested: ${coachName}\n${notes}`.trim() : notes,
   };
   after(async () => {
     const notify = adminNotifyEmail();

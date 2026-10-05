@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAmbassadorFor } from "@/lib/auth";
+import { codeRequestsForSession } from "@/lib/queries/code-requests";
+import { describeCodeRequest } from "@/lib/code-requests";
 import { getAmbassadorSessions } from "@/lib/queries/ambassadors";
 import { getAllowlist, getSessionAccess } from "@/lib/queries/session-access";
 import { dropInPriceCents, getNightRoster, getSessionNights } from "@/lib/queries/night-roster";
@@ -29,6 +31,7 @@ import {
   markAttendance,
   markPaid,
   renameGroup,
+  requestCode,
   rotateLink,
   updateRequirements,
 } from "../actions";
@@ -44,11 +47,12 @@ export default async function AmbassadorSessionPage({
   searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ date?: string }>;
+  searchParams: Promise<{ date?: string; codeError?: string; codeRequested?: string }>;
 }) {
   const { sessionId } = await params;
   const { userId } = await requireAmbassadorFor(sessionId);
-  const { date } = await searchParams;
+  const { date, codeError, codeRequested } = await searchParams;
+  const codeRequests = await codeRequestsForSession(sessionId);
   const session = (await getAmbassadorSessions(userId)).find((s) => s.session_id === sessionId);
   if (!session) notFound();
 
@@ -180,6 +184,7 @@ export default async function AmbassadorSessionPage({
                                 : "Has not answered"}
                             {entry.status === "pending_payment" && " · still to pay"}
                           </p>
+                          {entry.paddle && <p className="text-lg font-bold">{entry.paddle}</p>}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
@@ -284,6 +289,66 @@ export default async function AmbassadorSessionPage({
           only works on a game day, so one printout lasts the season.
         </p>
         <QrPanel svg={attendQr} title={`${session.location_name} attendance`} url={attendLink} summary="Show attendance QR code" />
+      </section>
+
+      <section id="code-request" className="mt-12">
+        <h2 className="font-display text-2xl uppercase">Ask for a code</h2>
+        <p className="mt-2 text-lg">
+          For a player who is owed a night, or deserves a thank-you. The club approves every
+          request; the player is emailed the code only once it does.
+        </p>
+        {codeRequested && (
+          <p role="status" className="mt-4 rounded-xl border-2 border-ink bg-sun p-4 text-lg font-bold">
+            Sent to the club for approval.
+          </p>
+        )}
+        {codeError && (
+          <p role="alert" className="mt-4 rounded-xl border-2 border-brand p-4 text-lg font-bold text-brand">
+            {codeError}
+          </p>
+        )}
+        <form action={requestCode} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="sessionId" value={sessionId} />
+          <div>
+            <label htmlFor="cr-name" className="block font-bold text-lg mb-1">Player&rsquo;s name</label>
+            <input id="cr-name" name="playerName" required maxLength={200} className="w-full min-h-12 border-2 border-ink px-3 text-lg" />
+          </div>
+          <div>
+            <label htmlFor="cr-email" className="block font-bold text-lg mb-1">Player&rsquo;s email</label>
+            <input id="cr-email" name="playerEmail" type="email" required className="w-full min-h-12 border-2 border-ink px-3 text-lg" />
+          </div>
+          <div>
+            <label htmlFor="cr-kind" className="block font-bold text-lg mb-1">What for</label>
+            <select id="cr-kind" name="kind" className="w-full min-h-12 border-2 border-ink px-3 text-lg">
+              <option value="free_nights">Free nights</option>
+              <option value="amount_off">Dollars off</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="cr-qty" className="block font-bold text-lg mb-1">How many nights, or how many dollars</label>
+            <input id="cr-qty" name="quantity" required inputMode="decimal" defaultValue="1" className="w-full min-h-12 border-2 border-ink px-3 text-lg" />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="cr-reason" className="block font-bold text-lg mb-1">Why</label>
+            <input id="cr-reason" name="reason" required maxLength={500} placeholder="Missed Oct 12 when the gym closed"
+              className="w-full min-h-12 border-2 border-ink px-3 text-lg" />
+          </div>
+          <div>
+            <Button type="submit">Send to the club</Button>
+          </div>
+        </form>
+        {codeRequests.length > 0 && (
+          <ul className="mt-6 space-y-2 text-lg">
+            {codeRequests.map((r) => (
+              <li key={r.id} className="border-2 border-ink p-3">
+                {r.player_name}: {describeCodeRequest(r.kind, r.quantity)} -{" "}
+                <strong>
+                  {r.status === "pending" ? "waiting for the club" : r.status === "approved" ? "approved and emailed" : "declined"}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* ------------------------------------------------------------------ *

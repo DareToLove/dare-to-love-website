@@ -28,16 +28,6 @@ function toSignup(row: ClinicSignup): ClinicSignup {
   return { ...row, is_free: Boolean(row.is_free) };
 }
 
-/** The clinics on one night. */
-export async function clinicsForNight(sessionDateId: string): Promise<Clinic[]> {
-  return q<Clinic>(
-    `SELECT ${CLINIC_COLS}
-       FROM dtl_clinics c LEFT JOIN dtl_coaches co ON co.id = c.coachId
-      WHERE c.sessionDateId = ? ORDER BY c.startTime, c.title`,
-    [sessionDateId]
-  );
-}
-
 /** The clinics on a set of nights, for a schedule that lists many. */
 export async function clinicsForNights(sessionDateIds: readonly string[]): Promise<Clinic[]> {
   if (sessionDateIds.length === 0) return [];

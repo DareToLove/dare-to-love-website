@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/db/server";
 import { exec, one } from "@/lib/db/mysql";
 import { redirect } from "next/navigation";
 import { sendEmail } from "@/lib/email/send";
+import { publicSiteOrigin } from "@/lib/site-url";
 import { vendorApprovedHtml } from "@/lib/email/templates";
 import type { VendorStatus } from "@/lib/db/types";
 
@@ -58,7 +59,7 @@ export async function setVendorStatus(formData: FormData) {
 
   // Only the approval is announced; a decline is followed up personally.
   if (status === "approved" && vendor.status !== "approved") {
-    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://daretolovesports.ca";
+    const site = publicSiteOrigin();
     await sendEmail(
       vendor.contact_email,
       "You're approved as a DARE to LOVE partner",

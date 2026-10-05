@@ -1,3 +1,4 @@
+import { formatCents } from "./money";
 /**
  * The club's own events: Glow in the Dark, Cardiac Crash, Money Balls, Dink
  * & Dash - and whatever Lillian adds next.
@@ -77,7 +78,7 @@ export function pastEvents(events: readonly ClubEvent[], today: string): ClubEve
 /** "Free", or the price, the way every other price on this site is written. */
 export function eventPriceLabel(priceCents: number): string {
   if (!Number.isFinite(priceCents) || priceCents <= 0) return "Free";
-  return `$${(priceCents / 100).toFixed(2)}`;
+  return formatCents(priceCents);
 }
 
 /**

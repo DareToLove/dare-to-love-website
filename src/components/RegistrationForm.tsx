@@ -46,6 +46,7 @@ import {
 } from "@/app/(public)/register/[sessionId]/actions";
 import { SeatHoldBanner } from "./SeatHoldBanner";
 import { computeAmountCents } from "@/lib/pricing";
+import { PADDLE_CHOICES, paddleRentalCents, type PaddleChoice } from "@/lib/paddle";
 import type {
   RegistrationField,
   RegistrationProblem,
@@ -197,6 +198,8 @@ export function RegistrationForm({
   initialPriceId,
   gateToken = null,
   whosPlaying = null,
+  paddleQuestion = false,
+  rentalNightsByPrice = {},
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -250,6 +253,10 @@ export function RegistrationForm({
    * into the browser for a guest to read out of the payload.
    */
   whosPlaying?: React.ReactNode;
+  /** Pickleball asks whether they need a paddle; other sports do not. */
+  paddleQuestion?: boolean;
+  /** Nights a season or session package would rent a paddle for, by price id. */
+  rentalNightsByPrice?: Record<string, number>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -294,6 +301,7 @@ export function RegistrationForm({
   const [allergies, setAllergies] = useState("");
   const [medicalNotes, setMedicalNotes] = useState("");
   const [heardAbout, setHeardAbout] = useState("");
+  const [paddle, setPaddle] = useState<PaddleChoice>("own");
   const [waiver, setWaiver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
@@ -525,7 +533,11 @@ export function RegistrationForm({
       total,
     );
   }, [appliedPromo, total]);
-  const payable = total - promoDiscount;
+  // Rental rides on top of what the codes leave, exactly as insertRegistration
+  // adds it - codes buy nights of play, not equipment.
+  const rentalNights = isDropin ? selectedDates.length : (rentalNightsByPrice[priceId] ?? 0);
+  const rentalCents = paddleQuestion ? paddleRentalCents(paddle, rentalNights) : 0;
+  const payable = total - promoDiscount + rentalCents;
 
   const selection = {
     packageLabel: price?.label ?? null,
@@ -713,6 +725,7 @@ export function RegistrationForm({
         medicalNotes: medicalNotes.trim() || null,
         dropinCode: isDropin && appliedCode ? appliedCode.code : null,
         promoCode: appliedPromo ? appliedPromo.code : null,
+        paddle: paddleQuestion ? paddle : null,
         gateToken,
         waiverAccepted: waiver,
         paymentMethod,
@@ -1223,6 +1236,37 @@ export function RegistrationForm({
             </div>
           )}
         </fieldset>
+
+        {paddleQuestion && (
+          <fieldset className={sectionCls}>
+            <legend className={labelCls}>Do you need a paddle?</legend>
+            <div className="mt-2 space-y-2">
+              {PADDLE_CHOICES.map((c) => (
+                <label key={c.id} className="flex min-h-12 items-center gap-3 text-lg">
+                  <input
+                    type="radio"
+                    name="paddle"
+                    value={c.id}
+                    checked={paddle === c.id}
+                    onChange={() => setPaddle(c.id)}
+                    className="h-6 w-6"
+                  />
+                  {c.label}
+                </label>
+              ))}
+            </div>
+            {paddle === "rent_online" && (
+              <p className="mt-2 text-lg">
+                {rentalNights > 0
+                  ? `${formatMoney(rentalCents)} for ${rentalNights} night${rentalNights === 1 ? "" : "s"}, added to your total.`
+                  : "Pick your nights and the rental is added to your total."}
+              </p>
+            )}
+            {paddle === "buy" && (
+              <p className="mt-2 text-lg">The club will email you what paddles it has for sale.</p>
+            )}
+          </fieldset>
+        )}
 
         {/* Emergency contact */}
         {/* Everyone gives one, not only youth players: the club plays in school

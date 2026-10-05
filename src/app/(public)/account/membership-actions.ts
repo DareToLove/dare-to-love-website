@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { getStripe } from "@/lib/stripe";
+import { publicSiteOrigin } from "@/lib/site-url";
 import { membershipPriceId } from "@/lib/membership";
 import {
   getMembershipForEmail,
@@ -30,7 +31,7 @@ import { normalizeEmail } from "@/lib/member-key";
 
 /** Where a member lands after Stripe, either way. */
 function returnUrls() {
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const site = publicSiteOrigin();
   return {
     success: `${site}/account?membership=started`,
     cancel: `${site}/account?membership=abandoned`,

@@ -1,4 +1,5 @@
 import "server-only";
+import { isPaddleChoice, paddleNote } from "@/lib/paddle";
 import { q, one } from "@/lib/db/mysql";
 import { formatTime } from "@/lib/queries/locations";
 import type { PaymentMethod, PriceKind, RegistrationStatus } from "@/lib/db/types";
@@ -46,6 +47,8 @@ export interface RosterPlayer {
    * booking covers this date at all (see the filter below).
    */
   purchase: PriceKind;
+  /** "Paddle rental paid ($15.00)" and the like, or null when they bring their own. */
+  paddle: string | null;
 }
 
 export interface LocationRoster {
@@ -116,6 +119,8 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
     date_ids: string | null;
     allergies: string | null;
     medical_notes: string | null;
+    paddle_choice: string | null;
+    paddle_rental_cents: number | null;
   }>(
     `SELECT CAST(r.id AS CHAR) AS id, r.firstName AS first_name, r.lastName AS last_name,
             r.email, r.skillLevel AS skill_level,
@@ -124,13 +129,15 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
             pd.emergencyRelationship AS emergency_relationship,
             pd.allergies, ANY_VALUE(pd.medicalNotes) AS medical_notes,
             po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
-            GROUP_CONCAT(rd.sessionDateId) AS date_ids
+            GROUP_CONCAT(rd.sessionDateId) AS date_ids,
+            pp.choice AS paddle_choice, pp.rentalCents AS paddle_rental_cents
        FROM dtl_registrations r
        JOIN dtl_price_options po ON po.id = r.priceOptionId
        LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
        -- LEFT: most rows written before 2026-08-19 have no contact on file, and
        -- they must still appear on the roster the coach carries.
        LEFT JOIN dtl_participant_details pd ON pd.registrationId = r.id
+       LEFT JOIN dtl_registration_paddles pp ON pp.registrationId = r.id
       WHERE r.sessionId = ? AND r.status <> 'cancelled'
       -- The pd columns are listed rather than left to functional dependency on
       -- r.id: ONLY_FULL_GROUP_BY does not always infer it across a LEFT JOIN.
@@ -139,7 +146,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
       -- registration, so ANY_VALUE is the whole value, not an arbitrary one.
       GROUP BY r.id, po.kind, po.windowStart, po.windowEnd,
                pd.emergencyName, pd.emergencyPhone, pd.emergencyRelationship,
-               pd.allergies`,
+               pd.allergies, pp.choice, pp.rentalCents`,
     [date.session_id]
   );
 
@@ -155,6 +162,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
     })
     .map((r) => {
       const bought = `${r.first_name} ${r.last_name}`;
+      const paddle = isPaddleChoice(r.paddle_choice) ? paddleNote(r.paddle_choice, r.paddle_rental_cents ?? 0) : null;
       const sub = activeSub(subsBySeat.get(r.id) ?? []);
       // A filled sub replaces the details on this row rather than adding a row.
       // The seat was already sold and already counted, and the emergency
@@ -183,6 +191,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
           subFor: bought,
           // The seat's package, not the sub's: the sub bought nothing.
           purchase: r.kind as PriceKind,
+          paddle,
         };
       }
       return {
@@ -203,6 +212,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
         medicalNotes: r.medical_notes,
         subFor: null,
         purchase: r.kind as PriceKind,
+        paddle,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

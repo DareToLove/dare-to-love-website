@@ -1,3 +1,4 @@
+import { formatCents } from "./money";
 /**
  * Ontario HST and the card processing fee. Every posted price is pre-tax, and
  * anyone paying by e-transfer has to be told the exact with-tax figure to send,
@@ -15,7 +16,7 @@ export function totalWithHstCents(subtotalCents: number): number {
   return subtotalCents + hstCents(subtotalCents);
 }
 
-const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+const dollars = formatCents;
 
 /**
  * Payment-facing price line, e.g. "$175.00 + HST = $197.75". Free packages say

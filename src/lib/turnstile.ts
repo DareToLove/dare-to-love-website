@@ -25,10 +25,6 @@ export const TURNSTILE_ERROR =
 
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-export function turnstileEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return Boolean(env.TURNSTILE_SECRET_KEY?.trim());
-}
-
 export async function verifyHuman(
   formData: FormData,
   ip: string,

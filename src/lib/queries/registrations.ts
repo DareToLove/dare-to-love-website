@@ -5,7 +5,7 @@ import { placeFor } from "@/lib/region";
 import { computeAmountCents } from "@/lib/pricing";
 import { newEtransferRef } from "@/lib/reference-code";
 import { isConfirmationToken, newConfirmationToken } from "@/lib/confirmation-token";
-import { todayToronto } from "@/lib/dates";
+import { formatDateLong, todayToronto } from "@/lib/dates";
 import { bracketFromDob } from "@/lib/dob";
 import { normalizeCode } from "@/lib/dropin-code";
 import { isBookableBy } from "@/lib/session-date-status";
@@ -31,6 +31,8 @@ import { sanctionsForEmail } from "@/lib/queries/sanctions";
 import { registrationBlock } from "@/lib/sanctions";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate, releaseHold } from "@/lib/queries/holds";
+import { isPickleballSession, paddleForRegistration, rentalNightsFor } from "@/lib/queries/paddles";
+import { isPaddleChoice, paddleNote, paddleRentalCents, type PaddleChoice } from "@/lib/paddle";
 import type {
   DropinCode,
   PaymentMethod,
@@ -199,6 +201,8 @@ export interface InsertResult {
   redeemedCode: { code: string; freeNights: number } | null;
   /** Set when a promo code was redeemed on this registration. */
   redeemedPromo: { code: string; discountCents: number } | null;
+  /** The part of amountCents that is paddle rental paid online. 0 when none. */
+  paddleRentalCents: number;
 }
 export interface InsertError {
   ok: false;
@@ -284,6 +288,20 @@ export async function insertRegistration(
     promo = resolved.promo;
     promoDiscount = discountCents(promo, amountCents);
     amountCents -= promoDiscount;
+  }
+
+  // Paddle rental rides on top of whatever the codes left, and codes never
+  // discount it: a code is worth nights of play, not equipment. Pickleball
+  // only - a basketball or camp form never asks, and a crafted answer there is
+  // ignored rather than charged.
+  const paddle: PaddleChoice =
+    isPaddleChoice(input.paddle) && (await isPickleballSession(input.sessionId)) ? input.paddle : "own";
+  let paddleNights = 0;
+  let rentalCents = 0;
+  if (paddle === "rent_online") {
+    paddleNights = await rentalNightsFor(input.sessionId, priceOption, input.selectedDateIds, today);
+    rentalCents = paddleRentalCents(paddle, paddleNights);
+    amountCents += rentalCents;
   }
 
   // Capacity check on the dates this registration would occupy.
@@ -468,6 +486,13 @@ export async function insertRegistration(
       );
     }
 
+    if (paddle !== "own") {
+      await exec(
+        `INSERT INTO dtl_registration_paddles (registrationId, choice, nights, rentalCents) VALUES (?,?,?,?)`,
+        [reg.id, paddle, paddleNights, rentalCents]
+      );
+    }
+
     if (code) await recordRedemption(code.id, reg.id, code.free_nights);
     if (promo) await recordPromoRedemption(promo.id, reg.id, promoDiscount);
 
@@ -505,6 +530,7 @@ export async function insertRegistration(
       amountCents,
       redeemedCode: code ? { code: code.code, freeNights: code.free_nights } : null,
       redeemedPromo: promo ? { code: promo.code, discountCents: promoDiscount } : null,
+      paddleRentalCents: rentalCents,
     };
   } catch (e) {
     console.error("registration insert failed", e);
@@ -549,6 +575,16 @@ export async function sessionSummaryFor(
     `SELECT label FROM dtl_price_options WHERE id = ?`,
     [registration.price_option_id]
   );
+  // The nights a drop-in bought, so the email says which night they are
+  // coming (Lillian, 2026-09-30: "I received notification but there is no
+  // date"). Empty for a season or session, which covers its whole window.
+  const nights = await q<{ play_date: string }>(
+    `SELECT d.playDate AS play_date FROM dtl_registration_dates rd
+       JOIN dtl_session_dates d ON d.id = rd.sessionDateId
+      WHERE rd.registrationId = ? ORDER BY d.playDate`,
+    [registration.id]
+  );
+  const paddle = await paddleForRegistration(registration.id);
   return {
     locationName: s.name,
     programSlug: s.program_slug,
@@ -558,6 +594,8 @@ export async function sessionSummaryFor(
     dayLabel: DAY_LABELS[s.weekday],
     timeLabel: `${formatTime(s.start_time)}–${formatTime(s.end_time)}`,
     packageLabel: po?.label ?? "",
+    nights: nights.map((n) => formatDateLong(n.play_date)),
+    paddleLine: paddle ? paddleNote(paddle.choice, paddle.rental_cents) : null,
   };
 }
 

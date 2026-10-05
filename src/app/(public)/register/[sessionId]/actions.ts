@@ -6,6 +6,7 @@ import { one, exec } from "@/lib/db/mysql";
 import { HOLD_COOKIE, HOLD_MINUTES } from "@/lib/holds";
 import { acquireHold, newHoldToken, releaseHold } from "@/lib/queries/holds";
 import { getStripe } from "@/lib/stripe";
+import { publicSiteOrigin } from "@/lib/site-url";
 import { cardFeeCents, hstCents } from "@/lib/tax";
 import {
   validateRegistrationInput,
@@ -33,6 +34,7 @@ import { hitRateLimit } from "@/lib/queries/rate-limit";
 import { recordSecurityEvent, type SecurityEventName } from "@/lib/queries/security-events";
 import { assertGateAllows } from "@/lib/queries/session-access";
 import { isGateToken } from "@/lib/session-gate";
+import { notifyPaddleInterest } from "@/lib/queries/shop";
 
 /**
  * The throttle message for whoever is calling, or null if they may proceed.
@@ -305,6 +307,20 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
   if (!inserted.ok) return inserted;
   const { registration } = inserted;
 
+  // "Interested in buying a paddle" goes to the club the moment it is asked,
+  // and onto the shop's interest list, whatever happens with payment.
+  if (input.paddle === "buy") {
+    after(() =>
+      notifyPaddleInterest({
+        name: `${registration.first_name} ${registration.last_name}`.trim(),
+        email: registration.email,
+        phone: registration.phone,
+        source: "registration",
+        message: "Asked on a pickleball registration.",
+      }).catch((e) => console.error("paddle interest not recorded", e))
+    );
+  }
+
   // A $0 package, or one a drop-in code covered outright, comes back already
   // marked paid - there is no e-transfer to ask for.
   if (registration.amount_cents === 0) {
@@ -342,13 +358,14 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
       [input.sessionId]
     );
     const locName = s?.name ?? "DARE to LOVE Sports";
-    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+    const site = publicSiteOrigin();
 
     // Three lines rather than one total, so the Stripe page and the emailed
     // receipt break the charge down the same way the booking page did. HST is
     // computed here, not by Stripe Tax, so the card and e-transfer paths can
     // never quote different numbers.
     const amountCents = registration.amount_cents;
+    const rentalCents = inserted.paddleRentalCents;
     const feeCents = cardFeeCents(amountCents);
     const taxCents = hstCents(amountCents + feeCents);
     const line = (name: string, unit_amount: number) => ({
@@ -359,10 +376,12 @@ export async function submitRegistration(input: RegistrationInput): Promise<Subm
     const checkout = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: [
-        line(`${locName}: ${priceOption.label}`, amountCents),
+        line(`${locName}: ${priceOption.label}`, amountCents - rentalCents),
+        ...(rentalCents > 0 ? [line("Paddle rental", rentalCents)] : []),
         line("Card processing fee (2.4%)", feeCents),
         line("HST (13%)", taxCents),
-      ],
+        // A code can make the nights free and leave only the rental to pay.
+      ].filter((l) => l.price_data.unit_amount > 0),
       customer_email: registration.email,
       metadata: { registration_id: registration.id },
       // Refunds and chargebacks arrive as charge.* events, which carry the

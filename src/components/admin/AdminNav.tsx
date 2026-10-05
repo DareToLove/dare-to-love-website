@@ -37,7 +37,9 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/admin/codes", label: "Codes" },
       { href: "/admin/promos", label: "Promos" },
+      { href: "/admin/code-requests", label: "Code requests" },
       { href: "/admin/campaigns", label: "Campaigns" },
+      { href: "/admin/shop", label: "Shop" },
       { href: "/admin/email", label: "Email" },
     ],
   },

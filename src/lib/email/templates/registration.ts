@@ -17,7 +17,19 @@ export interface SessionSummary {
   dayLabel: string;
   timeLabel: string;
   packageLabel: string;
+  /** The drop-in nights booked, already formatted. Empty for a season or session. */
+  nights?: string[];
+  /** The paddle answer as staff and player read it, or null. */
+  paddleLine?: string | null;
 }
+
+/** "Your night: Monday, October 12, 2026", when the booking named its nights. */
+const nightsLine = (s: SessionSummary) =>
+  s.nights?.length
+    ? `<p><strong>Your night${s.nights.length === 1 ? "" : "s"}:</strong><br/>${s.nights.map(esc).join("<br/>")}</p>`
+    : "";
+
+const paddleLine = (s: SessionSummary) => (s.paddleLine ? `<p>${esc(s.paddleLine)}</p>` : "");
 
 /**
  * The price line for a registration. Takes the row rather than the cents so a
@@ -63,16 +75,16 @@ const membershipBlock = (m: MembershipOffer) => {
   <div style="margin-top: 24px; padding: 16px; background: #f2f5f3; border: 2px solid #141414; border-radius: 10px;">
     <p style="margin: 0 0 12px;"><strong>Your registration includes a free PKLball+ membership</strong>,
     no charge, good through ${esc(m.endLabel)}.</p>
-    <p style="margin: 0 0 12px;">Your member code:<br/>
+    <p style="margin: 0 0 12px;">Your member reference:<br/>
       <span style="font-size: 26px; font-weight: bold; letter-spacing: 2px;">${esc(m.code)}</span>
     </p>
     <p style="margin: 0 0 8px;"><strong>On the web:</strong> go to
       <a href="${m.siteUrl}" style="color: #e22b2b; font-weight: bold;">pklballplus.com</a>
       and sign in (or create an account) with <strong>${esc(m.email)}</strong>.</p>
     <p style="margin: 0 0 12px;">${appLine}</p>
-    <p style="margin: 0; color: #555;">Your membership is attached to that email address, so it
-    turns on by itself once you confirm it. Keep the code handy, and quote it if you ever need
-    us to look your membership up.</p>
+    <p style="margin: 0; color: #555;">You will not be asked to type this code anywhere: the
+    membership is attached to that email address and turns on by itself once you confirm it on
+    PKLball+. The code is your reference - quote it if you ever need us to look your membership up.</p>
   </div>`;
 };
 
@@ -154,7 +166,9 @@ export function confirmationHtml(
   <p><strong>${s.locationName} · ${esc(s.programName)}</strong><br/>
   ${s.dayLabel} · ${s.timeLabel}<br/>
   ${s.address}${s.entryNotes ? `<br/>${s.entryNotes}` : ""}</p>
+  ${nightsLine(s)}
   <p>Package: <strong>${s.packageLabel}</strong>, ${money(reg)}</p>
+  ${paddleLine(s)}
   ${codeLine(redeemed)}
   ${giftCodesBlock(giftCodes)}
   <p><strong>What to bring:</strong> ${whatToBring(s.programSlug)}</p>
@@ -175,7 +189,9 @@ export function etransferInstructionsHtml(
         (${formatSubtotalPlusHst(reg.amount_cents)}) to <strong>daretolovesportsclub@yahoo.com</strong>.</li>
     <li>Put this code in the message field: <strong style="font-size: 22px;">${reg.etransfer_ref}</strong></li>
   </ol>
+  ${nightsLine(s)}
   <p>Package: ${s.packageLabel}</p>
+  ${paddleLine(s)}
   ${codeLine(redeemed)}
   ${onSisterSite(s.programSlug) ? sisterSite : ""}`);
 }
@@ -234,8 +250,9 @@ export function sessionCancelledHtml(
     restOfSeason
       ? `<p>Reply to this email and we'll move you to another court or refund what is
   left of your season, whichever you'd prefer.</p>`
-      : `<p>Your other nights are unaffected. Reply to this email and we'll sort out a
-  replacement night or a refund, whichever you'd prefer.</p>`
+      : `<p>Your other nights are unaffected. Reply to this email and we will gladly
+  replace this date for you if you registered as a Drop-in. If you are a Season Bundler, no
+  action is required.</p>`
   }`);
 }
 
@@ -249,6 +266,8 @@ export function adminNewRegistrationHtml(
   <h2>New registration: ${s.locationName} · ${esc(s.programName)}</h2>
   <p><strong>${esc(reg.first_name)} ${esc(reg.last_name)}</strong> (${reg.age_bracket}, ${esc(reg.skill_level)})<br/>
   ${esc(reg.email)} · ${esc(reg.phone)}</p>
+  ${nightsLine(s)}
+  ${paddleLine(s)}
   <p>Package: ${s.packageLabel}, ${money(reg)}<br/>
   Payment: ${reg.payment_method}, <strong>${reg.status === "paid" ? "PAID" : "PENDING"}</strong>
   ${reg.etransfer_ref ? `(ref ${reg.etransfer_ref})` : ""}</p>

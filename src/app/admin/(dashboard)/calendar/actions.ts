@@ -9,8 +9,15 @@ import { datesInScope } from "@/lib/session-date-status";
 import type { SessionDateStatus } from "@/lib/db/types";
 import { getRosterForSessionDate, type RosterPlayer } from "@/lib/queries/roster";
 import { sendEmail } from "@/lib/email/send";
-import { sessionCancelledHtml } from "@/lib/email/templates";
-import { formatDateLong, todayToronto } from "@/lib/dates";
+import { cancellationNoticeHtml, sessionCancelledHtml } from "@/lib/email/templates";
+import {
+  audienceFor,
+  NOTICE_CODE_DAYS,
+  parseNoticeChoice,
+  type NoticeChoice,
+} from "@/lib/cancellation-notice";
+import { mintCourtesyCodes } from "@/lib/queries/cancellation-codes";
+import { addDays, formatDateLong, todayToronto } from "@/lib/dates";
 
 export interface DateAttendees {
   locationName: string;
@@ -71,6 +78,21 @@ export async function setSessionDateStatus(formData: FormData) {
   const cancelledBy = status === "cancelled" ? (staff.email ?? "") : "";
   const cancelledAt = status === "cancelled" ? new Date() : null;
 
+  // One night, by audience (Lillian, 2026-09-30): drop-ins and packagers get
+  // courtesy codes or staff's own words; bundlers are told their guaranteed
+  // nights still stand. Checked before anything changes, so a bad form leaves
+  // the night as it was.
+  let notice: NoticeChoice | null = null;
+  if (notify && status === "cancelled" && !rest) {
+    const parsed = parseNoticeChoice({
+      audiences: formData.getAll("audience").map(String),
+      mode: String(formData.get("noticeMode") ?? "standard"),
+      customText: String(formData.get("customText") ?? ""),
+    });
+    if (!parsed.ok) calendarError(parsed.error);
+    notice = parsed.value;
+  }
+
   const roster = notify && status === "cancelled" ? await getRosterForSessionDate(id) : null;
 
   // The nights being taken off: this one, or this one and everything after it
@@ -106,6 +128,12 @@ export async function setSessionDateStatus(formData: FormData) {
     // season holder is on every night, and thirty notices for one lost court
     // is how a club ends up in the spam folder. Everyone booked on any of the
     // nights hears once.
+    if (notice) {
+      const choice = notice;
+      after(() => sendCancellationNotices(roster, reason, choice));
+      revalidatePath("/admin/calendar");
+      return;
+    }
     after(async () => {
       const dateLabel = formatDateLong(roster.playDate);
       const players = new Map(roster.players.map((p) => [p.email, p]));
@@ -137,6 +165,53 @@ export async function setSessionDateStatus(formData: FormData) {
     });
   }
   revalidatePath("/admin/calendar");
+}
+
+/**
+ * One email per person per group, with that group's wording. A household with
+ * two drop-ins on one address gets one email, and one pair of codes.
+ */
+async function sendCancellationNotices(
+  roster: NonNullable<Awaited<ReturnType<typeof getRosterForSessionDate>>>,
+  reason: string,
+  choice: NoticeChoice
+) {
+  const dateLabel = formatDateLong(roster.playDate);
+  const expiresAt = addDays(todayToronto(), NOTICE_CODE_DAYS);
+  const sent = new Set<string>();
+  for (const player of roster.players) {
+    const audience = audienceFor(player.purchase);
+    const key = `${player.email}|${audience}`;
+    if (!choice.audiences.includes(audience) || sent.has(key)) continue;
+    sent.add(key);
+    try {
+      const custom = audience !== "season" && choice.mode === "custom" ? choice.customText : null;
+      const codes =
+        audience !== "season" && !custom
+          ? {
+              ...(await mintCourtesyCodes(player.email, expiresAt, `Cancelled ${roster.locationName} ${roster.playDate}`)),
+              expiresLabel: formatDateLong(expiresAt),
+            }
+          : null;
+      await sendEmail(
+        player.email,
+        `Cancelled: ${roster.locationName}, ${dateLabel}`,
+        cancellationNoticeHtml({
+          audience,
+          firstName: player.name.split(" ")[0],
+          programName: roster.programName,
+          locationName: roster.locationName,
+          dateLabel,
+          timeLabel: roster.timeLabel,
+          reason,
+          customText: custom,
+          codes,
+        })
+      );
+    } catch (e) {
+      console.error("cancellation notice failed", player.email, e);
+    }
+  }
 }
 
 /** Sends staff back to the calendar with something to read. */

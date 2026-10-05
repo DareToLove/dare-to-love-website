@@ -48,7 +48,7 @@ const PROGRAMS: {
     href: "/basketball",
     name: "FAITH over Fear Basketball",
     blurb: "Skills, confidence, basketball IQ, and game play for young athletes.",
-    tag: "Grades 4–8",
+    tag: "Grades 7+",
     image: "/images/youth-basketball.jpg",
     imageAlt: "A young basketball player dribbling on an outdoor court",
     icon: "whistle",

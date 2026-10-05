@@ -1,4 +1,5 @@
 import { normalizeCode } from "./dropin-code";
+import { formatCents } from "./money";
 
 export { normalizeCode };
 
@@ -43,7 +44,7 @@ export function describePromoError(
   if (promo.program_id && programId && promo.program_id !== programId)
     return "That code doesn't apply to this program.";
   if (subtotalCents < promo.min_spend_cents)
-    return `That code needs a total of at least $${(promo.min_spend_cents / 100).toFixed(2)}.`;
+    return `That code needs a total of at least ${formatCents(promo.min_spend_cents)}.`;
   if (discountCents(promo, subtotalCents) < 1)
     return "That code wouldn't take anything off this booking.";
   return null;
@@ -90,5 +91,5 @@ function clampPercent(value: number): number {
 export function describePromo(promo: PromoTerms & { code: string }): string {
   return promo.kind === "percent"
     ? `${promo.code} - ${clampPercent(promo.value)}% off`
-    : `${promo.code} - $${(promo.value / 100).toFixed(2)} off`;
+    : `${promo.code} - ${formatCents(promo.value)} off`;
 }

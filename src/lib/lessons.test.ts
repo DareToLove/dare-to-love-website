@@ -4,6 +4,7 @@ import {
   bundlerLessonState,
   canClaimBundlerLesson,
   LESSON_OPTIONS,
+  lessonNotesWithPaddle,
   lessonOption,
   lessonValue,
   PAID_LESSON_OPTIONS,
@@ -108,6 +109,7 @@ describe("validateLessonRequest", () => {
     email: "sam@example.com",
     phone: "905 555 0100",
     notes: "",
+    paddle: "own",
   };
 
   it("passes a complete request", () => {
@@ -124,14 +126,23 @@ describe("validateLessonRequest", () => {
         email: "x",
         phone: "1",
         notes: "",
+        paddle: "",
       })
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   it("refuses an essay in the note", () => {
     expect(validateLessonRequest({ ...good, notes: "x".repeat(2001) })).toEqual([
       "Keep the note under 2000 characters.",
     ]);
+  });
+
+  it("puts a rent or buy answer on the first line of the notes the club reads", () => {
+    expect(lessonNotesWithPaddle({ ...good, paddle: "rent", notes: "Tuesdays" })).toBe(
+      "Paddle: wants to RENT one ($5 for the night)\nTuesdays"
+    );
+    expect(lessonNotesWithPaddle({ ...good, paddle: "buy" })).toMatch(/^Paddle: interested in BUYING/);
+    expect(lessonNotesWithPaddle({ ...good, notes: "Tuesdays" })).toBe("Tuesdays");
   });
 });
 

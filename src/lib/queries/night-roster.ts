@@ -1,4 +1,5 @@
 import "server-only";
+import { isPaddleChoice, paddleNote } from "@/lib/paddle";
 import { q, one, exec } from "@/lib/db/mysql";
 import { normalizeEmail } from "@/lib/member-key";
 import { bookingCoversNight, type BookingCoverage } from "@/lib/booking-dates";
@@ -82,6 +83,8 @@ export interface NightRosterEntry {
    * leaves the seat blank on the list, as it should.
    */
   sub_name: string | null;
+  /** What the ambassador has to do about a paddle, or null. See src/lib/paddle.ts. */
+  paddle: string | null;
 }
 
 interface RawEntry extends BookingCoverage {
@@ -93,6 +96,8 @@ interface RawEntry extends BookingCoverage {
   payment_method: string;
   rsvp: RsvpResponse | null;
   present: number | null;
+  paddle_choice: string | null;
+  paddle_rental_cents: number | null;
 }
 
 /**
@@ -113,16 +118,19 @@ export async function getNightRoster(
             r.status, r.paymentMethod AS payment_method, r.createdAt AS created_at,
             po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
             GROUP_CONCAT(rd.sessionDateId) AS date_ids,
-            rsvp.response AS rsvp, mark.present AS present
+            rsvp.response AS rsvp, mark.present AS present,
+            pp.choice AS paddle_choice, pp.rentalCents AS paddle_rental_cents
        FROM dtl_registrations r
        JOIN dtl_price_options po ON po.id = r.priceOptionId
        LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
+       LEFT JOIN dtl_registration_paddles pp ON pp.registrationId = r.id
        LEFT JOIN dtl_night_rsvps rsvp
               ON rsvp.registrationId = r.id AND rsvp.sessionDateId = ?
        LEFT JOIN dtl_attendance mark
               ON mark.registrationId = r.id AND mark.sessionDateId = ?
       WHERE r.sessionId = ? AND r.status <> 'cancelled'
-      GROUP BY r.id, po.kind, po.windowStart, po.windowEnd, rsvp.response, mark.present`,
+      GROUP BY r.id, po.kind, po.windowStart, po.windowEnd, rsvp.response, mark.present,
+               pp.choice, pp.rentalCents`,
       [night.id, night.id, sessionId]
     ),
     subsForNight(night.id),
@@ -149,6 +157,9 @@ export async function getNightRoster(
       // MySQL hands TINYINT(1) back as 0/1, and a missing row back as null.
       present: row.present === null ? null : Boolean(row.present),
       sub_name: subNameForList(subsBySeat.get(String(row.registration_id)) ?? []),
+      paddle: isPaddleChoice(row.paddle_choice)
+        ? paddleNote(row.paddle_choice, row.paddle_rental_cents ?? 0)
+        : null,
     }));
 }
 
@@ -321,18 +332,6 @@ export async function clearRsvp(registrationId: string, sessionDateId: string): 
     sessionDateId,
     registrationId,
   ]);
-}
-
-/** One player's answers for a set of nights, keyed by session-date id. */
-export async function getRsvpsForRegistration(
-  registrationId: string
-): Promise<Map<string, RsvpResponse>> {
-  const rows = await q<{ session_date_id: number; response: RsvpResponse }>(
-    `SELECT sessionDateId AS session_date_id, response
-       FROM dtl_night_rsvps WHERE registrationId = ?`,
-    [registrationId]
-  );
-  return new Map(rows.map((r) => [String(r.session_date_id), r.response]));
 }
 
 /**

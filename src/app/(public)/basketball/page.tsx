@@ -9,7 +9,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata({
   title: "FAITH over Fear Basketball",
   description:
-    "Basketball for grades 4 to 8 in Peel Region: skills, confidence, basketball IQ and real game play, coached by people who know the community.",
+    "Basketball for grades 7 and up in Peel Region: skills, confidence, basketball IQ and real game play, coached by people who know the community.",
   path: "/basketball",
   image: "/og/basketball.jpg",
   imageAlt: "A young basketball player dribbling on an outdoor court",
@@ -30,7 +30,7 @@ export default async function BasketballPage() {
       <PageHero
         eyebrow="Confidence on and off the court"
         title="FAITH over Fear Basketball"
-        intro="Skills, drills, basketball IQ, and game play for young athletes in grades 4–8."
+        intro="Skills, drills, basketball IQ, and game play for young athletes in grades 7 and up."
         image="/images/basketballs-court.jpg"
         imageAlt="Two basketballs on an indoor hardwood and blue court"
       />

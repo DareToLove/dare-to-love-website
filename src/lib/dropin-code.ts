@@ -14,6 +14,13 @@ export function newPlayerCode(): string {
   return `${NEW_PLAYER_PREFIX}${s}`;
 }
 
+/** PREFIX- plus six unambiguous characters, for codes minted in bulk (cancellation courtesy codes). */
+export function prefixedCode(prefix: string): string {
+  let s = "";
+  for (let i = 0; i < 6; i++) s += ALPHABET[randomInt(ALPHABET.length)];
+  return `${prefix}-${s}`;
+}
+
 /** A one-use birthday code: BDAY- plus four characters. */
 export function newBirthdayCode(): string {
   let s = "";

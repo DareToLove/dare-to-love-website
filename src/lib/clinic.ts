@@ -1,3 +1,4 @@
+import { formatCents } from "./money";
 /**
  * Clinics: a coaching session running beside an ordinary night.
  *
@@ -149,7 +150,7 @@ export function validateClinicSignup(input: ClinicSignupInput): string[] {
 
 /** "$11.30", or "Free" - the same words the rest of the site uses. */
 export function clinicPriceLabel(amountCents: number): string {
-  return amountCents <= 0 ? "Free" : `$${(amountCents / 100).toFixed(2)}`;
+  return amountCents <= 0 ? "Free" : formatCents(amountCents);
 }
 
 /**

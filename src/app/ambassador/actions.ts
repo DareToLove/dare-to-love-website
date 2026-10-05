@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAmbassadorFor } from "@/lib/auth";
+import { parseCodeRequest } from "@/lib/code-requests";
+import { createCodeRequest } from "@/lib/queries/code-requests";
 import { exec } from "@/lib/db/mysql";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
 import {
@@ -158,4 +160,25 @@ export async function markPaid(formData: FormData) {
 
   revalidatePath(`/ambassador/${sessionId}`);
   redirect(`/ambassador/${sessionId}${dateId ? `?date=${dateId}` : ""}`);
+}
+
+/**
+ * Asks staff for a code for one of this court's players. Nothing is minted
+ * here: staff approve on /admin/code-requests, and only then is the player
+ * emailed (Lillian, 2026-09-30).
+ */
+export async function requestCode(formData: FormData) {
+  const sessionId = sessionIdFrom(formData);
+  const { email } = await requireAmbassadorFor(sessionId);
+  const parsed = parseCodeRequest({
+    playerName: String(formData.get("playerName") ?? ""),
+    playerEmail: String(formData.get("playerEmail") ?? ""),
+    kind: String(formData.get("kind") ?? ""),
+    quantity: String(formData.get("quantity") ?? ""),
+    reason: String(formData.get("reason") ?? ""),
+  });
+  if (!parsed.ok) redirect(`/ambassador/${sessionId}?codeError=${encodeURIComponent(parsed.error)}#code-request`);
+  await createCodeRequest({ sessionId, requestedBy: email ?? "ambassador", ...parsed.value });
+  revalidatePath(`/ambassador/${sessionId}`);
+  redirect(`/ambassador/${sessionId}?codeRequested=1#code-request`);
 }

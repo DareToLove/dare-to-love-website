@@ -40,3 +40,12 @@ export {
   type NewPlayerCodeLine,
 } from "./templates/community";
 export { subConfirmationHtml, consentRequestHtml, subAppointedHtml } from "./templates/attendance";
+export {
+  shopEtransferHtml,
+  shopPaidHtml,
+  adminShopOrderHtml,
+  adminShopInterestHtml,
+  type ShopOrderSummary,
+} from "./templates/shop";
+export { cancellationNoticeHtml, type CancellationNotice } from "./templates/cancellation";
+export { codeGrantedHtml, adminCodeRequestHtml } from "./templates/code-request";

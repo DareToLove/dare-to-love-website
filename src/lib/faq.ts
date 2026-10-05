@@ -23,7 +23,7 @@ export const FAQS: FaqEntry[] = [
   {
     question: "I have never played pickleball. Am I going to be out of place?",
     answer:
-      "No. Sessions are grouped by skill level, and beginners are expected - most of our players started with us. Paddles and balls are provided; wear indoor court shoes and bring water.",
+      "No. Sessions are grouped by skill level, and beginners are expected - most of our players started with us. Paddles and balls are available to rent or buy - say so when you register or ask for a lesson. Wear indoor court shoes and bring water.",
   },
   {
     question: "How do I pay?",
@@ -38,12 +38,12 @@ export const FAQS: FaqEntry[] = [
   {
     question: "Can I get a refund if I cannot make it?",
     answer:
-      "There are no refunds within 14 days of the start of a program. You may find a substitute player, and they can pay you for the days you miss.",
+      "Refunds requested 15 or more days before a program starts carry a $15 administration fee; there are no refunds within 14 days of the start. You may find a substitute player, and they can pay you for the days you miss. Drop-in players who give 15 or more days' notice can move their night to another date or location instead.",
   },
   {
     question: "What if a night is cancelled?",
     answer:
-      "Schools occasionally close a gym at short notice. We email everyone registered for that night as soon as we know, and the night is not counted against what you paid for.",
+      "Schools occasionally close a gym at short notice. We email everyone registered for that night as soon as we know. A school cancellation is not refunded for bundlers: most 2026-2027 bundles guarantee at least 24 game nights, unless the court's listing says otherwise. If a court falls short of its guaranteed nights, make-up nights included, the missing nights may be refunded pro rata.",
   },
   {
     question: "Can I register more than one person?",
@@ -53,7 +53,7 @@ export const FAQS: FaqEntry[] = [
   {
     question: "Do you run programs for kids?",
     answer:
-      "Yes. FAITH over Fear basketball runs for grades 4 to 8, covering skills, confidence, basketball IQ and game play.",
+      "Yes. Basketball is for grades 7 and up. Summer camp is for ages 4 to 13. Leadership camps and programs run for ages 12-14, 15-17, 18-25 and 26+ (post-graduate), and we also run leadership workshops for small business owners and corporate teams.",
   },
   {
     question: "Where do you play?",

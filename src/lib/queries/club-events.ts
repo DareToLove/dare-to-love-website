@@ -36,11 +36,6 @@ export async function allEvents(): Promise<ClubEvent[]> {
   return rows.map(toEvent);
 }
 
-export async function eventBySlug(slug: string): Promise<ClubEvent | null> {
-  const row = await one<ClubEvent>(`SELECT ${EVENT_COLS} FROM dtl_events WHERE slug = ?`, [slug]);
-  return row ? toEvent(row) : null;
-}
-
 export interface SaveEventInput {
   id?: string;
   title: string;

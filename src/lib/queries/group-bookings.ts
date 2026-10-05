@@ -1,5 +1,5 @@
 import "server-only";
-import { q, one, exec, withTransaction } from "@/lib/db/mysql";
+import { q, exec, withTransaction } from "@/lib/db/mysql";
 import { normalizeEmail } from "@/lib/member-key";
 import { groupQuote, rosterFrom, type GroupBookingInput } from "@/lib/group-booking";
 
@@ -48,17 +48,6 @@ export async function groupBookings(): Promise<GroupBookingRow[]> {
   );
 }
 
-export async function groupBookingById(id: string): Promise<GroupBookingRow | null> {
-  return one<GroupBookingRow>(
-    `SELECT ${BOOKING_COLS}
-       FROM dtl_group_bookings b
-       JOIN dtl_sessions s ON s.id = b.sessionId
-       JOIN dtl_locations l ON l.id = s.locationId
-      WHERE b.id = ?`,
-    [id]
-  );
-}
-
 export interface GroupMemberRow {
   id: string;
   booking_id: string;
@@ -66,16 +55,6 @@ export interface GroupMemberRow {
   last_name: string;
   email: string;
   registration_id: string | null;
-}
-
-export async function groupMembers(bookingId: string): Promise<GroupMemberRow[]> {
-  return q<GroupMemberRow>(
-    `SELECT CAST(id AS CHAR) AS id, CAST(bookingId AS CHAR) AS booking_id,
-            firstName AS first_name, lastName AS last_name, email,
-            CAST(registrationId AS CHAR) AS registration_id
-       FROM dtl_group_members WHERE bookingId = ? ORDER BY id`,
-    [bookingId]
-  );
 }
 
 /** Every roster, keyed by booking, for the admin list. */
