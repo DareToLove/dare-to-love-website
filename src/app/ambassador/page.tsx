@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAmbassador } from "@/lib/auth";
 import { getAmbassadorSessions } from "@/lib/queries/ambassadors";
 import { formatTime } from "@/lib/queries/locations";
+import { programChip } from "@/lib/programs";
 
 export const metadata: Metadata = { title: "Your courts | DARE to LOVE Sports Club" };
 export const dynamic = "force-dynamic";
@@ -37,8 +38,14 @@ export default async function AmbassadorHomePage() {
       ) : (
         <ul className="mt-8 space-y-4">
           {sessions.map((s) => (
-            <li key={s.session_id} className="rounded-xl border-2 border-ink p-6">
-              <h2 className="font-display text-2xl uppercase">{s.location_name}</h2>
+            <li key={s.session_id} className="relative rounded-xl border-2 border-ink p-6">
+              {/* One school can host two sports, so two cards can share a name. */}
+              <span
+                className={`absolute right-4 top-4 rounded-full border-2 bg-white px-3 py-1 text-base font-bold ${programChip(s.program_slug, s.program_name).classes}`}
+              >
+                {programChip(s.program_slug, s.program_name).label}
+              </span>
+              <h2 className="pr-32 font-display text-2xl uppercase">{s.location_name}</h2>
               <p className="mt-1 text-lg">
                 {s.program_name} &middot; {DAY_LABELS[s.weekday]}{" "}
                 {formatTime(s.start_time)}&ndash;{formatTime(s.end_time)}

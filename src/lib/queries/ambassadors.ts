@@ -111,6 +111,7 @@ export interface AmbassadorSession {
   location_name: string;
   location_address: string;
   program_name: string;
+  program_slug: string;
   /** The cap the night list quotes: "max. 20 players". */
   capacity: number;
   /** The group's name, from the gate. Empty when this session has no gate. */
@@ -126,7 +127,7 @@ export async function getAmbassadorSessions(userId: string): Promise<AmbassadorS
             s.seasonStart AS season_start, s.seasonEnd AS season_end, s.status,
             l.name AS location_name, l.address AS location_address,
             COALESCE(s.capacity, l.defaultCapacity) AS capacity,
-            p.name AS program_name,
+            p.name AS program_name, p.slug AS program_slug,
             COALESCE(a.label, '') AS gate_label, a.token AS gate_token
        FROM dtl_session_ambassadors amb
        JOIN dtl_sessions s ON s.id = amb.sessionId
