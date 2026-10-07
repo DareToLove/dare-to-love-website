@@ -12,7 +12,7 @@ import { inputCls, labelCls, sectionCls, textareaCls } from "@/components/form-s
 export const metadata = pageMetadata({
   title: "Volunteer",
   description:
-    "Coach, referee, keep score or help behind the scenes. Tell us how you would like to help and the Volunteer Committee will be in touch.",
+    "Volunteer with a community sports club in Peel Region: coach, referee, keep score or help behind the scenes. Tell us how you would like to help and the Volunteer Committee will be in touch.",
   path: "/volunteer",
   image: "/og/volunteer.jpg",
   imageAlt: "A coach working with young athletes in a gym",

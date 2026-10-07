@@ -8,7 +8,7 @@ import { MAX_COURTS, offerCourts } from "@/lib/queries/new-player-codes";
 import { requestNewPlayerCodes } from "./actions";
 
 export const metadata = pageMetadata({
-  title: "Free first night",
+  title: "Try Pickleball Free",
   description:
     "New to DARE to LOVE? Your first drop-in night is free at up to three of our pickleball courts. Pick your courts and we email you the codes.",
   path: "/free-drop-in",

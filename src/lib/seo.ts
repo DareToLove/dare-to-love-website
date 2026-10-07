@@ -9,6 +9,8 @@
  * one - Google reconciles it against Maps, and a mismatch costs the listing.
  */
 
+import { CORE_KEYWORDS, keywordsFor } from "./seo-keywords";
+
 /** The deployed origin. Mirrors the value the root layout uses for metadataBase. */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://daretolovesports.ca";
 
@@ -87,6 +89,17 @@ export function clubSchema(): JsonLdNode {
       containedInPlace: { "@type": "AdministrativeArea", name: "Peel Region, Ontario" },
     })),
     sport: ["Pickleball", "Basketball"],
+    knowsAbout: [
+      "Pickleball",
+      "Indoor pickleball",
+      "Drop-in pickleball",
+      "Pickleball lessons",
+      "Youth basketball",
+      "Adult recreational sports",
+      "Active living for adults 50+",
+      "Summer camps",
+    ],
+    keywords: CORE_KEYWORDS.join(", "),
     sameAs: [...SOCIAL_URLS],
     contactPoint: {
       "@type": "ContactPoint",
@@ -166,6 +179,8 @@ export interface PageMetaInput {
   /** Site-relative path to a 1200x630 image. Falls back to the club's card. */
   image?: string;
   imageAlt?: string;
+  /** Phrases beyond the page's entry in PAGE_KEYWORDS (src/lib/seo-keywords.ts). */
+  keywords?: string[];
 }
 
 /**
@@ -182,6 +197,7 @@ export function pageMetadata(input: PageMetaInput) {
   return {
     title,
     description: input.description,
+    keywords: keywordsFor(input.path, input.keywords),
     alternates: { canonical: input.path },
     openGraph: {
       type: "website" as const,

@@ -13,9 +13,9 @@ import {
 import { leaveReview } from "./actions";
 
 export const metadata = pageMetadata({
-  title: "Coaches",
+  title: "Pickleball Coaches",
   description:
-    "Meet the DARE to LOVE coaches: who they are, what they teach, and what players say about them.",
+    "Meet the DARE to LOVE pickleball coaches in Mississauga, Brampton and Bolton: who they are, what they teach, and what players say about them.",
   path: "/coaches",
   image: "/og/pickleball.jpg",
   imageAlt: "A coach teaching a pickleball lesson on an indoor court",

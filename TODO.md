@@ -50,6 +50,30 @@ migration still to apply is Postgres-side and is listed below.
       Supabase session and a seeded past booking on that address, which no
       spec here sets up yet.
 - [ ] `npm run release:check:full` on the exact commit being deployed.
+- [ ] **Merge `claude/youthful-faraday-auade9` into `main`** (SEO keywords,
+      2026-10-07). What it changes: `src/lib/seo-keywords.ts` (new - the
+      researched search phrases per page, with the rules for adding more),
+      `pageMetadata()` in `src/lib/seo.ts` now emits `<meta name="keywords">`
+      and the SportsClub schema gains `knowsAbout`/`keywords`, the root layout
+      carries the core set, and the titles/descriptions of the home,
+      pickleball, schedule, basketball, lessons, coaches, events, free-drop-in,
+      group-booking, volunteer and who-we-are pages now name the sport and the
+      city. No schema change, no migration, no new env var. To merge:
+      `git fetch origin main claude/youthful-faraday-auade9`, then
+      `git checkout main` and `git merge --no-ff origin/claude/youthful-faraday-auade9`.
+      If `src/lib/seo.ts` or a page's `metadata` block conflicts, keep main's
+      wording for anything unrelated and re-apply the branch's `keywords` line
+      and title/description text. Then `npm run lint`, `npm test` and
+      `npm run build`; the guard is `src/lib/seo-keywords.test.ts`. After it
+      deploys: submit `/sitemap.xml` in Google Search Console and request
+      indexing for `/` and `/pickleball`. Tick this item and delete it once merged.
+- [ ] SEO work that lives outside this repo (the club has to do it, the code
+      cannot): claim and fill in the Google Business Profile for "DARE to LOVE
+      Sports Club" with category *Sports club*, service area Mississauga /
+      Brampton / Caledon, and the website link; ask members for Google reviews;
+      list the club on the city recreation directories and Pickleheads/Bounce
+      court pages. These move local "pickleball near me" rankings far more than
+      anything on the page.
 - [ ] Merge `lillian-followups` into `main` (5 commits: the partners page off,
       the schedule calendar, booking straight from a calendar square, the court
       finder's folded filters, and the staff-door sign-in message).

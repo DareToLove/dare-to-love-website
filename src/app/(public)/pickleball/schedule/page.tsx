@@ -21,9 +21,9 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Pickleball Schedule",
+  title: "Pickleball Drop-In Schedule",
   description:
-    "A month-by-month calendar of every pickleball night this season, which courts play when, and which nights are cancelled.",
+    "A month-by-month calendar of every indoor pickleball night this season in Mississauga, Brampton and Bolton: which courts play when, and which nights are cancelled.",
   path: "/pickleball/schedule",
   image: "/og/schedule.jpg",
   imageAlt: "People enjoying a game of pickleball on an outdoor court",

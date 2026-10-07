@@ -7,9 +7,9 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "FAITH over Fear Basketball",
+  title: "FAITH over Fear Youth Basketball",
   description:
-    "Basketball for grades 7 and up in Peel Region: skills, confidence, basketball IQ and real game play, coached by people who know the community.",
+    "Youth basketball for grades 7 and up in Mississauga, Brampton and across Peel Region: skills, confidence, basketball IQ and real game play, coached by people who know the community.",
   path: "/basketball",
   image: "/og/basketball.jpg",
   imageAlt: "A young basketball player dribbling on an outdoor court",

@@ -15,7 +15,7 @@ import {
 } from "@/lib/club-events";
 
 export const metadata = pageMetadata({
-  title: "Upcoming Events",
+  title: "Pickleball Events & Tournaments",
   description:
     "Glow in the Dark New Year's Eve, Cardiac Crash, Money Balls, Dink & Dash and everything else DARE to LOVE Sports Club has coming up.",
   path: "/events",

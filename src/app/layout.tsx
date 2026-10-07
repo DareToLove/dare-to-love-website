@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Montserrat, Jost, Archivo_Black } from "next/font/google";
 import "./globals.css";
+import { CORE_KEYWORDS } from "@/lib/seo-keywords";
 
 const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"] });
 const jost = Jost({ variable: "--font-jost", subsets: ["latin"] });
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "DARE to LOVE Sports Club",
   description: DESCRIPTION,
+  keywords: [...CORE_KEYWORDS],
   openGraph: {
     type: "website",
     siteName: "DARE to LOVE Sports Club",

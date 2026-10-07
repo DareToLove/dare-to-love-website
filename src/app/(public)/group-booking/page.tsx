@@ -8,7 +8,7 @@ import { formatPriceWithHst } from "@/lib/tax";
 import { GroupBookingForm } from "@/components/GroupBookingForm";
 
 export const metadata = pageMetadata({
-  title: "Group Bookings",
+  title: "Group Pickleball Bookings",
   description:
     "Bring a group and everybody saves: $25 a person off at eight or more, $50 at sixteen, $75 at twenty-four. One organiser, one roster, one price.",
   path: "/group-booking",

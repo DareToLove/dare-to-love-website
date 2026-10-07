@@ -11,9 +11,9 @@ import { todayToronto } from "@/lib/dates";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Play Pickleball",
+  title: "Pickleball in Mississauga, Brampton & Bolton",
   description:
-    "Find a pickleball court near you in Mississauga, Brampton or Bolton. See the nights, prices and open spots, and register in one short form.",
+    "Indoor drop-in pickleball near you in Mississauga, Brampton and Bolton (Caledon). Beginners and players 50+ welcome: see the nights, prices and open spots, and register in one short form.",
   path: "/pickleball",
   image: "/og/pickleball.jpg",
   imageAlt: "Older adults enjoying a community pickleball game",

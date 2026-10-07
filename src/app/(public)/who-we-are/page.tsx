@@ -8,7 +8,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata({
   title: "Who We Are",
   description:
-    "A non-profit community sports club in Peel Region since 1999, built on Discipline, Attitude, Respect and Effort.",
+    "A non-profit community sports club serving Mississauga, Brampton and Bolton since 1999, built on Discipline, Attitude, Respect and Effort.",
   path: "/who-we-are",
   image: "/og/who-we-are.jpg",
   imageAlt: "The DARE to LOVE Sports Club team together",

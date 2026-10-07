@@ -16,12 +16,12 @@ export const metadata = {
   ...pageMetadata({
     title: "Community Sports in Peel Region",
     description:
-      "Pickleball, basketball and camps for adults 50+, families and young athletes across Mississauga, Brampton and Bolton. Running since 1999.",
+      "Community sports club in Mississauga, Brampton and Bolton: drop-in pickleball, lessons and youth basketball for adults 50+, families and young athletes. Running since 1999.",
     path: "/",
     image: "/og/home.jpg",
     imageAlt: "Young athletes cheering courtside during a lively basketball game",
   }),
-  title: "DARE to LOVE Sports Club",
+  title: "DARE to LOVE Sports Club | Pickleball & Basketball in Peel Region",
 };
 
 const PROGRAMS: {

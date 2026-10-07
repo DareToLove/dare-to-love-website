@@ -13,7 +13,7 @@ import { promotionOffer } from "@/lib/promotions";
 import { formatDateLong, todayToronto } from "@/lib/dates";
 
 export const metadata = pageMetadata({
-  title: "Lessons",
+  title: "Pickleball Lessons",
   description:
     "Pickleball lessons in Mississauga, Brampton and Bolton: $75 a lesson one to one, group lessons from $39, and six-lesson packages from $140 a person.",
   path: "/lessons",
