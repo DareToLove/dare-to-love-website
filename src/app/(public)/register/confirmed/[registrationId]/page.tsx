@@ -51,7 +51,7 @@ export default async function ConfirmedPage({
         {isPendingEtransfer ? `One step left, ${reg.first_name}` : `You're registered, ${reg.first_name}!`}
       </h1>
 
-      <div className="mt-8 border-2 border-ink p-6 text-lg space-y-2">
+      <div className="rounded-xl mt-8 border-2 border-ink p-6 text-lg space-y-2">
         <p className="font-bold text-xl">{summary.locationName} · {summary.programName}</p>
         <p>{summary.dayLabel} · {summary.timeLabel}</p>
         <p>{summary.address}{summary.entryNotes ? ` · ${summary.entryNotes}` : ""}</p>
@@ -59,7 +59,7 @@ export default async function ConfirmedPage({
       </div>
 
       {isPendingEtransfer && (
-        <div className="mt-8 border-2 border-brand p-6 text-lg space-y-3">
+        <div className="rounded-xl mt-8 border-2 border-brand p-6 text-lg space-y-3">
           <h2 className="font-bold text-xl">Send your e-transfer to hold your spot</h2>
           <ol className="list-decimal list-inside space-y-2">
             <li>
@@ -83,7 +83,7 @@ export default async function ConfirmedPage({
       )}
 
       {isProcessingCard && (
-        <p className="mt-8 text-lg border-2 border-ink p-6">
+        <p className="rounded-xl mt-8 text-lg border-2 border-ink p-6">
           Your card payment is processing. You&apos;ll get a confirmation email shortly.
         </p>
       )}

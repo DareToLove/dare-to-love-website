@@ -72,7 +72,7 @@ export function MemberRow({
           </button>
           {sanction && (
             <span
-              className={`mt-1 inline-block border-2 px-2 text-base font-bold ${
+              className={`rounded-full mt-1 inline-block border-2 px-2 text-base font-bold ${
                 sanction === "banned"
                   ? "border-brand text-brand"
                   : "border-ink text-ink"
@@ -186,7 +186,7 @@ export function MemberRow({
             {detail && detail.notes.length === 0 && <p className="text-lg mt-1">No notes yet.</p>}
             <ul className="space-y-2 mt-2">
               {detail?.notes.map((n) => (
-                <li key={n.id} className={`border-2 p-3 bg-white ${KIND_STYLE[n.kind]}`}>
+                <li key={n.id} className={`rounded-xl border-2 p-3 bg-white ${KIND_STYLE[n.kind]}`}>
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <strong className="text-lg">
                       {MEMBER_NOTE_KINDS.find((k) => k.value === n.kind)?.label ?? n.kind}

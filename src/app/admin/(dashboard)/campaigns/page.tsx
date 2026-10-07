@@ -40,12 +40,12 @@ export default async function PromotionsPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
 
-      <form action={addPromotion} className="border-2 border-ink p-4 mb-10">
+      <form action={addPromotion} className="rounded-xl border-2 border-ink p-4 mb-10">
         <h2 className="font-display text-2xl uppercase mb-4 leading-[1.05]">New campaign</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -149,7 +149,7 @@ export default async function PromotionsPage({
             <li
               key={p.id}
               tabIndex={0}
-              className={`reveal-row border-2 p-4 ${live ? "border-ink" : "border-ink/40 bg-court/40"}`}
+              className={`rounded-xl reveal-row border-2 p-4 ${live ? "border-ink" : "border-ink/40 bg-court/40"}`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <strong className="text-xl">{p.name}</strong>

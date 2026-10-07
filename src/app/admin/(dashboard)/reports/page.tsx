@@ -60,7 +60,7 @@ export default async function ReportsPage() {
 
       <section className="mb-12">
         <h2 className="font-bold text-2xl mb-4">Who we serve</h2>
-        <p className="text-2xl mb-6 border-2 border-go text-go font-bold p-4 inline-block">
+        <p className="rounded-xl text-2xl mb-6 border-2 border-go text-go font-bold p-4 inline-block">
           Seniors served (50+): {seniors} of {totalActive} ({seniorPct}%)
         </p>
         <ul className="space-y-3">

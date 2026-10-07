@@ -21,7 +21,7 @@ export default async function AmbassadorLoginPage({
         and share your group&rsquo;s sign-up link.
       </p>
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {/* Throttling says nothing a guesser could use: the same wait is
               quoted whether or not the account exists. */}
           {error === "throttled"

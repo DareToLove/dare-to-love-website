@@ -32,7 +32,7 @@ export default async function VendorsAdminPage({
     <div className="max-w-3xl">
       <h1 className="font-display text-3xl uppercase mb-6">Vendors</h1>
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
       )}
 
       <h2 className="font-bold text-2xl mb-3">
@@ -40,7 +40,7 @@ export default async function VendorsAdminPage({
       </h2>
       <ul className="space-y-4 mb-10">
         {pending.map((v) => (
-          <li key={v.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
+          <li key={v.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-4">
             <p className="text-lg">
               <strong>{v.business_name}</strong>
               {v.contact_name && <> · {v.contact_name}</>}
@@ -100,7 +100,7 @@ export default async function VendorsAdminPage({
       </p>
       <ul className="space-y-2 mb-10">
         {vendors.map((v) => (
-          <li key={v.id} tabIndex={0} className="reveal-row border-2 border-ink p-3 text-lg">
+          <li key={v.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-3 text-lg">
             <div className="flex flex-wrap justify-between gap-2">
               <span>
                 <strong>{v.business_name}</strong> · {v.contact_email}
@@ -137,7 +137,7 @@ export default async function VendorsAdminPage({
       <h2 className="font-bold text-2xl mb-3">Posts</h2>
       <ul className="space-y-4">
         {posts.map((p) => (
-          <li key={p.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
+          <li key={p.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-4">
             <p className="text-lg">
               <strong>{p.title}</strong> ({p.business_name})
               <span className={`ml-2 font-bold ${

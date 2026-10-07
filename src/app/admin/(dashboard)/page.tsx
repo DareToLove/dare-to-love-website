@@ -64,7 +64,7 @@ export default async function AdminTodayPage({
 
       <div className="space-y-10">
         {rosters.map((r) => (
-          <section key={r.sessionId} className="border-2 border-ink">
+          <section key={r.sessionId} className="overflow-hidden rounded-xl border-2 border-ink">
             <header className="bg-ink text-white px-4 py-3 flex flex-wrap justify-between gap-2">
               <h3 className="font-display text-xl uppercase">
                 {r.locationName}

@@ -29,12 +29,12 @@ export default async function AdminEventsPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
 
-      <form action={saveClubEvent} className="border-2 border-ink p-4 mb-10">
+      <form action={saveClubEvent} className="rounded-xl border-2 border-ink p-4 mb-10">
         <h2 className="font-display text-2xl uppercase mb-4">
           {editing ? `Edit ${editing.title}` : "New event"}
         </h2>
@@ -119,7 +119,7 @@ export default async function AdminEventsPage({
             const state = eventState(event, today);
             const time = eventTimeLabel(event.start_time, event.end_time);
             return (
-              <li key={event.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
+              <li key={event.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xl font-bold">{event.title}</p>
                   <span className="text-lg font-bold">

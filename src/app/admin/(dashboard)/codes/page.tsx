@@ -37,17 +37,17 @@ export default async function CodesPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
       {made && (
-        <p role="status" className="mb-6 border-2 border-ink bg-court p-4 text-lg">
+        <p role="status" className="rounded-xl mb-6 border-2 border-ink bg-court p-4 text-lg">
           Made {made} codes starting <code>{stem}-</code>. They are at the top of the list.
         </p>
       )}
 
-      <form action={createDropinCode} className="border-2 border-ink p-4 mb-10">
+      <form action={createDropinCode} className="rounded-xl border-2 border-ink p-4 mb-10">
         <h2 className="font-display text-2xl uppercase mb-4">New code</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -120,7 +120,7 @@ export default async function CodesPage({
           const spent = c.uses_remaining < 1;
           const dead = !c.active || expired || spent;
           return (
-            <li key={c.id} tabIndex={0} className={`reveal-row border-2 p-4 ${dead ? "border-ink/40 bg-court/40" : "border-ink"}`}>
+            <li key={c.id} tabIndex={0} className={`rounded-xl reveal-row border-2 p-4 ${dead ? "border-ink/40 bg-court/40" : "border-ink"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="flex flex-wrap items-center gap-2">
                   <strong className="text-xl">{c.code}</strong>

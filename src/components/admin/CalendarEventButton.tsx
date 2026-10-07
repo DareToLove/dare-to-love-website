@@ -99,7 +99,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
 
       <dialog
         ref={dialogRef}
-        className="w-[min(36rem,92vw)] border-2 border-ink p-0 backdrop:bg-ink/50"
+        className="overflow-hidden rounded-xl w-[min(36rem,92vw)] border-2 border-ink p-0 backdrop:bg-ink/50"
         onClick={(e) => {
           if (e.target === dialogRef.current) close();
         }}
@@ -108,7 +108,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-2xl uppercase">{event.locationName}</h2>
-              <p className={`inline-block border-2 px-2 font-bold ${event.program.classes}`}>
+              <p className={`rounded-full inline-block border-2 px-2 font-bold ${event.program.classes}`}>
                 {event.program.label}
               </p>
               <p className="text-lg">
@@ -326,7 +326,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
               </label>
             )}
             {!cancelled && notify && (
-              <div className="mt-2 space-y-3 border-2 border-ink p-3">
+              <div className="rounded-xl mt-2 space-y-3 border-2 border-ink p-3">
                 <p className="text-base text-ink/70">
                   For &quot;this night only&quot;. Losing the rest of the season sends one notice to everyone instead.
                 </p>
@@ -372,7 +372,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                         Review
                       </button>
                     ) : (
-                      <div className="mt-2 border-2 border-ink bg-court p-3 text-lg">
+                      <div className="rounded-xl mt-2 border-2 border-ink bg-court p-3 text-lg">
                         <p className="font-bold">Each drop-in and packager will receive:</p>
                         <p className="mt-2">Dear [their first name],</p>
                         <p className="mt-2 whitespace-pre-line">{customText.trim()}</p>

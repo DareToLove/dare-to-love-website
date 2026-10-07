@@ -44,7 +44,7 @@ export default async function VerifyCodePage({
         code is on its way. It can take a minute, and it sometimes lands in junk mail.
       </p>
       {message && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {message}
         </p>
       )}

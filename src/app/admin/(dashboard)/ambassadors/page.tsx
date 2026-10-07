@@ -80,7 +80,7 @@ export default async function AdminAmbassadorsPage({
   const selected = selectedId ? (sessions.find((s) => s.id === selectedId) ?? null) : null;
 
   const alert = error ? (
-    <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+    <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
       {error}
     </p>
   ) : null;
@@ -325,7 +325,7 @@ export default async function AdminAmbassadorsPage({
               empty, nobody can sign up - not even with the link.
             </p>
           ) : (
-            <ul className="mt-3 divide-y-2 divide-ink border-2 border-ink px-4">
+            <ul className="rounded-xl mt-3 divide-y-2 divide-ink border-2 border-ink px-4">
               {allowlist.map((email) => (
                 <li key={email} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <span className="break-all text-lg">{email}</span>
@@ -372,7 +372,7 @@ export default async function AdminAmbassadorsPage({
         {runBy.length === 0 ? (
           <p className="mt-3 text-lg text-ink/70">Nobody assigned.</p>
         ) : (
-          <ul className="mt-3 divide-y-2 divide-ink border-2 border-ink px-4">
+          <ul className="rounded-xl mt-3 divide-y-2 divide-ink border-2 border-ink px-4">
             {runBy.map((a) => (
               <li key={a.id} className="py-4">
                 {/* Two forms side by side, not one nested in the other: a Save

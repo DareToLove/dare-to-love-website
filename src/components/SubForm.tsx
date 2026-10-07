@@ -245,7 +245,7 @@ export function SubForm({ token }: { token: string }) {
       <fieldset>
         <legend className="mb-4 font-display text-2xl uppercase">Waiver</legend>
         <p className="mb-3 text-lg">{WAIVER_SUMMARY}</p>
-        <details className="mb-4 border-2 border-ink p-4">
+        <details className="rounded-xl mb-4 border-2 border-ink p-4">
           <summary className="cursor-pointer text-lg font-bold">Read the full waiver</summary>
           <div className="mt-3 space-y-3 text-base">
             <p>{WAIVER_TEXT}</p>

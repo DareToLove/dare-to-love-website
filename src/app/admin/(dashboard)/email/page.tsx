@@ -59,12 +59,12 @@ export default async function AdminEmailPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
       {sent && (
-        <p role="status" className="mb-6 border-2 border-ink bg-court p-4 text-lg font-bold">
+        <p role="status" className="rounded-xl mb-6 border-2 border-ink bg-court p-4 text-lg font-bold">
           Sent to {sent} people.
           {remaining
             ? ` ${remaining} still to go - press Continue on the message below. Nobody is emailed twice.`
@@ -74,7 +74,7 @@ export default async function AdminEmailPage({
 
       {/* Choosing the audience reloads the page, so the count beside the
           compose box is the count the send will actually use. */}
-      <form method="get" className="border-2 border-ink p-4 mb-4">
+      <form method="get" className="rounded-xl border-2 border-ink p-4 mb-4">
         <h2 className="font-display text-2xl uppercase mb-4">Who it goes to</h2>
         <div className="grid gap-4 sm:grid-cols-4">
           <div>
@@ -119,7 +119,7 @@ export default async function AdminEmailPage({
         {audienceLabel(audience)} · {optedOut.length} unsubscribed and excluded.
       </p>
 
-      <form action={sendBlast} className="border-2 border-ink p-4 mb-10">
+      <form action={sendBlast} className="rounded-xl border-2 border-ink p-4 mb-10">
         <h2 className="font-display text-2xl uppercase mb-4">The message</h2>
         <input type="hidden" name="city" value={audience.city} />
         <input type="hidden" name="region" value={audience.region} />
@@ -158,7 +158,7 @@ export default async function AdminEmailPage({
       ) : (
         <ul className="space-y-3 mb-10">
           {history.map((blast) => (
-            <li key={blast.id} className="border-2 border-ink p-4">
+            <li key={blast.id} className="rounded-xl border-2 border-ink p-4">
               <p className="text-xl font-bold">{blast.subject}</p>
               <p className="text-lg">
                 {blast.created_at} · sent to {blast.sent_count} of {blast.recipient_count} ·{" "}

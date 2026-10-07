@@ -356,7 +356,7 @@ export default async function RegisterPage({
         </p>
       </div>
       {cancelled && (
-        <p className="mt-4 border-2 border-brand p-4 text-lg">
+        <p className="rounded-xl mt-4 border-2 border-brand p-4 text-lg">
           Your card payment wasn&apos;t completed. You can try again below or choose e-transfer.
         </p>
       )}

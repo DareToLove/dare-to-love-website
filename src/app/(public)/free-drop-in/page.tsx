@@ -72,17 +72,17 @@ export default async function FreeDropInPage({
               </p>
             )}
             {error === "check" && (
-              <p role="alert" className="mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
+              <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
                 {TURNSTILE_ERROR}
               </p>
             )}
             {error === "busy" && (
-              <p role="alert" className="mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
+              <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
                 Too many requests from this connection just now. Try again in a few minutes.
               </p>
             )}
             {error === "details" && (
-              <p role="alert" className="mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
+              <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand p-5 text-lg font-bold text-brand">
                 Please give your name, a valid email, and pick at least one court.
               </p>
             )}

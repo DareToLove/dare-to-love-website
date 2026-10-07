@@ -67,7 +67,7 @@ export default async function CoachesPage({
           </p>
         )}
         {error === "rating" && (
-          <p role="alert" className="mb-8 border-2 border-brand p-5 text-lg font-bold text-brand">
+          <p role="alert" className="rounded-xl bg-brand-tint/40 mb-8 border-2 border-brand p-5 text-lg font-bold text-brand">
             Pick a rating from 1 to 5 stars.
           </p>
         )}
@@ -215,7 +215,7 @@ function ReviewForm({ coachId }: { coachId: string }) {
             {[1, 2, 3, 4, 5].map((n) => (
               <label
                 key={n}
-                className="flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 border-2 border-ink px-3 text-lg font-bold has-[:checked]:bg-brand has-[:checked]:text-white"
+                className="rounded-lg flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1 border-2 border-ink px-3 text-lg font-bold has-[:checked]:bg-brand has-[:checked]:text-white"
               >
                 <input type="radio" name="rating" value={n} required className="sr-only" />
                 {n}

@@ -57,7 +57,7 @@ export function DeleteVenueButton({
       <dialog
         ref={dialogRef}
         aria-labelledby="delete-venue-title"
-        className="w-[min(34rem,92vw)] border-2 border-ink p-0 backdrop:bg-ink/50"
+        className="overflow-hidden rounded-xl w-[min(34rem,92vw)] border-2 border-ink p-0 backdrop:bg-ink/50"
         onClick={(e) => {
           if (e.target === dialogRef.current) close();
         }}

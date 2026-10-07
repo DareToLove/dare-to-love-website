@@ -29,11 +29,11 @@ function EventCard({ event, today }: { event: ClubEvent; today: string }) {
   const time = eventTimeLabel(event.start_time, event.end_time);
 
   return (
-    <li className="border-2 border-ink bg-white p-5">
+    <li className="rounded-xl border-2 border-ink bg-white p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-2xl font-bold">{event.title}</h3>
         <span
-          className={`border-2 px-2 py-0.5 text-base font-bold ${
+          className={`rounded-full border-2 px-2 py-0.5 text-base font-bold ${
             state === "cancelled" ? "border-brand bg-brand text-white" : "border-ink bg-court text-ink"
           }`}
         >
@@ -103,7 +103,7 @@ export default async function EventsPage() {
       <section className="px-4 py-8 sm:px-8">
         <div className="mx-auto max-w-4xl">
           {coming.length === 0 ? (
-            <p className="border-2 border-ink bg-white p-5 text-lg">
+            <p className="rounded-xl border-2 border-ink bg-white p-5 text-lg">
               Nothing on the calendar right now. The season nights are still running -{" "}
               <a className="underline" href="/pickleball">
                 find a court and play

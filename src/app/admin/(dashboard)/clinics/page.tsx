@@ -59,12 +59,12 @@ export default async function AdminClinicsPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
 
-      <form action={saveClinicAction} className="border-2 border-ink p-4 mb-10">
+      <form action={saveClinicAction} className="rounded-xl border-2 border-ink p-4 mb-10">
         <h2 className="font-display text-2xl uppercase mb-4">
           {editing ? `Edit ${editing.title}` : "New clinic"}
         </h2>
@@ -151,7 +151,7 @@ export default async function AdminClinicsPage({
             const split = clinicLists(signups);
             const left = clinicSpotsLeft(clinic, signups);
             return (
-              <li key={clinic.id} className="border-2 border-ink p-4">
+              <li key={clinic.id} className="rounded-xl border-2 border-ink p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xl font-bold">{clinic.title}</p>
                   <span className="text-lg font-bold">

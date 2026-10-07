@@ -340,7 +340,7 @@ export default async function AmbassadorSessionPage({
         {codeRequests.length > 0 && (
           <ul className="mt-6 space-y-2 text-lg">
             {codeRequests.map((r) => (
-              <li key={r.id} className="border-2 border-ink p-3">
+              <li key={r.id} className="rounded-xl border-2 border-ink p-3">
                 {r.player_name}: {describeCodeRequest(r.kind, r.quantity)} -{" "}
                 <strong>
                   {r.status === "pending" ? "waiting for the club" : r.status === "approved" ? "approved and emailed" : "declined"}

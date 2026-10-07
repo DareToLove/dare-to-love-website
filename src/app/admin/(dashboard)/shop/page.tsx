@@ -78,7 +78,7 @@ export default async function AdminShopPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
       )}
 
       <section className="mb-10">
@@ -88,7 +88,7 @@ export default async function AdminShopPage({
         ) : (
           <ul className="space-y-4">
             {orders.map((o) => (
-              <li key={o.id} className="border-2 border-ink p-4">
+              <li key={o.id} className="rounded-xl border-2 border-ink p-4">
                 <p className="text-lg font-bold">
                   {o.quantity} × {o.product_name} · {formatMoney(o.amount_cents)} + HST ·{" "}
                   {STATUS_LABEL[o.status]}
@@ -135,7 +135,7 @@ export default async function AdminShopPage({
         ) : (
           <ul className="space-y-3">
             {interest.map((i) => (
-              <li key={i.id} className={`border-2 border-ink p-4 ${i.handled_at ? "opacity-60" : ""}`}>
+              <li key={i.id} className={`rounded-xl border-2 border-ink p-4 ${i.handled_at ? "opacity-60" : ""}`}>
                 <p className="text-lg font-bold">
                   {i.name} · {i.product_name ?? "a paddle"}
                   {i.source === "registration" ? " (asked on a registration)" : ""}
@@ -161,7 +161,7 @@ export default async function AdminShopPage({
         <h2 className="font-display text-2xl uppercase mb-4">Products</h2>
         <div className="space-y-6">
           {products.map((p) => (
-            <form key={p.id} action={saveProduct} className="border-2 border-ink p-4 space-y-4">
+            <form key={p.id} action={saveProduct} className="rounded-xl border-2 border-ink p-4 space-y-4">
               <input type="hidden" name="id" value={p.id} />
               {productFields(p)}
               <label className="flex min-h-12 items-center gap-3 text-lg">
@@ -173,7 +173,7 @@ export default async function AdminShopPage({
           ))}
         </div>
 
-        <form action={addProduct} className="mt-8 border-2 border-ink p-4 space-y-4">
+        <form action={addProduct} className="rounded-xl mt-8 border-2 border-ink p-4 space-y-4">
           <h3 className="font-display text-xl uppercase">Add a product</h3>
           {productFields()}
           <button className={buttonCls}>Add product</button>

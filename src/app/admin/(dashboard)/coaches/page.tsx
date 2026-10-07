@@ -85,7 +85,7 @@ export default async function CoachesPage({
           </p>
           <ul className="space-y-2">
             {reviews.map((r) => (
-              <li key={r.id} tabIndex={0} className="reveal-row border-2 border-ink p-3 text-lg">
+              <li key={r.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-3 text-lg">
                 <p>
                   <strong>{r.coach_name}</strong> · {r.rating}/5 · {r.author_name}{" "}
                   <span className="text-ink/70">{r.author_email} · {r.created_at}</span>
@@ -110,18 +110,18 @@ export default async function CoachesPage({
       <h2 className="font-bold text-2xl mb-3">Coach list</h2>
       <ul className="space-y-2 mb-10 max-w-2xl">
         {coaches.map((c) => (
-          <li key={c.id} tabIndex={0} className="reveal-row border-2 border-ink p-3 text-lg">
+          <li key={c.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-3 text-lg">
            <div className="flex items-center justify-between gap-3">
             <span>
               <strong>{c.name}</strong>
               {c.email && <span className="text-ink/70"> · {c.email}</span>}
               {c.phone && <span className="text-ink/70"> · {c.phone}</span>}
               {c.appliedAt && !c.listed ? (
-                <span className="ml-2 border-2 border-brand px-1 text-sm font-bold uppercase text-brand">
+                <span className="rounded-full ml-2 border-2 border-brand px-1 text-sm font-bold uppercase text-brand">
                   Applied {c.appliedAt} - review below
                 </span>
               ) : (
-                !c.listed && <span className="ml-2 border-2 border-ink px-1 text-sm font-bold uppercase">Not on /coaches</span>
+                !c.listed && <span className="rounded-full ml-2 border-2 border-ink px-1 text-sm font-bold uppercase">Not on /coaches</span>
               )}
             </span>
             <span className="flex gap-2">

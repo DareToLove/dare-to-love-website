@@ -39,7 +39,7 @@ const STATUS_CLASSES: Record<NightStatus, string> = {
 
 function StatusChip({ status }: { status: NightStatus }) {
   return (
-    <span className={`inline-block border-2 px-2 py-0.5 text-base font-bold ${STATUS_CLASSES[status]}`}>
+    <span className={`rounded-full inline-block border-2 px-2 py-0.5 text-base font-bold ${STATUS_CLASSES[status]}`}>
       {nightStatusLabel(status)}
     </span>
   );
@@ -178,7 +178,7 @@ function DayCell({
           {nights.slice(0, 4).map((night) => (
             <span
               key={night.sessionDateId}
-              className={`h-2.5 w-2.5 border ${STATUS_CLASSES[night.status]}`}
+              className={`rounded-full h-2.5 w-2.5 border ${STATUS_CLASSES[night.status]}`}
             />
           ))}
           {nights.length > 4 && <span className="text-xs font-bold">+{nights.length - 4}</span>}
@@ -314,7 +314,7 @@ export default async function PickleballSchedulePage({
       <section className="px-4 py-8 sm:px-8">
         <div className="mx-auto max-w-5xl">
           {!nights.length && (
-            <p className="border-2 border-ink p-6 text-lg">
+            <p className="rounded-xl border-2 border-ink p-6 text-lg">
               Once this season&rsquo;s dates are set they will appear here. In the meantime,{" "}
               <Link href="/contact" className="underline underline-offset-4">
                 get in touch
@@ -324,7 +324,7 @@ export default async function PickleballSchedulePage({
           )}
 
           {dayNights && (
-            <div className="mb-8 border-2 border-ink p-4 sm:p-6">
+            <div className="rounded-xl mb-8 border-2 border-ink p-4 sm:p-6">
               <h2 className="font-display text-2xl uppercase">{formatDateLong(date!)}</h2>
               {dayNights.length === 0 ? (
                 <p className="mt-3 text-lg">
@@ -335,7 +335,7 @@ export default async function PickleballSchedulePage({
                   <p className="mt-2 text-lg">
                     Where you can play, and what each court is doing that night.
                   </p>
-                  <ul className="mt-4 border-2 border-ink">
+                  <ul className="overflow-hidden rounded-xl mt-4 border-2 border-ink">
                     {dayNights.map((night) => (
                       <NightRow
                     key={night.sessionDateId}
@@ -429,7 +429,7 @@ export default async function PickleballSchedulePage({
               <h3 className="mt-10 font-display text-2xl uppercase">
                 Every night in {monthLabel(active.key)}
               </h3>
-              <ul className="mt-4 border-2 border-ink">
+              <ul className="overflow-hidden rounded-xl mt-4 border-2 border-ink">
                 {active.nights.map((night) => (
                   <NightRow
                     key={night.sessionDateId}

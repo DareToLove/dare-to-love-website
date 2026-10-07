@@ -31,9 +31,23 @@ export async function verifyHuman(
   env: Record<string, string | undefined> = process.env,
   fetcher: typeof fetch = fetch
 ): Promise<boolean> {
+  return verifyHumanToken(String(formData.get(TURNSTILE_FIELD) ?? ""), ip, env, fetcher);
+}
+
+/**
+ * The same check for an action that takes a typed object rather than a form -
+ * the registration form submits by calling its action directly, so the token
+ * travels as an argument.
+ */
+export async function verifyHumanToken(
+  rawToken: string,
+  ip: string,
+  env: Record<string, string | undefined> = process.env,
+  fetcher: typeof fetch = fetch
+): Promise<boolean> {
   const secret = env.TURNSTILE_SECRET_KEY?.trim();
   if (!secret) return true;
-  const token = String(formData.get(TURNSTILE_FIELD) ?? "").trim();
+  const token = rawToken.trim();
   // No token means the widget never ran: no JavaScript, or a script posting
   // straight at the action. The second is the whole point of this check.
   if (!token) return false;

@@ -171,11 +171,11 @@ export default async function VendorPage({
     : null;
 
   const notice = error ? (
-    <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+    <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
       {error}
     </p>
   ) : saved ? (
-    <p role="status" className="mb-6 border-2 border-ink bg-court p-4 text-lg font-bold">
+    <p role="status" className="rounded-xl mb-6 border-2 border-ink bg-court p-4 text-lg font-bold">
       Your details are saved.
     </p>
   ) : null;
@@ -183,7 +183,7 @@ export default async function VendorPage({
   if (session.status === "pending") {
     return (
       <Shell businessName={session.businessName}>
-        <div className="border-2 border-ink bg-sun p-6 text-lg mb-12">
+        <div className="rounded-xl border-2 border-ink bg-sun p-6 text-lg mb-12">
           <h2 className="font-display text-2xl uppercase">Your application is being reviewed</h2>
           <p className="mt-3">
             Someone from the club reads every application by hand. We&rsquo;ll email you as
@@ -210,7 +210,7 @@ export default async function VendorPage({
   if (session.status === "rejected") {
     return (
       <Shell businessName={session.businessName}>
-        <div className="border-2 border-ink p-6 text-lg">
+        <div className="rounded-xl border-2 border-ink p-6 text-lg">
           <h2 className="font-display text-2xl uppercase">This partner account is closed</h2>
           <p className="mt-3">
             We aren&rsquo;t able to take this partnership forward right now. If you think
@@ -289,7 +289,7 @@ export default async function VendorPage({
             note: "",
           };
           return (
-            <li key={p.id} className="border-2 border-ink p-4 text-lg">
+            <li key={p.id} className="rounded-xl border-2 border-ink p-4 text-lg">
               <div className="flex flex-wrap justify-between gap-2">
                 <strong>{p.title}</strong>
                 <span className={`font-bold ${state.cls}`}>{state.label}</span>

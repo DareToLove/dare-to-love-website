@@ -29,7 +29,7 @@ export default async function PlayerSignupPage({
         email link to click.
       </p>
       {message && (
-        <p role="alert" className="mb-6 border-2 border-brand p-4 text-lg font-bold text-brand">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand p-4 text-lg font-bold text-brand">
           {message}
         </p>
       )}

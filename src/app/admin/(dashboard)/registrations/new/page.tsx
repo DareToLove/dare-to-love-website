@@ -38,7 +38,7 @@ export default async function NewRegistrationPage({
         For phone or paper registrations. Waiver is noted as collected verbally.
       </p>
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">{error}</p>
       )}
       <form action={createManualRegistration} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">

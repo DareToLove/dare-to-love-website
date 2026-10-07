@@ -28,7 +28,7 @@ export function ImportForm() {
         >
           {pending ? "Importing…" : "Import"}
         </button>
-        <label className="min-h-12 px-4 inline-flex items-center border-2 border-ink font-bold text-lg cursor-pointer hover:bg-court">
+        <label className="rounded-lg min-h-12 px-4 inline-flex items-center border-2 border-ink font-bold text-lg cursor-pointer hover:bg-court">
           Load from file
           <input
             type="file"

@@ -26,7 +26,7 @@ export default async function CodeRequestsPage() {
       ) : (
         <ul className="space-y-4">
           {requests.map((r) => (
-            <li key={r.id} className={`border-2 border-ink p-4 ${r.status === "pending" ? "" : "opacity-70"}`}>
+            <li key={r.id} className={`rounded-xl border-2 border-ink p-4 ${r.status === "pending" ? "" : "opacity-70"}`}>
               <p className="text-lg font-bold">
                 {describeCodeRequest(r.kind, r.quantity)} for {r.player_name} · {r.location_name}
               </p>

@@ -19,7 +19,7 @@ export default function EmailLinkRecoveryPage() {
       <ClearAuthFragment />
       <SignInLogo />
       <h1 className="font-display text-3xl uppercase mb-2">That email link cannot be used</h1>
-      <p role="alert" className="mt-6 border-2 border-brand p-4 text-lg font-bold text-brand">
+      <p role="alert" className="rounded-xl bg-brand-tint/40 mt-6 border-2 border-brand p-4 text-lg font-bold text-brand">
         It may have expired or already been opened. Request a new email, then enter its {CODE_LENGTH}-digit
         code on the sign-in screen.
       </p>

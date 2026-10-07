@@ -59,7 +59,7 @@ export default async function VolunteersAdminPage({
 
       <ul className="space-y-4">
         {volunteers.map((v) => (
-          <li key={v.id} tabIndex={0} className="reveal-row border-2 border-ink p-4 hover:bg-court/40">
+          <li key={v.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-4 hover:bg-court/40">
             <div className="flex flex-wrap justify-between gap-2">
               <strong className="text-lg">{v.name}</strong>
               <span className={`font-bold ${STATUS_STYLE[v.status] ?? ""}`}>

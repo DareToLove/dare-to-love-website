@@ -167,11 +167,11 @@ export default async function RegistrationsPage({
         <h1 className="font-display text-3xl uppercase">Registrations</h1>
         <div className="flex gap-3">
           <Link href="/admin/registrations/new"
-            className="min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
+            className="rounded-lg min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
             + Add person
           </Link>
           <a href={`/admin/registrations/export?${exportParams}`}
-            className="min-h-12 inline-flex items-center px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+            className="rounded-lg min-h-12 inline-flex items-center px-5 border-2 border-ink font-bold text-lg hover:bg-court">
             Export CSV
           </a>
         </div>
@@ -180,7 +180,7 @@ export default async function RegistrationsPage({
       {/* Nobody may play without media consent, so an outstanding count is worth
           saying out loud rather than leaving inside a filter nobody opens. */}
       {(missingWaiverCount?.c ?? 0) > 0 && waiver !== "missing" && (
-        <p className="border-2 border-ink bg-sun/40 px-4 py-3 mb-6 text-lg">
+        <p className="rounded-xl border-2 border-ink bg-sun/40 px-4 py-3 mb-6 text-lg">
           <strong>{missingWaiverCount?.c}</strong>{" "}
           {missingWaiverCount?.c === 1 ? "registrant has" : "registrants have"} no waiver or
           media consent on file - imported rosters, mostly. They cannot play until they accept.{" "}
@@ -205,7 +205,7 @@ export default async function RegistrationsPage({
       )}
 
       {consent && (
-        <p role="status" className="border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
+        <p role="status" className="rounded-xl border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
           Consent request sent to {consent} {consent === "1" ? "person" : "people"}.
           {remaining && remaining !== "0"
             ? ` ${remaining} still to go - press the button again to continue.`
@@ -213,22 +213,22 @@ export default async function RegistrationsPage({
         </p>
       )}
 
-      {adjustmentError && <p role="alert" className="border-2 border-brand text-brand p-4 mb-6 text-lg">{adjustmentError}</p>}
+      {adjustmentError && <p role="alert" className="rounded-xl bg-brand-tint/40 border-2 border-brand text-brand p-4 mb-6 text-lg">{adjustmentError}</p>}
       {adjusted && ["delete", "undelete", "refund"].includes(adjusted) && (
-        <p role="status" className="border-2 border-ink bg-court p-4 mb-6 text-lg">
+        <p role="status" className="rounded-xl border-2 border-ink bg-court p-4 mb-6 text-lg">
           {adjusted === "delete" ? "Registration deleted. Use the Deleted filter to recover it. No money was refunded."
             : adjusted === "undelete" ? "Entry recovered as Cancelled. No spot has been reserved."
             : "Refund recorded and booking cancelled. This records money already returned; it does not send a payment."}
         </p>
       )}
       {promo === "ok" && (
-        <p role="status" className="border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
+        <p role="status" className="rounded-xl border-2 border-ink bg-court px-4 py-3 mb-6 text-lg font-bold">
           Code applied to {promoName}. If it covered the whole amount, they are marked paid and
           their confirmation has gone out.
         </p>
       )}
       {promo && promo !== "ok" && (
-        <p role="alert" className="border-2 border-brand text-brand px-4 py-3 mb-6 text-lg font-bold">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 border-2 border-brand text-brand px-4 py-3 mb-6 text-lg font-bold">
           {promo}
         </p>
       )}

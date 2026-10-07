@@ -39,17 +39,17 @@ export default async function PromosPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
       {made && (
-        <p role="status" className="mb-6 border-2 border-ink bg-court p-4 text-lg">
+        <p role="status" className="rounded-xl mb-6 border-2 border-ink bg-court p-4 text-lg">
           Made {made} promos starting <code>{stem}-</code>. They are at the top of the list.
         </p>
       )}
 
-      <form action={createPromo} className="border-2 border-ink p-4 mb-10">
+      <form action={createPromo} className="rounded-xl border-2 border-ink p-4 mb-10">
         <h2 className="font-display text-2xl uppercase mb-4">New promo</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>

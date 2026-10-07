@@ -168,7 +168,7 @@ export function DateCalendar({
                   <span>
                     <strong>{formatDateLong(t.date)}</strong> · {t.timeLabel ?? timeLabel}
                     {t.dinkAndDash && (
-                      <span className="ml-2 whitespace-nowrap border-2 border-ink bg-sun px-2 py-0.5 text-base font-bold">
+                      <span className="rounded-full ml-2 whitespace-nowrap border-2 border-ink bg-sun px-2 py-0.5 text-base font-bold">
                         Dink &amp; Dash
                       </span>
                     )}

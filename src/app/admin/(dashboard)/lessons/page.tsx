@@ -47,12 +47,12 @@ export default async function AdminLessonsPage({
       </p>
 
       {error && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
 
-      <form action={saveBundlerExpiry} className="border-2 border-ink p-4 mb-10">
+      <form action={saveBundlerExpiry} className="rounded-xl border-2 border-ink p-4 mb-10">
         <h2 className="font-display text-2xl uppercase mb-4">Free bundler lesson</h2>
         <label className={labelCls} htmlFor="expiresAt">Expires on (optional)</label>
         <input id="expiresAt" name="expiresAt" type="date" defaultValue={expiresAt ?? ""}
@@ -74,7 +74,7 @@ export default async function AdminLessonsPage({
           {requests.map((request) => {
             const option = lessonOption(request.option_id);
             return (
-              <li key={request.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
+              <li key={request.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xl font-bold">
                     {request.first_name} {request.last_name}
@@ -129,7 +129,7 @@ export default async function AdminLessonsPage({
           {bookings.map((booking) => {
             const roster = rosterFor(booking.id);
             return (
-              <li key={booking.id} tabIndex={0} className="reveal-row border-2 border-ink p-4">
+              <li key={booking.id} tabIndex={0} className="rounded-xl reveal-row border-2 border-ink p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xl font-bold">
                     {booking.organiser_first_name} {booking.organiser_last_name} · {booking.people}{" "}

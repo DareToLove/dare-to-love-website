@@ -94,14 +94,14 @@ export default async function MemberPage({
       </p>
 
       {error && (
-        <p role="alert" className="mt-4 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mt-4 border-2 border-brand text-brand font-bold p-4 text-lg">
           {error}
         </p>
       )}
 
       {/* Fixes go on every booking at once: a wrong birth date is wrong on
           the person, not on one night. */}
-      <details className="mt-4 border-2 border-ink p-4">
+      <details className="rounded-xl mt-4 border-2 border-ink p-4">
         <summary className="cursor-pointer text-lg font-bold">Edit their details</summary>
         <form action={saveMemberDetails} className="mt-4 grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="memberEmail" value={member.email} />
@@ -134,7 +134,7 @@ export default async function MemberPage({
           in a hurry. Absent is printed as "Not on file" and never as "none" -
           an unanswered question and a healthy player look identical here. */}
       <h2 className="font-display text-2xl uppercase mt-10 mb-2">Health</h2>
-      <div className="border-2 border-ink p-4">
+      <div className="rounded-xl border-2 border-ink p-4">
         {health ? (
           <>
             <div className="border-l-4 border-brand pl-3 space-y-2">
@@ -241,7 +241,7 @@ export default async function MemberPage({
         a court, an injury to watch for. Everyone with admin access can read these.
       </p>
 
-      <form action={createMemberNote} className="border-2 border-ink p-4 mb-6">
+      <form action={createMemberNote} className="rounded-xl border-2 border-ink p-4 mb-6">
         <input type="hidden" name="memberEmail" value={member.email} />
         <input type="hidden" name="memberName" value={member.name_key} />
         <div className="mb-3">
@@ -267,7 +267,7 @@ export default async function MemberPage({
 
       <ul className="space-y-3">
         {notes.map((n) => (
-          <li key={n.id} className={`border-2 p-4 ${KIND_STYLE[n.kind]}`}>
+          <li key={n.id} className={`rounded-xl border-2 p-4 ${KIND_STYLE[n.kind]}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <strong className="text-lg">
                 {MEMBER_NOTE_KINDS.find((k) => k.value === n.kind)?.label ?? n.kind}

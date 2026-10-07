@@ -102,7 +102,7 @@ export default async function CalendarPage({
         <h1 className="font-display text-3xl uppercase mb-6">Calendar & sessions</h1>
         <p className="text-xl mb-4">No sessions yet.</p>
         <Link href="/admin/venues/new"
-          className="min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
+          className="rounded-lg min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
           + Add a venue
         </Link>
       </div>
@@ -183,7 +183,7 @@ export default async function CalendarPage({
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 className="font-display text-3xl uppercase">Calendar &amp; sessions</h1>
         <Link href="/admin/venues/new"
-          className="min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
+          className="rounded-lg min-h-12 inline-flex items-center px-5 border-2 border-ink bg-brand text-white font-bold text-lg">
           + Add a venue
         </Link>
       </div>
@@ -261,7 +261,7 @@ export default async function CalendarPage({
           reads as a duplicate row. The colour is what tells them apart. */}
       <ul className="mb-4 flex flex-wrap items-center gap-3 text-base">
         {PROGRAM_CHIPS.map((chip) => (
-          <li key={chip.slug} className={`border-2 px-2 py-1 font-bold ${chip.classes}`}>
+          <li key={chip.slug} className={`rounded-full border-2 px-2 py-1 font-bold ${chip.classes}`}>
             {chip.short} · {chip.label}
           </li>
         ))}
@@ -332,7 +332,7 @@ export default async function CalendarPage({
             Session settings: {selected.location_name} ·{" "}
             {programChip(selected.program_slug, selected.program_name).label}
           </h2>
-          <form action={updateSession} className="flex flex-wrap items-end gap-4 border-2 border-ink p-4 max-w-2xl">
+          <form action={updateSession} className="rounded-xl flex flex-wrap items-end gap-4 border-2 border-ink p-4 max-w-2xl">
             <input type="hidden" name="sessionId" value={selected.id} />
             <div>
               <label htmlFor="startTime" className="block font-bold">Start</label>
@@ -356,7 +356,7 @@ export default async function CalendarPage({
           </form>
 
           <h2 className="font-display text-2xl uppercase mt-10 mb-4">Bookings</h2>
-          <div className="border-2 border-ink p-4 max-w-2xl">
+          <div className="rounded-xl border-2 border-ink p-4 max-w-2xl">
             <p className="text-lg">
               Close this court to new bookings. The games still run and every roster stays
               as it is - this only stops new people registering. To call a night off
@@ -406,7 +406,7 @@ export default async function CalendarPage({
           <div className="space-y-3 max-w-2xl">
             {prices.map((p) => (
               <form key={p.id} action={updatePriceOption}
-                className="flex flex-wrap items-end gap-3 border-2 border-ink p-3">
+                className="rounded-xl flex flex-wrap items-end gap-3 border-2 border-ink p-3">
                 <input type="hidden" name="priceOptionId" value={p.id} />
                 <div className="flex-1 min-w-48">
                   <label className="block font-bold" htmlFor={`label-${p.id}`}>Label ({p.kind})</label>
@@ -441,7 +441,7 @@ export default async function CalendarPage({
           <h2 className="font-display text-2xl uppercase mt-10 mb-4">
             {selected.active ? "Take this venue off the site" : "This venue is off the site"}
           </h2>
-          <div className="border-2 border-ink p-4 max-w-2xl">
+          <div className="rounded-xl border-2 border-ink p-4 max-w-2xl">
             <p className="text-lg">
               {selected.active
                 ? "Hides " + selected.location_name + " from the finder and the schedule. Nothing is deleted: every night, booking and roster stays, and it can be put back with one click. This is the way to retire a court that people have registered for."
@@ -457,7 +457,7 @@ export default async function CalendarPage({
           </div>
 
           <h2 className="font-display text-2xl uppercase mt-10 mb-4">Delete this venue</h2>
-          <div className="border-2 border-brand p-4 max-w-2xl">
+          <div className="rounded-xl border-2 border-brand p-4 max-w-2xl">
             <p className="text-lg">
               Removes {selected.location_name} and all {dates.length} of its dates from the
               site completely. Use this for a court added by mistake or one that fell through
@@ -479,7 +479,7 @@ export default async function CalendarPage({
           </div>
         </>
       ) : (
-        <p className="text-lg mt-10 border-2 border-ink p-4 max-w-2xl">
+        <p className="rounded-xl text-lg mt-10 border-2 border-ink p-4 max-w-2xl">
           Pick one court from the <strong>Court / location</strong> dropdown at the top of this
           page and press <strong>Show</strong> to edit its times, capacity and prices, or to close
           a run of nights to new bookings. Tapping a night in the calendar above opens that night

@@ -200,7 +200,7 @@ export default async function AttendancePage({
                   <td className="py-2">
                     {p.name}
                     {p.kind === "walkin" && (
-                      <span className="ml-2 border-2 border-ink px-1 text-sm font-bold uppercase">Walk-in</span>
+                      <span className="rounded-full ml-2 border-2 border-ink px-1 text-sm font-bold uppercase">Walk-in</span>
                     )}
                   </td>
                   <td className="py-2">{p.email}</td>

@@ -61,7 +61,7 @@ export default async function AttendPage({
     <Shell title={heading}>
       <p className="text-xl">Tonight, {formatDateLong(night.play_date)}. Tell us who you are and you are in.</p>
       {error && (
-        <p role="alert" className="mt-4 border-2 border-brand p-4 text-lg font-bold text-brand">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mt-4 border-2 border-brand p-4 text-lg font-bold text-brand">
           {error === "busy"
             ? "Too many check-ins from this connection just now. Try again in a few minutes."
             : "Please enter your name and a valid email address."}

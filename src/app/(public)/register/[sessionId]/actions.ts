@@ -35,6 +35,7 @@ import { recordSecurityEvent, type SecurityEventName } from "@/lib/queries/secur
 import { assertGateAllows } from "@/lib/queries/session-access";
 import { isGateToken } from "@/lib/session-gate";
 import { notifyPaddleInterest } from "@/lib/queries/shop";
+import { TURNSTILE_ERROR, verifyHumanToken } from "@/lib/turnstile";
 
 /**
  * The throttle message for whoever is calling, or null if they may proceed.
@@ -223,9 +224,17 @@ export type SubmitResult =
       problems?: RegistrationProblem[];
     };
 
-export async function submitRegistration(input: RegistrationInput): Promise<SubmitResult> {
+export async function submitRegistration(
+  input: RegistrationInput,
+  turnstileToken = ""
+): Promise<SubmitResult> {
   const wait = await throttled(RATE_LIMITS.registration, "registration.throttled");
   if (wait) return { ok: false, error: wait };
+  // Real browser, real person: see src/lib/turnstile.ts. Before any seat,
+  // code use or email is spent on the submission.
+  if (!(await verifyHumanToken(turnstileToken, clientIp(await headers())))) {
+    return { ok: false, error: TURNSTILE_ERROR };
+  }
 
   const priceOption = await one<PriceOption>(
     `SELECT CAST(id AS CHAR) AS id, CAST(sessionId AS CHAR) AS session_id, kind, label,

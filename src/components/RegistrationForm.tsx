@@ -11,6 +11,8 @@ import {
 import { Icon } from "./Icon";
 import { useRouter } from "next/navigation";
 import { Button } from "./Button";
+import { Turnstile } from "./Turnstile";
+import { TURNSTILE_FIELD } from "@/lib/turnstile";
 import { type PriceKind } from "@/lib/db/types";
 import { DobField } from "./DobField";
 import { SkillLevelSelect } from "./SkillLevelSelect";
@@ -696,6 +698,9 @@ export function RegistrationForm({
     });
   }
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
+
   function submit(paymentMethod: "stripe" | "etransfer") {
     setError(null);
     setProblems([]);
@@ -729,8 +734,10 @@ export function RegistrationForm({
         gateToken,
         waiverAccepted: waiver,
         paymentMethod,
-      });
+      }, String(new FormData(formRef.current ?? undefined).get(TURNSTILE_FIELD) ?? ""));
       if (!res.ok) {
+        // A token is single-use: a fresh widget for the next attempt.
+        setCaptchaKey((k) => k + 1);
         const found = res.problems ?? [];
         setProblems(found);
         // A message about a box nobody can see is a dead end, so anything
@@ -800,6 +807,7 @@ export function RegistrationForm({
       {/* data-clarity-mask: session replay must never capture a player's name,
           email, or phone number. Keep it on any replacement. */}
       <form
+        ref={formRef}
         onSubmit={(e) => e.preventDefault()}
         data-clarity-mask="true"
         className="space-y-6 pb-24 lg:order-1 lg:col-span-3 lg:pb-0"
@@ -1559,6 +1567,9 @@ export function RegistrationForm({
               {error}
             </p>
           )}
+          <div className="mb-4">
+            <Turnstile key={captchaKey} />
+          </div>
           {hasPriceableSelection && payable === 0 ? (
             <Button
               size="lg"

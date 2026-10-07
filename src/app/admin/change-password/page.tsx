@@ -36,7 +36,7 @@ export default async function ChangePasswordPage({
         Your account was created with a temporary password. Choose a new one to finish signing in.
       </p>
       {message && (
-        <p role="alert" className="mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
+        <p role="alert" className="rounded-xl bg-brand-tint/40 mb-6 border-2 border-brand text-brand font-bold p-4 text-lg">
           {message}
         </p>
       )}

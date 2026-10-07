@@ -76,7 +76,7 @@ export function NightList({
       {list.waiting.length > 0 && <Block title="Waiting list" slots={list.waiting} />}
 
       {blanks > 0 && (
-        <p className="mt-6 border-2 border-brand p-4 text-lg font-bold text-brand">
+        <p className="rounded-xl bg-brand-tint/40 mt-6 border-2 border-brand p-4 text-lg font-bold text-brand">
           {blanks} {blanks === 1 ? "spot is" : "spots are"} blank &mdash;{" "}
           {blanks === 1 ? "a bundler" : "bundlers"} pulled out without a sub. The spot stays theirs
           to fill.

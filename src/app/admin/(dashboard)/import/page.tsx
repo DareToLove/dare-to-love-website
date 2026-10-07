@@ -9,7 +9,7 @@ export default function ImportPage() {
       <p className="text-lg mb-2">
         For people who already paid but were never registered. Paste CSV with this header:
       </p>
-      <pre className="bg-court border-2 border-ink p-3 text-sm overflow-x-auto mb-6">
+      <pre className="rounded-xl bg-court border-2 border-ink p-3 text-sm overflow-x-auto mb-6">
 first_name,last_name,email,phone,age_bracket,skill_level,location_name,package_label,amount_paid
       </pre>
       <p className="text-lg mb-6">
