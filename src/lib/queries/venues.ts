@@ -5,6 +5,7 @@ import { mergeNights, seasonDates } from "@/lib/venue-dates";
 import { seasonPriceLabel } from "@/lib/season-label";
 import { validateNewVenue, type NewVenueInput } from "@/lib/venue-validate";
 import { confirmsVenueDelete, venueDeletePhrase } from "@/lib/venue-delete";
+import { HOUSE_AMBASSADOR } from "@/lib/queries/ambassadors";
 
 export type { NewVenueInput };
 
@@ -146,6 +147,11 @@ export async function createVenue(input: NewVenueInput): Promise<CreateVenueResu
             0,
           ]),
         ]
+      );
+
+      await run(
+        `INSERT INTO dtl_session_ambassadors (sessionId, email, name) VALUES (?,?,?)`,
+        [session.insertId, HOUSE_AMBASSADOR.email, HOUSE_AMBASSADOR.name]
       );
 
       return String(session.insertId);

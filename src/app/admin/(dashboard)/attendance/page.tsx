@@ -2,6 +2,11 @@ import Link from "next/link";
 import { q } from "@/lib/db/mysql";
 import { formatDateLong, todayToronto } from "@/lib/dates";
 import { PrintButton } from "@/components/admin/PrintButton";
+import { QrPanel } from "@/components/QrPanel";
+import { checkinTokenFor } from "@/lib/queries/checkin";
+import { qrSvg } from "@/lib/qr";
+import { publicSiteOrigin } from "@/lib/site-url";
+import { WEEKDAY_LABELS } from "@/lib/calendar-grid";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +85,26 @@ export default async function AttendancePage({
         [selected.session_date_id]
       )
     : [];
+
+  // The door posters. One per court for the whole season: the token is minted
+  // once per session and never rotated, so a printed QR keeps working.
+  const doors = await Promise.all(
+    (
+      await q<{ session_id: string; location_name: string; program_name: string; weekday: number }>(
+        `SELECT CAST(s.id AS CHAR) AS session_id, l.name AS location_name,
+                p.name AS program_name, s.weekday
+           FROM dtl_sessions s
+           JOIN dtl_locations l ON l.id = s.locationId
+           JOIN dtl_programs p ON p.id = s.programId
+          WHERE s.seasonEnd >= ?
+          ORDER BY l.name, s.weekday`,
+        [today]
+      )
+    ).map(async (d) => {
+      const url = `${publicSiteOrigin()}/attend/${d.session_id}?k=${await checkinTokenFor(d.session_id)}`;
+      return { ...d, url, svg: await qrSvg(url) };
+    })
+  );
 
   return (
     <div className="max-w-3xl">
@@ -190,6 +215,23 @@ export default async function AttendancePage({
           </table>
         </section>
       )}
+
+      <section className="no-print mt-12">
+        <h2 className="mb-2 text-2xl font-bold">Door QR codes</h2>
+        <p className="mb-4 text-lg">
+          One per court, good for the whole season. Print it for the gym door; players scan it to
+          mark themselves here.
+        </p>
+        {doors.map((d) => (
+          <QrPanel
+            key={d.session_id}
+            svg={d.svg}
+            title={`${d.location_name} attendance`}
+            url={d.url}
+            summary={`${d.location_name} · ${WEEKDAY_LABELS[d.weekday]} · ${d.program_name}`}
+          />
+        ))}
+      </section>
     </div>
   );
 }

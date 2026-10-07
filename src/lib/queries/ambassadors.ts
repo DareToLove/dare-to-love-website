@@ -20,6 +20,13 @@ import { normalizeEmail } from "@/lib/member-key";
  * second check further down: this is it.
  */
 
+/**
+ * The club's own ambassador account, named on every court (2026-10-07). New
+ * venues get it in `createVenue`; existing ones were backfilled by 0056. It can
+ * mark bookings paid anywhere, so guard its password like an admin's.
+ */
+export const HOUSE_AMBASSADOR = { email: "admin@ambassador.ca", name: "DTL Admin" } as const;
+
 export interface AmbassadorAssignment {
   id: string;
   session_id: string;
