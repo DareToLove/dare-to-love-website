@@ -6,6 +6,7 @@ import {
   sessionSummaryFor,
 } from "@/lib/queries/registrations";
 import { reconcileStripePayment } from "@/lib/queries/stripe-reconcile";
+import { getRedemptionForRegistration } from "@/lib/queries/dropin-codes";
 import { Button } from "@/components/Button";
 import { CopyButton } from "@/components/CopyButton";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
@@ -33,6 +34,9 @@ export default async function ConfirmedPage({
   const reg = (await reconcileStripePayment(found.id)) ?? found;
   const summary = await sessionSummaryFor(reg);
   if (!summary) notFound();
+  // A booking a code paid for showed only "$0.00", and players were left
+  // asking whether the code had worked (Lillian, 2026-10-20). Name the code.
+  const redemption = await getRedemptionForRegistration(reg.id);
 
   // Card payments carried the processing fee and its tax on top of the package,
   // so the receipt has to be told which way this one was paid.
@@ -55,8 +59,27 @@ export default async function ConfirmedPage({
         <p className="font-bold text-xl">{summary.locationName} · {summary.programName}</p>
         <p>{summary.dayLabel} · {summary.timeLabel}</p>
         <p>{summary.address}{summary.entryNotes ? ` · ${summary.entryNotes}` : ""}</p>
+        {summary.nights && summary.nights.length > 0 && (
+          <p>
+            <strong>Your night{summary.nights.length === 1 ? "" : "s"}:</strong>{" "}
+            {summary.nights.join(", ")}
+          </p>
+        )}
         <p>Package: {summary.packageLabel}, {money}</p>
+        {redemption && (
+          <p>
+            Code <strong>{redemption.code}</strong> applied: {redemption.nights_free} night
+            {redemption.nights_free === 1 ? "" : "s"} free.
+          </p>
+        )}
       </div>
+
+      {reg.status === "paid" && (
+        <p className="rounded-xl mt-8 text-lg border-2 border-ink bg-court p-6">
+          Your spot is confirmed. A confirmation email is on its way to{" "}
+          <strong>{reg.email}</strong>. Nothing more to do but turn up.
+        </p>
+      )}
 
       {isPendingEtransfer && (
         <div className="rounded-xl mt-8 border-2 border-brand p-6 text-lg space-y-3">

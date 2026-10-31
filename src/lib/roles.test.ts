@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { ROLES, homePathFor, isRole, loginPathFor } from "./roles";
+import { ROLES, canActAs, homePathFor, isRole, loginPathFor } from "./roles";
+
+describe("canActAs", () => {
+  it("lets an ambassador use the member pages, and nothing else crosses", () => {
+    expect(canActAs("ambassador", "player")).toBe(true);
+    expect(canActAs("player", "player")).toBe(true);
+    expect(canActAs("player", "ambassador")).toBe(false);
+    expect(canActAs("admin", "player")).toBe(false);
+    expect(canActAs("vendor", "player")).toBe(false);
+    expect(canActAs("ambassador", "admin")).toBe(false);
+  });
+});
 
 describe("roles", () => {
   it("knows the four kinds of account", () => {

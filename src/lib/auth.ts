@@ -9,7 +9,7 @@ import { RATE_LIMITS, clientIp } from "./rate-limit";
 import { hitRateLimit } from "./queries/rate-limit";
 import { recordSecurityEvent } from "./queries/security-events";
 import { isAmbassadorFor, linkAmbassadorAccount } from "./queries/ambassadors";
-import { homePathFor, isRole, loginPathFor, ROLES, type Role } from "./roles";
+import { canActAs, homePathFor, isRole, loginPathFor, ROLES, type Role } from "./roles";
 import { isCodeShaped, normalizeCode } from "./player-signin";
 import { authenticationMethodsAllowRole } from "./auth-method";
 import { issuePlayerEmailCode } from "./player-email-code";
@@ -81,7 +81,7 @@ export async function currentUser(): Promise<{
     // deleted. Either way they are a player: the lowest of the three, holding
     // nothing but their own bookings. Staff and partner rows are written by an
     // administrator and never inferred here.
-    const role = data && isRole(String(data.role)) ? (data.role as Role) : "player";
+    let role = data && isRole(String(data.role)) ? (data.role as Role) : "player";
     if (role !== "player") {
       // Email OTP is intentionally available to players, but Supabase will also
       // issue one for an existing staff address. Privileged sessions must prove
@@ -94,7 +94,11 @@ export async function currentUser(): Promise<{
         !assurance ||
         !authenticationMethodsAllowRole(role, assurance.currentAuthenticationMethods)
       ) {
-        return null;
+        // An ambassador is a member too (see canActAs). Signed in with an
+        // emailed code they get the member pages and nothing more; the
+        // ambassador portal still needs the password door.
+        if (role !== "ambassador" || assuranceError || !assurance) return null;
+        role = "player";
       }
     }
     return {
@@ -115,7 +119,7 @@ export async function currentUser(): Promise<{
  */
 export async function requireRole(role: Role): Promise<{ userId: string; email: string | null }> {
   const u = await currentUser();
-  if (!u || u.role !== role) redirect(loginPathFor(role));
+  if (!u || !canActAs(u.role, role)) redirect(loginPathFor(role));
   // Only staff and partner accounts are ever issued a temporary password, and
   // /admin/change-password is a staff page. A player has no password at all
   // unless they choose to set one, so sending them there would be a dead end.
@@ -410,7 +414,7 @@ export async function verifyPlayerCode(email: string, code: string): Promise<nev
 
   await ensurePlayerProfile(data.user.id);
   const u = await currentUser();
-  if (!u || u.role !== "player") {
+  if (!u || !canActAs(u.role, "player")) {
     // A code issued to an existing staff or vendor address must not become a
     // privileged session through the public player sign-in flow.
     await supa.auth.signOut();
@@ -458,7 +462,7 @@ export async function signInPlayerWithPassword(email: string, password: string):
   }
 
   const u = await currentUser();
-  if (!u || u.role !== "player") {
+  if (!u || !canActAs(u.role, "player")) {
     await supa.auth.signOut();
     await recordSecurityEvent("player.signin_failed", {
       ...actor,
@@ -479,6 +483,6 @@ export async function signInPlayerWithPassword(email: string, password: string):
  */
 export async function currentPlayer(): Promise<{ userId: string; email: string } | null> {
   const u = await currentUser();
-  if (!u || u.role !== "player" || !u.email) return null;
+  if (!u || !canActAs(u.role, "player") || !u.email) return null;
   return { userId: u.userId, email: u.email };
 }

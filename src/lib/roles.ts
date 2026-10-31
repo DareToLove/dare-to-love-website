@@ -41,6 +41,20 @@ export function loginPathFor(role: Role): string {
   return "/admin/login";
 }
 
+/**
+ * Whether an account of role `actual` may use the pages built for `wanted`.
+ *
+ * Supabase holds one account per address, and making somebody an ambassador
+ * promotes their member account in place, so an ambassador is still a member
+ * too (DTL admin, 2026-10-29: ambassadors locked out of /account/login). The
+ * member pages hold nothing but the account's own bookings, so letting an
+ * ambassador in grants nothing new. Never the other way round, and never for
+ * staff or partners.
+ */
+export function canActAs(actual: Role, wanted: Role): boolean {
+  return actual === wanted || (wanted === "player" && actual === "ambassador");
+}
+
 /** Where a signed-in user belongs once their password is settled. */
 export function homePathFor(role: Role): string {
   if (role === "vendor") return "/vendor";
