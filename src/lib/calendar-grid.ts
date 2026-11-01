@@ -52,7 +52,14 @@ export function monthGrid(monthKey: string): (string | null)[][] {
  * The month to show: the requested one when it holds something, otherwise the
  * first month that does, so opening the calendar never lands on an empty grid.
  */
-export function resolveMonth(requested: string | undefined, available: string[]): string {
+export function resolveMonth(
+  requested: string | undefined,
+  available: string[],
+  /** YYYY-MM today. With none, the first month with anything in it. */
+  current = ""
+): string {
   if (requested && /^\d{4}-\d{2}$/.test(requested)) return requested;
-  return available[0] ?? "";
+  // Opens on this month, not September (Lillian, 2026-10-15); the arrows still
+  // reach the earlier ones. Past the last scheduled month, show the last.
+  return available.find((m) => m >= current) ?? available.at(-1) ?? "";
 }

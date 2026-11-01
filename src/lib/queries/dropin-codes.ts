@@ -2,7 +2,7 @@ import "server-only";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { q, one, exec, withTransaction } from "@/lib/db/mysql";
 import { hasMysqlErrorCode } from "@/lib/mysql-error";
-import { describeCodeError, normalizeCode } from "@/lib/dropin-code";
+import { describeCodeError, needsNewPlayerCheck, normalizeCode } from "@/lib/dropin-code";
 import { normalizeEmail, normalizeName } from "@/lib/member-key";
 import type { DropinCode } from "@/lib/db/types";
 
@@ -94,7 +94,7 @@ export async function resolveDropinCode(
   const code = await findDropinCode(raw);
 
   const returning =
-    code?.new_players_only && email && person
+    code && needsNewPlayerCheck(code) && email && person
       ? await isReturningPlayer({ email, ...person })
       : null;
 

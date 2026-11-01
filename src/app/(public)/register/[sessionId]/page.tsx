@@ -11,6 +11,7 @@ import { rentalNightsByPrice } from "@/lib/queries/paddles";
 import { bookingUnitLabel, isPriceOptionOnSale } from "@/lib/pricing";
 import { formatTime } from "@/lib/queries/locations";
 import { publicSkillBand } from "@/lib/skill-band";
+import { asksParentContact } from "@/lib/programs";
 import { ForgetSpentPklToken } from "@/components/ForgetSpentPklToken";
 import { RegistrationForm, type DateTile, type PriceChoice } from "@/components/RegistrationForm";
 import type { CourtInfo } from "@/components/BookingSummary";
@@ -449,6 +450,7 @@ export default async function RegisterPage({
             pklDefaults={pklDefaults}
             savedDefaults={savedDefaults}
             paddleQuestion={session.program_slug === "pickleball"}
+            parentContact={asksParentContact(session.program_slug)}
             rentalNightsByPrice={rentalNights}
             whosPlaying={
               /* Under "Your booking", where somebody deciding whether to come

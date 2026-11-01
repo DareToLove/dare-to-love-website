@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandFloor, publicSkillBand } from "./skill-band";
+import { ageBand, bandFloor, publicSkillBand } from "./skill-band";
 
 describe("bandFloor", () => {
   it("reads the low end of a range", () => {
@@ -31,5 +31,14 @@ describe("publicSkillBand", () => {
   it("says nothing when the band is blank", () => {
     expect(publicSkillBand("")).toBe("");
     expect(publicSkillBand("   ")).toBe("");
+  });
+});
+
+describe("age bands on youth courts", () => {
+  it("shows an age range as written, never as a rating floor", () => {
+    expect(publicSkillBand("Ages 11-14")).toBe("Ages 11-14");
+    expect(ageBand("ages 13-18")).toBe("ages 13-18");
+    expect(ageBand("3.5+")).toBeNull();
+    expect(ageBand("All")).toBeNull();
   });
 });

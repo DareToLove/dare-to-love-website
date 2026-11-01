@@ -73,6 +73,13 @@ describe("resolveMonth", () => {
     expect(resolveMonth("nonsense", ["2026-09"])).toBe("2026-09");
   });
 
+  it("opens on the current month, or the next one with sessions", () => {
+    const months = ["2026-09", "2026-10", "2026-12"];
+    expect(resolveMonth(undefined, months, "2026-10")).toBe("2026-10");
+    expect(resolveMonth(undefined, months, "2026-11")).toBe("2026-12");
+    expect(resolveMonth(undefined, months, "2027-05")).toBe("2026-12");
+  });
+
   it("copes with nothing scheduled at all", () => {
     expect(resolveMonth(undefined, [])).toBe("");
   });

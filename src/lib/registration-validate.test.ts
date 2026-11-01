@@ -173,3 +173,34 @@ describe("validateRegistrationInput", () => {
     expect(messageFor(validateRegistrationInput({ ...valid, priceOptionId: "" }, "season", TODAY), "priceOption")).toMatch(/package/i);
   });
 });
+
+describe("youth courts: parent's contact", () => {
+  const kid: RegistrationInput = { ...valid, dob: "2013-05-01" };
+  const youth = { youthContact: true };
+
+  it("asks for the parent's name when the contact is a parent", () => {
+    expect(fields(validateRegistrationInput(kid, "season", TODAY, youth))).toEqual(["guardianName"]);
+    expect(
+      validateRegistrationInput({ ...kid, guardianName: "Priya Singh" }, "season", TODAY, youth)
+    ).toEqual([]);
+  });
+
+  it("lets the parent be the emergency contact on the same number", () => {
+    const same = { ...kid, guardianName: "Priya Singh", emergencyPhone: kid.phone };
+    expect(validateRegistrationInput(same, "season", TODAY, youth)).toEqual([]);
+  });
+
+  it("lets a player of 17 or more be contacted directly", () => {
+    const teen = { ...valid, dob: "2009-07-31", contactsSelf: true };
+    expect(validateRegistrationInput(teen, "season", TODAY, youth)).toEqual([]);
+  });
+
+  it("refuses direct contact for a player of 16", () => {
+    const young = { ...valid, dob: "2009-08-02", contactsSelf: true };
+    expect(fields(validateRegistrationInput(young, "season", TODAY, youth))).toEqual(["contactsSelf"]);
+  });
+
+  it("changes nothing off a youth court", () => {
+    expect(validateRegistrationInput(kid, "season", TODAY)).toEqual([]);
+  });
+});

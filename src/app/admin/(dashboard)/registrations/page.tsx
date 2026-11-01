@@ -56,12 +56,16 @@ export default async function RegistrationsPage({
                     r.refundAmountCents AS refund_amount_cents, r.refundReference AS refund_reference,
                     r.waiverAcceptedAt AS waiver_accepted_at,
                     r.city, r.region, r.country,
-                    l.name AS location_name, po.label AS package_label,
+                    l.name AS location_name,
+                    -- The program in front, so a pickleball drop-in and a
+                    -- basketball one read differently (Mary, 2026-10-16).
+                    CONCAT(p.name, ' · ', po.label) AS package_label,
                     pc.code AS promo_code
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
                JOIN dtl_locations l ON l.id = s.locationId
                JOIN dtl_price_options po ON po.id = r.priceOptionId
+               JOIN dtl_programs p ON p.id = s.programId
                LEFT JOIN dtl_promo_redemptions pr ON pr.registrationId = r.id
                LEFT JOIN dtl_promo_codes pc ON pc.id = pr.promoId
               WHERE r.deletedAt IS ${status === "deleted" ? "NOT " : ""}NULL`;

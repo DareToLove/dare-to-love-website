@@ -110,6 +110,8 @@ const DETAIL_FIELDS: RegistrationField[] = [
   "skillLevel",
   "city",
   "heardAbout",
+  "guardianName",
+  "contactsSelf",
   "emergencyName",
   "emergencyPhone",
   "emergencyRelationship",
@@ -134,6 +136,8 @@ const FIELD_ANCHORS: Record<
   skillLevel: { label: "Skill level", href: "#field-skillLevel" },
   city: { label: "City", href: "#field-city" },
   heardAbout: { label: "How you heard about us", href: "#field-heardAbout" },
+  guardianName: { label: "Parent's name", href: "#field-guardianName" },
+  contactsSelf: { label: "Age 17 or older", href: "#field-contactsSelf" },
   emergencyName: {
     label: "Emergency contact name",
     href: "#field-emergencyName",
@@ -201,6 +205,7 @@ export function RegistrationForm({
   gateToken = null,
   whosPlaying = null,
   paddleQuestion = false,
+  parentContact = false,
   rentalNightsByPrice = {},
 }: {
   sessionId: string;
@@ -257,6 +262,11 @@ export function RegistrationForm({
   whosPlaying?: React.ReactNode;
   /** Pickleball asks whether they need a paddle; other sports do not. */
   paddleQuestion?: boolean;
+  /**
+   * A youth court: the email and phone are a parent's unless the player is 17+
+   * and ticks the box. See asksParentContact() in src/lib/programs.ts.
+   */
+  parentContact?: boolean;
   /** Nights a season or session package would rent a paddle for, by price id. */
   rentalNightsByPrice?: Record<string, number>;
 }) {
@@ -291,6 +301,10 @@ export function RegistrationForm({
   // which is the mistake src/lib/region.ts exists to avoid.
   const [region, setRegion] = useState(regionFromCityLabel(opening.city));
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
+  // Never prefilled: who the contact is can change between bookings, and a
+  // parent's name carried onto a child who now books for themself is wrong.
+  const [guardianName, setGuardianName] = useState("");
+  const [contactsSelf, setContactsSelf] = useState(false);
   const [emergencyName, setEmergencyName] = useState(opening.emergencyName);
   const [emergencyPhone, setEmergencyPhone] = useState(opening.emergencyPhone);
   const [emergencyRelationship, setEmergencyRelationship] = useState(
@@ -509,6 +523,45 @@ export function RegistrationForm({
       </p>
     );
   };
+
+  /**
+   * The email and phone boxes. Rendered in the player's details normally, and
+   * under "Parent's information" on a youth court, where `whose` relabels them.
+   */
+  const contactFields = (whose: string) => (
+    <>
+              <div id="field-email">
+                <label htmlFor="email" className={labelCls}>
+                  {whose ? `${whose}email` : "Email"}
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  className={inputCls}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  {...problemProps("email")}
+                />
+                {fieldError("email")}
+              </div>
+              <div id="field-phone">
+                <label htmlFor="phone" className={labelCls}>
+                  {whose ? `${whose}phone` : "Phone"}
+                </label>
+                <input
+                  id="phone"
+                  type="tel"
+                  className={inputCls}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  autoComplete="tel"
+                  {...problemProps("phone")}
+                />
+                {fieldError("phone")}
+              </div>
+    </>
+  );
 
   const price = prices.find((p) => p.id === priceId);
   const isDropin = price?.kind === "dropin";
@@ -731,6 +784,8 @@ export function RegistrationForm({
         dropinCode: isDropin && appliedCode ? appliedCode.code : null,
         promoCode: appliedPromo ? appliedPromo.code : null,
         paddle: paddleQuestion ? paddle : null,
+        guardianName: parentContact && !contactsSelf ? guardianName.trim() || null : null,
+        contactsSelf: parentContact ? contactsSelf : null,
         gateToken,
         waiverAccepted: waiver,
         paymentMethod,
@@ -961,8 +1016,12 @@ export function RegistrationForm({
           <legend className="sr-only">2. About you</legend>
           <StepHeading
             number="2"
-            title="About you"
-            description="Tell us who is playing and how to reach you about this booking."
+            title={parentContact ? "Player information" : "About you"}
+            description={
+              parentContact
+                ? "Tell us who is playing, then who we contact about this booking."
+                : "Tell us who is playing and how to reach you about this booking."
+            }
           />
 
           {/* Where the answers came from. Said out loud, because a form that
@@ -1108,36 +1167,7 @@ export function RegistrationForm({
                 />
                 {fieldError("lastName")}
               </div>
-              <div id="field-email">
-                <label htmlFor="email" className={labelCls}>
-                  Email
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  className={inputCls}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  {...problemProps("email")}
-                />
-                {fieldError("email")}
-              </div>
-              <div id="field-phone">
-                <label htmlFor="phone" className={labelCls}>
-                  Phone
-                </label>
-                <input
-                  id="phone"
-                  type="tel"
-                  className={inputCls}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  autoComplete="tel"
-                  {...problemProps("phone")}
-                />
-                {fieldError("phone")}
-              </div>
+              {!parentContact && contactFields("")}
               {/* The three fields below own their own inputs, so the message sits
               under the whole group rather than on one box of it. */}
               {/* The wrapper is the grid item, so the full-width span has to live on
@@ -1240,6 +1270,52 @@ export function RegistrationForm({
                   ))}
                 </select>
                 {fieldError("heardAbout")}
+              </div>
+            </div>
+          )}
+
+          {/* Mary, 2026-10-16: on a youth court the contact is a parent unless
+            the player is old enough to be reached directly and says so. */}
+          {detailsOpen && parentContact && (
+            <div className="mt-8 border-t-2 border-ink/15 pt-6">
+              <h3 className="font-display text-xl uppercase">
+                {contactsSelf ? "Your contact information" : "Parent's information"}
+              </h3>
+              <p className="mt-2 text-lg">
+                For youths age 16 and under, a parent&apos;s information is required for contact
+                purposes.
+              </p>
+              <div id="field-contactsSelf" className="mt-4">
+                <label className="flex min-h-12 items-center gap-3 text-lg">
+                  <input
+                    type="checkbox"
+                    className="h-6 w-6"
+                    checked={contactsSelf}
+                    onChange={(e) => setContactsSelf(e.target.checked)}
+                    {...problemProps("contactsSelf")}
+                  />
+                  I am age 17 or older and wish to be contacted directly
+                </label>
+                {fieldError("contactsSelf")}
+              </div>
+              <div className="mt-5 grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                {!contactsSelf && (
+                  <div id="field-guardianName" className="sm:col-span-2">
+                    <label htmlFor="guardianName" className={labelCls}>
+                      Parent&apos;s name
+                    </label>
+                    <input
+                      id="guardianName"
+                      className={inputCls}
+                      value={guardianName}
+                      onChange={(e) => setGuardianName(e.target.value)}
+                      autoComplete="name"
+                      {...problemProps("guardianName")}
+                    />
+                    {fieldError("guardianName")}
+                  </div>
+                )}
+                {contactFields(contactsSelf ? "Your " : "Parent's ")}
               </div>
             </div>
           )}

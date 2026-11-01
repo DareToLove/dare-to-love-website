@@ -31,6 +31,7 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
         <p className="mt-2 text-lg font-bold text-brand">
           {s.dayLabel} · {s.timeLabel}
         </p>
+        {s.ageGroup && <p className="text-lg font-bold">{s.ageGroup}</p>}
         <p className="text-lg text-ink/70">{s.address}</p>
         {s.entryNotes && <p className="text-lg text-ink/70">{s.entryNotes}</p>}
         <a

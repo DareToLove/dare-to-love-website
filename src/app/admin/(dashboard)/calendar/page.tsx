@@ -9,7 +9,7 @@ import { formatTime } from "@/lib/queries/locations";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { countRegistrationsByDate } from "@/lib/capacity";
 import { programChip, PROGRAM_CHIPS } from "@/lib/programs";
-import { formatTimestampToronto } from "@/lib/dates";
+import { formatTimestampToronto, todayToronto } from "@/lib/dates";
 import {
   WEEKDAY_LABELS,
   monthGrid,
@@ -134,7 +134,7 @@ export default async function CalendarPage({
     : await q<DateRow>(`${DATE_SELECT} WHERE s.active = 1 ORDER BY d.playDate, start_time`);
 
   const months = [...new Set(dates.map((d) => monthOf(d.play_date)))].sort();
-  const monthKey = resolveMonth(month, months);
+  const monthKey = resolveMonth(month, months, todayToronto().slice(0, 7));
   const weeks = monthKey ? monthGrid(monthKey) : [];
 
   const byDate = new Map<string, DateRow[]>();

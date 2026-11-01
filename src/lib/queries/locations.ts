@@ -5,6 +5,7 @@ import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate } from "@/lib/queries/holds";
 import { todayToronto } from "@/lib/dates";
 import { isPriceOptionOnSale, type SaleWindow } from "@/lib/pricing";
+import { ageBand } from "@/lib/skill-band";
 
 export interface SessionCardData {
   sessionId: string;
@@ -27,6 +28,8 @@ export interface SessionCardData {
    * button to a page that turns the visitor away is worse than no button.
    */
   dropinsOffered: boolean;
+  /** "Ages 11-14" on a youth court, else null. See ageBand(). */
+  ageGroup: string | null;
 }
 
 const DAY_LABELS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -53,6 +56,7 @@ interface SessionRow {
   loc_photo_url: string | null;
   loc_entry_notes: string | null;
   status: string;
+  skill_level: string;
   /** 1 when a gate row exists for this session - the court belongs to a group. */
   gated: number;
   allow_dropins: number | null;
@@ -68,7 +72,7 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
   try {
     sessions = await q<SessionRow>(
       `SELECT CAST(s.id AS CHAR) AS id, s.weekday, s.startTime AS start_time, s.endTime AS end_time,
-              s.capacity, s.status,
+              s.capacity, s.status, s.skillLevel AS skill_level,
               l.name AS loc_name, l.address AS loc_address, l.city AS loc_city,
               l.lat AS loc_lat, l.lng AS loc_lng, l.defaultCapacity AS loc_default_capacity,
               l.photoUrl AS loc_photo_url, l.entryNotes AS loc_entry_notes,
@@ -151,6 +155,7 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
       photoUrl: s.loc_photo_url ?? null,
       entryNotes: s.loc_entry_notes ?? null,
       dropinsOffered: !s.gated || Boolean(s.allow_dropins),
+      ageGroup: ageBand(s.skill_level ?? ""),
     };
   });
 }

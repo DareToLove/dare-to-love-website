@@ -469,12 +469,15 @@ export async function insertRegistration(
     // declares an allergy and skips the contact still gets a row;
     // formatEmergencyContact() renders the empty contact as "Not on file".
     const hasContact = Boolean(emergencyName && emergencyPhone);
-    if (hasContact || allergies || medicalNotes) {
+    // A youth court's parent. Dropped when the player ticked "contact me
+    // directly", so a name typed and then un-needed is not kept.
+    const guardianName = input.contactsSelf ? "" : (input.guardianName ?? "").trim();
+    if (hasContact || allergies || medicalNotes || guardianName) {
       await exec(
         `INSERT INTO dtl_participant_details
            (registrationId, emergencyName, emergencyPhone, emergencyRelationship,
-            allergies, medicalNotes)
-         VALUES (?,?,?,?,?,?)`,
+            allergies, medicalNotes, guardianName)
+         VALUES (?,?,?,?,?,?,?)`,
         [
           reg.id,
           hasContact ? emergencyName : "",
@@ -482,6 +485,7 @@ export async function insertRegistration(
           hasContact ? (input.emergencyRelationship ?? "").trim() : "",
           allergies || null,
           medicalNotes || null,
+          guardianName || null,
         ]
       );
     }

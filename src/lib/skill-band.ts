@@ -25,9 +25,21 @@ export function bandFloor(raw: string): number | null {
 /** Below this a band is open play; at or above it the floor is real. */
 const GATED_FROM = 3.0;
 
+/**
+ * A youth court's band is an age range, not a rating (Mary, 2026-10-16:
+ * Roberta is 11-14, Veronica 13-18 ...). Shown as written, and never read as a
+ * rating floor - "Ages 11-14" is not an 11.0+ night.
+ */
+export function ageBand(raw: string): string | null {
+  const band = raw.trim();
+  return /^ages\b/i.test(band) ? band : null;
+}
+
 export function publicSkillBand(raw: string): string {
   const band = raw.trim();
   if (!band) return "";
+  const ages = ageBand(band);
+  if (ages) return ages;
   const floor = bandFloor(band);
   if (floor === null || floor < GATED_FROM) return "Open - all levels welcome";
   return `Open to ${floor}+ players`;

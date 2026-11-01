@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { batchCodes, describeCodeError, newBirthdayCode, newPlayerCode, normalizeCode } from "./dropin-code";
+import { batchCodes, describeCodeError, needsNewPlayerCheck, newBirthdayCode, newPlayerCode, normalizeCode } from "./dropin-code";
 
 const good = {
   active: true,
@@ -131,5 +131,16 @@ describe("batchCodes", () => {
     expect(codes).toHaveLength(20);
     expect(new Set(codes).size).toBe(20);
     for (const c of codes) expect(c).toMatch(/^FAIR26-[A-HJ-NP-Z2-9]{4}$/);
+  });
+});
+
+describe("needsNewPlayerCheck", () => {
+  it("skips the re-check on a code already bound to the vetted address", () => {
+    expect(needsNewPlayerCheck({ new_players_only: true, issued_to_email: "a@b.ca" })).toBe(false);
+  });
+
+  it("still checks a new-players code anybody may type", () => {
+    expect(needsNewPlayerCheck({ new_players_only: true, issued_to_email: null })).toBe(true);
+    expect(needsNewPlayerCheck({ new_players_only: false, issued_to_email: null })).toBe(false);
   });
 });

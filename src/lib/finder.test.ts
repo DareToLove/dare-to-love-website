@@ -18,6 +18,7 @@ function card(over: Partial<SessionCardData>): SessionCardData {
     photoUrl: null,
     entryNotes: null,
     dropinsOffered: true,
+    ageGroup: null,
     ...over,
   };
 }

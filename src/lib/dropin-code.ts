@@ -111,6 +111,21 @@ export function describeCodeError(
   return null;
 }
 
+/**
+ * Whether redeeming this code has to ask "is this person new to the club".
+ *
+ * Not when the code is already bound to an address: /free-drop-in asked that
+ * question before it issued the code, and the address check stops anyone else
+ * using it. Asking again at redemption refused a newcomer's second and third
+ * court, because their first free night had already made them "returning"
+ * (Mary, 2026-10-14: Francis Flores could use only one of his three codes).
+ */
+export function needsNewPlayerCheck(
+  code: Pick<RedeemableCode, "new_players_only" | "issued_to_email">
+): boolean {
+  return code.new_players_only && !code.issued_to_email;
+}
+
 function sameEmail(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }

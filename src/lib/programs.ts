@@ -85,3 +85,12 @@ export function whatToBring(programSlug: string): string {
 export function onSisterSite(programSlug: string): boolean {
   return programSlug === "pickleball";
 }
+
+/**
+ * Youth programs, where the contact details are a parent's unless the player
+ * is 17+ (Mary, 2026-10-16). Basketball only: that is the youth program she
+ * asked about.
+ */
+export function asksParentContact(programSlug: string): boolean {
+  return programSlug === "basketball";
+}

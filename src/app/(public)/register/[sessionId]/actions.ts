@@ -18,6 +18,7 @@ import {
   insertRegistration,
   sendRegistrationEmails,
 } from "@/lib/queries/registrations";
+import { asksParentContact } from "@/lib/programs";
 import { resolveDropinCode } from "@/lib/queries/dropin-codes";
 import { resolvePromoCode } from "@/lib/queries/promo-codes";
 import { describePromo, discountCents, type PromoCode } from "@/lib/promo-code";
@@ -282,15 +283,22 @@ export async function submitRegistration(
   // is marked full precisely so the public cannot book it, while the group who
   // arranged the court still must. Holding the link is what separates the two,
   // and `gate.allowed` above is what proved it.
-  const sessionStatus = await one<{ status: string }>(
-    `SELECT status FROM dtl_sessions WHERE id = ?`,
+  const sessionStatus = await one<{ status: string; program_slug: string }>(
+    `SELECT s.status, p.slug AS program_slug
+       FROM dtl_sessions s JOIN dtl_programs p ON p.id = s.programId
+      WHERE s.id = ?`,
     [input.sessionId]
   );
   if (sessionStatus?.status === "full" && !gate.gated) {
     return { ok: false, error: "This session is full for the season. Please choose another night." };
   }
 
-  const problems = validateRegistrationInput(input, priceOption.kind, todayToronto());
+  const youthContact = asksParentContact(sessionStatus?.program_slug ?? "");
+  // A parent's name is only kept where the form asks for one.
+  if (!youthContact) input = { ...input, guardianName: null, contactsSelf: null };
+  const problems = validateRegistrationInput(input, priceOption.kind, todayToronto(), {
+    youthContact,
+  });
   if (problems.length > 0) {
     // `error` stays the first message, so every caller that only knows how to
     // show one line keeps working; `problems` is what lets the form mark the

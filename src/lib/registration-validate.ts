@@ -1,7 +1,7 @@
 import type { PaddleChoice } from "./paddle";
 import type { AgeBracket, PriceKind } from "./db/types";
 import { validateCity } from "./city";
-import { isValidDob } from "./dob";
+import { ageOn, isValidDob } from "./dob";
 import { isHeardAbout } from "./intake";
 
 export interface RegistrationInput {
@@ -61,7 +61,17 @@ export interface RegistrationInput {
    * what every path that does not ask (admin entry, the importer) means.
    */
   paddle?: PaddleChoice | null;
+  /**
+   * Youth programs only (basketball). The email and phone above are the
+   * parent's unless `contactsSelf` is ticked, and this is the parent's name.
+   */
+  guardianName?: string | null;
+  /** "I am age 17 or older and wish to be contacted directly." */
+  contactsSelf?: boolean | null;
 }
+
+/** Players this age and up may give their own contact details (Mary, 2026-10-16). */
+export const SELF_CONTACT_AGE = 17;
 
 /** Digits only, so "(416) 555-0100" and "4165550100" compare equal. */
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -90,6 +100,8 @@ export type RegistrationField =
   | "skillLevel"
   | "city"
   | "heardAbout"
+  | "guardianName"
+  | "contactsSelf"
   | "emergencyName"
   | "emergencyPhone"
   | "emergencyRelationship"
@@ -121,7 +133,9 @@ export interface RegistrationProblem {
 export function validateRegistrationInput(
   i: RegistrationInput,
   priceKind: PriceKind,
-  today: string
+  today: string,
+  /** True on a youth program: contact details are a parent's unless the player is 17+. */
+  { youthContact = false }: { youthContact?: boolean } = {}
 ): RegistrationProblem[] {
   const problems: RegistrationProblem[] = [];
   const fail = (field: RegistrationField, message: string) => problems.push({ field, message });
@@ -139,6 +153,20 @@ export function validateRegistrationInput(
   if (priceKind === "dropin" && i.selectedDateIds.length < 1)
     fail("selectedDates", "Please pick at least one date for drop-in.");
 
+  // On a youth court the email and phone belong to a parent, unless the player
+  // is old enough to be reached directly and says so.
+  const parentContact = youthContact && !i.contactsSelf;
+  if (youthContact && i.contactsSelf && i.dob && isValidDob(i.dob, today)) {
+    const age = ageOn(i.dob, today);
+    if (age !== null && age < SELF_CONTACT_AGE)
+      fail("contactsSelf", "Players 16 and under need a parent's contact details. Please untick the box and enter them.");
+  }
+  if (parentContact && !(i.guardianName ?? "").trim())
+    fail("guardianName", "Please enter the parent's name.");
+  // Matches guardianName VARCHAR(240) in 0059_participant_guardian.sql.
+  else if ((i.guardianName ?? "").trim().length > 240)
+    fail("guardianName", "Please shorten the parent's name.");
+
   const emergencyName = (i.emergencyName ?? "").trim();
   const emergencyPhone = (i.emergencyPhone ?? "").trim();
   const emergencyRelationship = (i.emergencyRelationship ?? "").trim();
@@ -150,7 +178,9 @@ export function validateRegistrationInput(
   // message says what to do rather than scolding. Filed against the emergency
   // number because that is the one that has to change - and only when that
   // number is otherwise usable, so a blank field is not accused of matching.
-  else if (digits(emergencyPhone) === digits(i.phone))
+  // Not for a parent's contact: the parent is the obvious emergency contact,
+  // and their number is the one in the phone box.
+  else if (!parentContact && digits(emergencyPhone) === digits(i.phone))
     fail("emergencyPhone", "Your emergency contact needs a different phone number from your own.");
   if (!emergencyRelationship)
     fail("emergencyRelationship", "Please tell us how your emergency contact is related to you.");

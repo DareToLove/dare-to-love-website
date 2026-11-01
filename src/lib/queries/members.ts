@@ -154,6 +154,26 @@ export async function getMemberHealth(
   );
 }
 
+/**
+ * The parent on this member's most recent youth booking, or null when they
+ * gave their own contact details (Mary, 2026-10-16). The parent's email and
+ * phone are that booking's own, which is why they come back with the name.
+ */
+export async function getMemberGuardian(
+  email: string,
+  name: string
+): Promise<{ name: string; email: string; phone: string } | null> {
+  return one<{ name: string; email: string; phone: string }>(
+    `SELECT pd.guardianName AS name, r.email, r.phone
+       FROM dtl_registrations r
+       JOIN dtl_participant_details pd ON pd.registrationId = r.id
+      ${PERSON_WHERE} AND pd.guardianName IS NOT NULL
+      ORDER BY r.createdAt DESC
+      LIMIT 1`,
+    [normalizeEmail(email), normalizeName(name)]
+  );
+}
+
 export interface MemberRegistration {
   id: string;
   location: string;
@@ -174,7 +194,8 @@ export async function getMemberRegistrations(
   name: string
 ): Promise<MemberRegistration[]> {
   return q<MemberRegistration>(
-    `SELECT CAST(r.id AS CHAR) AS id, l.name AS location, po.label AS package_label, po.kind,
+    `SELECT CAST(r.id AS CHAR) AS id, l.name AS location,
+            CONCAT(p.name, ' · ', po.label) AS package_label, po.kind,
             r.amountCents AS amount_cents, r.status, r.paymentMethod AS payment_method,
             r.etransferRef AS etransfer_ref, r.createdAt AS created_at,
             GROUP_CONCAT(DATE_FORMAT(d.playDate, '%Y-%m-%d') ORDER BY d.playDate) AS dates
@@ -182,10 +203,11 @@ export async function getMemberRegistrations(
        JOIN dtl_sessions s ON s.id = r.sessionId
        JOIN dtl_locations l ON l.id = s.locationId
        JOIN dtl_price_options po ON po.id = r.priceOptionId
+       JOIN dtl_programs p ON p.id = s.programId
        LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
        LEFT JOIN dtl_session_dates d ON d.id = rd.sessionDateId
       ${PERSON_WHERE}
-      GROUP BY r.id, l.name, po.label, po.kind
+      GROUP BY r.id, l.name, p.name, po.label, po.kind
       ORDER BY r.createdAt DESC`,
     [normalizeEmail(email), normalizeName(name)]
   );

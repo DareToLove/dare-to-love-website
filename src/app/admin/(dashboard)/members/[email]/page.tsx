@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   getMember,
+  getMemberGuardian,
   getMemberHealth,
   getMemberNotes,
   getMemberRegistrations,
@@ -49,11 +50,12 @@ export default async function MemberPage({
   const member = await getMember(email, name);
   if (!member) notFound();
 
-  const [registrations, notes, health, sanctions] = await Promise.all([
+  const [registrations, notes, health, sanctions, guardian] = await Promise.all([
     getMemberRegistrations(email, name),
     getMemberNotes(email, name),
     getMemberHealth(email, name),
     sanctionsFor(email, name),
+    getMemberGuardian(email, name),
   ]);
   const standing = activeSanction(sanctions);
   const lifted = sanctions.filter((s) => s.lifted_at !== null);
@@ -71,6 +73,13 @@ export default async function MemberPage({
       <p className="text-lg">
         {member.email} · {member.phone}
       </p>
+      {/* A youth booking's email and phone are the parent's. Said so, with the
+          parent's name, so staff know who they are calling. */}
+      {guardian && (
+        <p className="text-lg">
+          <strong>Parent:</strong> {guardian.name} · {guardian.email} · {guardian.phone}
+        </p>
+      )}
       <p className="text-lg">
         {member.dob
           ? `Born ${formatDateLong(member.dob)}${age !== null ? ` · ${age} years old` : ""}`
