@@ -16,6 +16,7 @@ import {
 import {
   cancelRegistrationById,
   insertRegistration,
+  isDuplicateBooking,
   sendRegistrationEmails,
 } from "@/lib/queries/registrations";
 import { asksParentContact } from "@/lib/programs";
@@ -310,6 +311,16 @@ export async function submitRegistration(
   // whatever is genuinely free, so someone who took eleven minutes still gets in
   // when nobody was waiting for their spot.
   const holdToken = (await cookies()).get(HOLD_COOKIE)?.value ?? null;
+
+  // Same person, same court, same nights, already booked: almost always a
+  // second submit (Gerard, 2026-09-16: once here and once through PKLball+).
+  if (await isDuplicateBooking(input, priceOption.kind)) {
+    return {
+      ok: false,
+      error:
+        "You are already registered for this. Your confirmation email has the details. To change a booking, please contact us.",
+    };
+  }
 
   const inserted = await insertRegistration(input, {
     method: input.paymentMethod,

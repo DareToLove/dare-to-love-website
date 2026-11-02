@@ -757,3 +757,45 @@ export async function cancelRegistrationById(registrationId: string): Promise<bo
   await releasePromoForRegistration(registrationId);
   return true;
 }
+
+/**
+ * Whether this person already holds a live booking for the same nights on this
+ * session: the public form's guard against a second submit (Gerard,
+ * 2026-09-16: once on this site and again through PKLball+).
+ *
+ * Keyed on the address and the participant's name, never the address alone,
+ * because a parent books each child under one email. A season or session
+ * booking covers every night, so it clashes with anything; a drop-in clashes
+ * only with a season booking or a drop-in on one of the same nights. Card
+ * bookings still waiting on Stripe are ignored, or someone who backed out of
+ * the card page could never try again.
+ */
+export async function isDuplicateBooking(
+  input: Pick<RegistrationInput, "sessionId" | "email" | "firstName" | "lastName" | "selectedDateIds">,
+  kind: string
+): Promise<boolean> {
+  const dateIds = kind === "dropin" ? input.selectedDateIds : [];
+  const overlap = dateIds.length
+    ? `OR EXISTS (SELECT 1 FROM dtl_registration_dates rd
+                   WHERE rd.registrationId = r.id AND rd.sessionDateId IN (${dateIds.map(() => "?").join(",")}))`
+    : "";
+  const clash = kind === "dropin" ? `(po.kind <> 'dropin' ${overlap})` : `po.kind <> 'dropin'`;
+  const row = await one<{ id: string }>(
+    `SELECT CAST(r.id AS CHAR) AS id
+       FROM dtl_registrations r
+       JOIN dtl_price_options po ON po.id = r.priceOptionId
+      WHERE r.sessionId = ? AND r.email = ?
+        AND LOWER(TRIM(r.firstName)) = ? AND LOWER(TRIM(r.lastName)) = ?
+        AND (r.status = 'paid' OR (r.status = 'pending_payment' AND r.paymentMethod <> 'stripe'))
+        AND ${clash}
+      LIMIT 1`,
+    [
+      input.sessionId,
+      input.email.trim().toLowerCase(),
+      input.firstName.trim().toLowerCase(),
+      input.lastName.trim().toLowerCase(),
+      ...dateIds,
+    ]
+  );
+  return Boolean(row);
+}
