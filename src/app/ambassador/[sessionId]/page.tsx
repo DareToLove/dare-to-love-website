@@ -11,9 +11,8 @@ import { checkinTokenFor, walkinsForNight } from "@/lib/queries/checkin";
 import { qrSvg } from "@/lib/qr";
 import { QrPanel } from "@/components/QrPanel";
 import { NightList } from "@/components/NightList";
-import { buildNightList, nightListHeading, nightListIsOpen } from "@/lib/night-list";
-import { CLUB_EMAIL } from "@/lib/club";
-import { formatMoney } from "@/lib/money";
+import { buildNightList, dropInInstruction, nightListHeading, nightListIsOpen } from "@/lib/night-list";
+import { CLUB_EMAIL, CLUB_SITE } from "@/lib/club";
 import {
   attendanceLabel,
   expectedLabel,
@@ -158,8 +157,11 @@ export default async function AmbassadorSessionPage({
                             : null,
                       capacity: session.capacity,
                     })}
-                    dropInPrice={dropInCents === null ? "the drop-in fee" : formatMoney(dropInCents)}
-                    etransferTo={CLUB_EMAIL}
+                    dropIn={dropInInstruction({
+                      priceCents: dropInCents,
+                      site: CLUB_SITE,
+                      etransferTo: CLUB_EMAIL,
+                    })}
                   />
                 )}
 

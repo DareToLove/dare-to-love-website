@@ -5,7 +5,7 @@ import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate } from "@/lib/queries/holds";
 import { todayToronto } from "@/lib/dates";
 import { isPriceOptionOnSale, type SaleWindow } from "@/lib/pricing";
-import { ageBand } from "@/lib/skill-band";
+import { ageBand, publicSkillBand } from "@/lib/skill-band";
 
 export interface SessionCardData {
   sessionId: string;
@@ -30,6 +30,12 @@ export interface SessionCardData {
   dropinsOffered: boolean;
   /** "Ages 11-14" on a youth court, else null. See ageBand(). */
   ageGroup: string | null;
+  /**
+   * The same "Who plays" wording the booking page shows, so a beginner learns
+   * a night is 3.5+ before pressing Register rather than after. Empty on a
+   * youth court, whose age range is already `ageGroup`. See publicSkillBand().
+   */
+  whoPlays: string;
 }
 
 const DAY_LABELS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -156,6 +162,7 @@ export async function getSessionsByProgram(slug: string): Promise<SessionCardDat
       entryNotes: s.loc_entry_notes ?? null,
       dropinsOffered: !s.gated || Boolean(s.allow_dropins),
       ageGroup: ageBand(s.skill_level ?? ""),
+      whoPlays: ageBand(s.skill_level ?? "") ? "" : publicSkillBand(s.skill_level ?? ""),
     };
   });
 }

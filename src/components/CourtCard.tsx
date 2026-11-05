@@ -32,6 +32,11 @@ export function CourtCard({ s, distance }: { s: SessionCardData; distance: numbe
           {s.dayLabel} · {s.timeLabel}
         </p>
         {s.ageGroup && <p className="text-lg font-bold">{s.ageGroup}</p>}
+        {s.whoPlays && (
+          <p className="text-lg">
+            <span className="font-bold">Who plays:</span> {s.whoPlays}
+          </p>
+        )}
         <p className="text-lg text-ink/70">{s.address}</p>
         {s.entryNotes && <p className="text-lg text-ink/70">{s.entryNotes}</p>}
         <a

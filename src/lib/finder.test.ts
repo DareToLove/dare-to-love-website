@@ -19,6 +19,7 @@ function card(over: Partial<SessionCardData>): SessionCardData {
     entryNotes: null,
     dropinsOffered: true,
     ageGroup: null,
+    whoPlays: "",
     ...over,
   };
 }

@@ -1,3 +1,5 @@
+import { SKILL_LEVELS } from "@/lib/db/types";
+
 /**
  * Public wording for the skill band a night is pitched at.
  *
@@ -43,4 +45,31 @@ export function publicSkillBand(raw: string): string {
   const floor = bandFloor(band);
   if (floor === null || floor < GATED_FROM) return "Open - all levels welcome";
   return `Open to ${floor}+ players`;
+}
+
+type SkillLevel = (typeof SKILL_LEVELS)[number];
+
+/** Top of a level's range: "Novice (3.0 - 3.25)" is 3.25, "Competitive (4.0+)" has none. */
+function levelCeiling(level: SkillLevel): number {
+  if (level.includes("+")) return Infinity;
+  const numbers = level.match(/\d+(\.\d+)?/g) ?? [];
+  return Number(numbers[numbers.length - 1]);
+}
+
+/**
+ * The skill levels a player can choose when booking a night with this band.
+ *
+ * Follows publicSkillBand() exactly, so the picker never offers what the "Who
+ * plays" line rules out: an open night offers every level, and a night with a
+ * real floor offers only the levels that reach it - Lisgar's 3.5+ night starts
+ * at Intermediate. Only the floor is applied, never a ceiling, because the
+ * public wording names none ("Open to 3+ players"). Accepts the stored band or
+ * the public wording, since the floor reads the same off either.
+ */
+export function skillLevelsForBand(raw: string): readonly SkillLevel[] {
+  const band = raw.trim();
+  if (!band || ageBand(band)) return SKILL_LEVELS;
+  const floor = bandFloor(band);
+  if (floor === null || floor < GATED_FROM) return SKILL_LEVELS;
+  return SKILL_LEVELS.filter((level) => levelCeiling(level) >= floor);
 }

@@ -1,5 +1,5 @@
 import { listDropinCodes } from "@/lib/queries/dropin-codes";
-import { todayToronto } from "@/lib/dates";
+import { formatDateLong, todayToronto, torontoDateOf } from "@/lib/dates";
 import { addDropinCodeUses, createDropinCode, setDropinCodeActive, setDropinCodeExpiry } from "./actions";
 import { CopyButton } from "@/components/CopyButton";
 
@@ -119,6 +119,7 @@ export default async function CodesPage({
           const expired = Boolean(c.expires_at && c.expires_at < today);
           const spent = c.uses_remaining < 1;
           const dead = !c.active || expired || spent;
+          const created = torontoDateOf(c.created_at);
           return (
             <li key={c.id} tabIndex={0} className={`rounded-xl reveal-row border-2 p-4 ${dead ? "border-ink/40 bg-court/40" : "border-ink"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -147,6 +148,9 @@ export default async function CodesPage({
                 <p className="text-base mt-1 text-ink/70">
                   {[c.note, c.issued_to_email].filter(Boolean).join(" · ")}
                 </p>
+              )}
+              {created && (
+                <p className="text-base mt-1 text-ink/70">Created {formatDateLong(created)}</p>
               )}
 
               <div className="reveal-actions mt-3 flex flex-wrap items-end gap-2">

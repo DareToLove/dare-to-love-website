@@ -8,3 +8,10 @@
  * one still taking payments.
  */
 export const CLUB_EMAIL = "daretolovesportsclub@yahoo.com";
+
+/**
+ * The address members type, for text that leaves the site - the WhatsApp list
+ * most of all. Fixed rather than read from NEXT_PUBLIC_SITE_URL, which is
+ * localhost in development and could be a preview host anywhere else.
+ */
+export const CLUB_SITE = "daretolovesports.ca";

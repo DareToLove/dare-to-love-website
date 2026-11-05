@@ -1,3 +1,6 @@
+import { formatMoney } from "./money";
+import { totalWithHstCents } from "./tax";
+
 /**
  * The night's list, in the shape the club has always written it by hand.
  *
@@ -193,4 +196,28 @@ export function nightListHeading({
 }): string {
   const when = time ? `${dayAndDate}; ${time}` : dayAndDate;
   return `Who's playing at ${location} ${when} (max. ${capacity} players)`;
+}
+
+/**
+ * The drop-in instruction under the list, as the club words it (2026-11-05):
+ * register on the site first, then pay the with-tax amount by e-transfer or by
+ * card online. The total comes from src/lib/tax.ts, never typed in, so the
+ * WhatsApp list cannot quote a different figure from the booking page.
+ */
+export function dropInInstruction({
+  priceCents,
+  site,
+  etransferTo,
+}: {
+  /** The pre-tax drop-in price, or null when the court has none on file. */
+  priceCents: number | null;
+  /** Bare host, e.g. "daretolovesports.ca". */
+  site: string;
+  etransferTo: string;
+}): string {
+  const amount =
+    priceCents === null
+      ? "the drop-in fee"
+      : `${formatMoney(totalWithHstCents(priceCents))} (${formatMoney(priceCents)}+tax)`;
+  return `please register at ${site}, and send ${amount} to ${etransferTo} or pay by credit card online`;
 }

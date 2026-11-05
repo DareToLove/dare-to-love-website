@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   blankSeats,
   buildNightList,
+  dropInInstruction,
   nameOnList,
   nightListHeading,
   nightListIsOpen,
@@ -211,5 +212,25 @@ describe("nightListHeading", () => {
     expect(
       nightListHeading({ location: "SFX", dayAndDate: "Mon., Sept. 21", time: null, capacity: 20 })
     ).toBe("Who's playing at SFX Mon., Sept. 21 (max. 20 players)");
+  });
+});
+
+describe("dropInInstruction", () => {
+  it("quotes the with-tax amount and both ways to pay", () => {
+    expect(
+      dropInInstruction({
+        priceCents: 1000,
+        site: "daretolovesports.ca",
+        etransferTo: "daretolovesportsclub@yahoo.com",
+      })
+    ).toBe(
+      "please register at daretolovesports.ca, and send $11.30 ($10+tax) to daretolovesportsclub@yahoo.com or pay by credit card online"
+    );
+  });
+
+  it("falls back to words when the court has no drop-in price", () => {
+    expect(dropInInstruction({ priceCents: null, site: "x.ca", etransferTo: "a@b.c" })).toContain(
+      "send the drop-in fee to a@b.c"
+    );
   });
 });

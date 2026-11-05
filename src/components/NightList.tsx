@@ -18,14 +18,12 @@ import { blankSeats } from "@/lib/night-list";
 export function NightList({
   list,
   heading,
-  dropInPrice,
-  etransferTo,
+  dropIn,
 }: {
   list: NightListData;
   heading: string;
-  /** What a drop-in pays, already formatted. */
-  dropInPrice: string;
-  etransferTo: string;
+  /** How a drop-in registers and pays - see dropInInstruction(). */
+  dropIn: string;
 }) {
   const [copied, setCopied] = useState(false);
   const blanks = blankSeats(list);
@@ -36,7 +34,7 @@ export function NightList({
     "Bundlers:",
     ...list.bundlers.map((s) => `${s.number}. ${s.label}`),
     "",
-    `Drop in - please send ${dropInPrice} to ${etransferTo}, list location in notes`,
+    `Drop in - ${dropIn}`,
     ...list.dropIns.map((s) => `${s.number}. ${s.label}${s.paid ? " - paid" : ""}`),
     ...(list.waiting.length > 0
       ? ["", "Waiting list", ...list.waiting.map((s) => `${s.number}. ${s.label}`)]
@@ -65,7 +63,7 @@ export function NightList({
       <div className="mt-6">
         <p className="font-bold text-lg">Drop ins</p>
         <p className="text-lg">
-          Please send {dropInPrice} to <strong>{etransferTo}</strong>, list location in notes.
+          {dropIn.charAt(0).toUpperCase() + dropIn.slice(1)}.
         </p>
         <Slots slots={list.dropIns} showPaid />
         {list.dropIns.length === 0 && (

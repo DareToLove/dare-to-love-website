@@ -1,7 +1,7 @@
 import { q } from "@/lib/db/mysql";
 import { listPromoCodes } from "@/lib/queries/promo-codes";
 import { describePromo } from "@/lib/promo-code";
-import { todayToronto } from "@/lib/dates";
+import { formatDateLong, todayToronto, torontoDateOf } from "@/lib/dates";
 import { createPromo, togglePromo, updatePromoExpiry } from "./actions";
 import { CopyButton } from "@/components/CopyButton";
 
@@ -146,12 +146,18 @@ export default async function PromosPage({
               {promos.map((p) => {
                 const expired = Boolean(p.expires_at && p.expires_at < today);
                 const spent = p.uses_remaining < 1;
+                const created = torontoDateOf(p.created_at);
                 return (
                   <tr key={p.id} tabIndex={0} className="reveal-row border-b border-ink/15 align-top">
                     <td className="py-2">
                       <strong>{p.code}</strong>
                       <CopyButton value={p.code} label="Copy code" className="mt-2" />
                       {p.note && <span className="block text-base text-ink/60">{p.note}</span>}
+                      {created && (
+                        <span className="block text-base text-ink/60">
+                          Created {formatDateLong(created)}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2">{describePromo(p)}</td>
                     <td className="py-2">

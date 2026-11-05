@@ -16,6 +16,7 @@ import { TURNSTILE_FIELD } from "@/lib/turnstile";
 import { type PriceKind } from "@/lib/db/types";
 import { DobField } from "./DobField";
 import { SkillLevelSelect } from "./SkillLevelSelect";
+import { skillLevelsForBand } from "@/lib/skill-band";
 import { CityField } from "./CityField";
 import {
   CANADIAN_REGIONS,
@@ -278,11 +279,18 @@ export function RegistrationForm({
   // covers whatever that booking left blank. Read once, as the starting value
   // of ordinary inputs: nothing below is fixed, and what they submit is what
   // is stored.
-  const opening = initialPrefill({
+  // The levels this night takes. A saved level it rules out - a Novice
+  // profile on Lisgar's 3.5+ night - is dropped rather than shown, so the
+  // player picks again from what is on offer instead of submitting it unseen.
+  const skillOptions = skillLevelsForBand(court.skillLevel);
+  const fitSkill = (level: string) =>
+    (skillOptions as readonly string[]).includes(level) ? level : "";
+  const prefilled = initialPrefill({
     people,
     defaults: mergeDefaults(savedDefaults, pklDefaults),
     accountEmail,
   });
+  const opening = { ...prefilled, skillLevel: fitSkill(prefilled.skillLevel) };
 
   const [priceId, setPriceId] = useState(initialPriceId ?? prices[0]?.id ?? "");
   const [selectedDates, setSelectedDates] = useState<string[]>(initialDates);
@@ -388,7 +396,8 @@ export function RegistrationForm({
    * one, because it is believed. See src/lib/player-prefill.ts.
    */
   function choosePerson(person: Person) {
-    const filled = prefillFrom(person);
+    const fromPerson = prefillFrom(person);
+    const filled = { ...fromPerson, skillLevel: fitSkill(fromPerson.skillLevel) };
     setBookingFor(person.nameKey);
     // Their details fold away again if this person's last booking answered
     // everything, and stay on screen if it did not.
@@ -1191,6 +1200,7 @@ export function RegistrationForm({
                   value={skillLevel}
                   onChange={setSkillLevel}
                   inputCls={inputCls}
+                  options={skillOptions}
                 />
                 {fieldError("skillLevel")}
               </div>

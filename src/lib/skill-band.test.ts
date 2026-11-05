@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageBand, bandFloor, publicSkillBand } from "./skill-band";
+import { ageBand, bandFloor, publicSkillBand, skillLevelsForBand } from "./skill-band";
 
 describe("bandFloor", () => {
   it("reads the low end of a range", () => {
@@ -40,5 +40,29 @@ describe("age bands on youth courts", () => {
     expect(ageBand("ages 13-18")).toBe("ages 13-18");
     expect(ageBand("3.5+")).toBeNull();
     expect(ageBand("All")).toBeNull();
+  });
+});
+
+describe("skillLevelsForBand", () => {
+  it("offers every level on an open night", () => {
+    for (const band of ["", "All", "Open", "2.0-3.5+", "2.5-3.75", "Open - all levels welcome", "Ages 11-14"]) {
+      expect(skillLevelsForBand(band)).toHaveLength(6);
+    }
+  });
+
+  it("starts at Intermediate on a 3.5+ night, raw or public wording", () => {
+    const expected = ["Intermediate (3.5 - 3.75)", "Competitive (4.0+)", "Professional (5.0+)"];
+    expect(skillLevelsForBand("3.5+")).toEqual(expected);
+    expect(skillLevelsForBand("Open to 3.5+ players")).toEqual(expected);
+  });
+
+  it("starts at Novice on a 3.0 night and applies no ceiling", () => {
+    expect(skillLevelsForBand("3.0-4.0")).toEqual([
+      "Novice (3.0 - 3.25)",
+      "Intermediate (3.5 - 3.75)",
+      "Competitive (4.0+)",
+      "Professional (5.0+)",
+    ]);
+    expect(skillLevelsForBand("Novice (3.0 - 3.25)")[0]).toBe("Novice (3.0 - 3.25)");
   });
 });

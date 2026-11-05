@@ -27,16 +27,19 @@ export function SkillLevelSelect({
   value,
   onChange,
   inputCls,
+  options = SKILL_LEVELS,
 }: {
   value: string;
   onChange: (level: string) => void;
   inputCls: string;
+  /** The levels this night takes - see skillLevelsForBand(). Every level by default. */
+  options?: readonly (typeof SKILL_LEVELS)[number][];
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  const selectedIndex = SKILL_LEVELS.indexOf(value as (typeof SKILL_LEVELS)[number]);
+  const selectedIndex = options.indexOf(value as (typeof SKILL_LEVELS)[number]);
 
   // A click anywhere else is a dismissal. Focus never leaves the trigger while
   // the list is open, so a blur handler alone would not catch it.
@@ -55,7 +58,7 @@ export function SkillLevelSelect({
   }
 
   function choose(i: number) {
-    onChange(SKILL_LEVELS[i]);
+    onChange(options[i]);
     setOpen(false);
   }
 
@@ -70,7 +73,7 @@ export function SkillLevelSelect({
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
-        setActive((i) => Math.min(i + 1, SKILL_LEVELS.length - 1));
+        setActive((i) => Math.min(i + 1, options.length - 1));
         break;
       case "ArrowUp":
         e.preventDefault();
@@ -82,7 +85,7 @@ export function SkillLevelSelect({
         break;
       case "End":
         e.preventDefault();
-        setActive(SKILL_LEVELS.length - 1);
+        setActive(options.length - 1);
         break;
       case "Enter":
       case " ":
@@ -99,7 +102,7 @@ export function SkillLevelSelect({
     }
   }
 
-  const activeDescription = SKILL_LEVEL_DEFINITIONS[SKILL_LEVELS[active]];
+  const activeDescription = SKILL_LEVEL_DEFINITIONS[options[active]];
 
   return (
     <div ref={wrapRef} className="relative">
@@ -132,7 +135,7 @@ export function SkillLevelSelect({
             aria-label="Skill level"
             className="sm:w-1/2 sm:shrink-0 sm:border-r-2 sm:border-ink"
           >
-            {SKILL_LEVELS.map((level, i) => (
+            {options.map((level, i) => (
               <li
                 key={level}
                 id={`skill-level-${i}`}
@@ -153,7 +156,7 @@ export function SkillLevelSelect({
           </ul>
           <div aria-live="polite" className="border-t-2 border-ink sm:w-1/2 sm:border-t-0">
             <div className="bg-brand-tint px-4 py-3 text-lg">
-              <p className="font-bold">{SKILL_LEVELS[active]}</p>
+              <p className="font-bold">{options[active]}</p>
               <p className="text-ink/80">{activeDescription}</p>
             </div>
             <p className="border-t-2 border-ink px-4 py-3 text-base text-ink/70">
