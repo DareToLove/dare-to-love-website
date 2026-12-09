@@ -61,9 +61,28 @@ export function relativeDay(iso: string, today: string): string | null {
   return null;
 }
 
-/** Google Maps directions link, preferring exact coords over the street address. */
+/**
+ * Google Maps directions link, built from the street address.
+ *
+ * Not from lat/lng: the stored coordinates were typed in at four decimals and
+ * land up to a few streets away - near enough to sort courts by distance, not
+ * near enough to drive to. Thirteen pickleball and four basketball links sent
+ * players to the wrong place, one of them late for a game (Marie, 2026-12-03).
+ * The address is what staff check and correct, so it is what Maps gets.
+ * Coordinates are only the fallback for a venue with no address on file.
+ */
 export function directionsUrl(s: Pick<SessionCardData, "address" | "city" | "lat" | "lng">): string {
-  const dest =
-    s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : `${s.address}, ${s.city}`;
+  const address = s.address?.trim() ?? "";
+  const city = s.city?.trim() ?? "";
+  let dest: string;
+  if (address) {
+    // Most addresses already end in their city ("50 Bristol Rd. W., Mississauga").
+    const withCity = city && !address.toLowerCase().includes(city.toLowerCase()) ? `${address}, ${city}` : address;
+    dest = `${withCity}, ON`;
+  } else if (s.lat != null && s.lng != null) {
+    dest = `${s.lat},${s.lng}`;
+  } else {
+    dest = city ? `${city}, ON` : "";
+  }
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
 }

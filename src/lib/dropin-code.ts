@@ -28,6 +28,12 @@ export function newBirthdayCode(): string {
   return `${BIRTHDAY_PREFIX}${s}`;
 }
 
+/**
+ * The note column's width (migration 0060). The database runs in strict mode and
+ * refuses anything longer outright, so the form and the action both check it.
+ */
+export const MAX_CODE_NOTE = 1000;
+
 /** Ten thousand, or a hundred, is not a number staff should type by hand. */
 export const MAX_BATCH = 100;
 

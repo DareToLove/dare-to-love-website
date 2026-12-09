@@ -83,12 +83,20 @@ describe("relativeDay", () => {
 });
 
 describe("directionsUrl", () => {
-  it("prefers coordinates when present", () => {
+  const dest = (url: string) => new URL(url).searchParams.get("destination");
+  it("uses the street address even when coordinates are stored", () => {
+    // The stored coordinates were rough and sent players to the wrong street.
     const url = directionsUrl({ address: "1 Main St", city: "Bolton", lat: 43.87, lng: -79.73 });
-    expect(url).toContain("destination=43.87%2C-79.73");
+    expect(dest(url)).toBe("1 Main St, Bolton, ON");
   });
-  it("falls back to the street address", () => {
-    const url = directionsUrl({ address: "1 Main St", city: "Bolton", lat: null, lng: null });
-    expect(url).toContain(encodeURIComponent("1 Main St, Bolton"));
+  it("does not repeat a city the address already names", () => {
+    const url = directionsUrl({
+      address: "3700 Trelawny Circle, Mississauga", city: "Mississauga", lat: 43.5689, lng: -79.7365,
+    });
+    expect(dest(url)).toBe("3700 Trelawny Circle, Mississauga, ON");
+  });
+  it("falls back to coordinates only when there is no address", () => {
+    const url = directionsUrl({ address: "", city: "Bolton", lat: 43.87, lng: -79.73 });
+    expect(dest(url)).toBe("43.87,-79.73");
   });
 });

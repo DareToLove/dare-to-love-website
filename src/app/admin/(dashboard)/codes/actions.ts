@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { exec } from "@/lib/db/mysql";
-import { MAX_BATCH, batchCodes, normalizeCode } from "@/lib/dropin-code";
+import { MAX_BATCH, MAX_CODE_NOTE, batchCodes, normalizeCode } from "@/lib/dropin-code";
 import { findDropinCode } from "@/lib/queries/dropin-codes";
 import { normalizeEmail } from "@/lib/member-key";
 
@@ -39,14 +39,35 @@ export async function createDropinCode(formData: FormData) {
   if (count === 1 && (await findDropinCode(code))) fail(`${code} already exists.`);
   if (issuedTo && !issuedTo.includes("@")) fail("Only for: that is not an email address.");
   if (issuedTo && count > 1) fail("A code for one person is one code, not a batch.");
+  // The database refuses an over-long value outright (strict mode), and that
+  // used to surface as a bare "This page couldn't load" (Marie, 2026-12-09).
+  if (note && note.length > MAX_CODE_NOTE)
+    fail(`The note is ${note.length} characters; keep it to ${MAX_CODE_NOTE}.`);
+  if (issuedTo && issuedTo.length > 320) fail("Only for: that email address is too long.");
+  if (expiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) fail("Enter an expiry date, or leave it empty.");
+
+  // A double-click, or a batch suffix that clashes, lands on the unique index.
+  // Say so instead of crashing; the codes before it in a batch are kept.
+  let made = 0;
 
   for (const c of batchCodes(code, count)) {
-    await exec(
-      `INSERT INTO dtl_dropin_codes
-         (code, freeNights, usesRemaining, totalUses, expiresAt, note, newPlayersOnly, issuedToEmail)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      [c, freeNights, totalUses, totalUses, expiresAt, note, newPlayersOnly ? 1 : 0, issuedTo]
-    );
+    try {
+      await exec(
+        `INSERT INTO dtl_dropin_codes
+           (code, freeNights, usesRemaining, totalUses, expiresAt, note, newPlayersOnly, issuedToEmail)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        [c, freeNights, totalUses, totalUses, expiresAt, note, newPlayersOnly ? 1 : 0, issuedTo]
+      );
+      made++;
+    } catch (e) {
+      if ((e as { code?: string }).code !== "ER_DUP_ENTRY") throw e;
+      revalidatePath("/admin/codes");
+      fail(
+        count === 1
+          ? `${c} already exists.`
+          : `Made ${made} of ${count}; ${c} clashed with an existing code. Create the rest again.`
+      );
+    }
   }
   revalidatePath("/admin/codes");
   redirect(count > 1 ? `/admin/codes?made=${count}&stem=${encodeURIComponent(code)}` : "/admin/codes");

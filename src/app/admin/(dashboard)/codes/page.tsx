@@ -2,6 +2,7 @@ import { listDropinCodes } from "@/lib/queries/dropin-codes";
 import { formatDateLong, todayToronto, torontoDateOf } from "@/lib/dates";
 import { addDropinCodeUses, createDropinCode, setDropinCodeActive, setDropinCodeExpiry } from "./actions";
 import { CopyButton } from "@/components/CopyButton";
+import { MAX_CODE_NOTE } from "@/lib/dropin-code";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,10 @@ export default async function CodesPage({
           </div>
           <div>
             <label className={labelCls} htmlFor="note">What it&rsquo;s for (optional)</label>
-            <input id="note" name="note" placeholder="Seniors fair handout" className={inputCls} />
+            {/* Notes carry the whole story - who, which court, who approved - so
+                they get a box that shows it, and a limit the browser enforces. */}
+            <textarea id="note" name="note" rows={3} maxLength={MAX_CODE_NOTE}
+              placeholder="Seniors fair handout" className={`${inputCls} py-2`} />
           </div>
           <div>
             <label className={labelCls} htmlFor="freeNights">Free nights per booking</label>
