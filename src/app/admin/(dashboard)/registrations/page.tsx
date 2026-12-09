@@ -60,7 +60,20 @@ export default async function RegistrationsPage({
                     -- The program in front, so a pickleball drop-in and a
                     -- basketball one read differently (Mary, 2026-10-16).
                     CONCAT(p.name, ' · ', po.label) AS package_label,
-                    pc.code AS promo_code
+                    pc.code AS promo_code,
+                    -- The drop-in code, and the court it was made for when it
+                    -- was made for one, so staff can spot a code used at the
+                    -- wrong location. A subquery rather than a join so a row
+                    -- can never repeat. Gone after a cancellation, which hands
+                    -- the use back.
+                    (SELECT GROUP_CONCAT(
+                              CONCAT(dc.code, IF(dl.name IS NULL, '', CONCAT(' (for ', dl.name, ')')))
+                              SEPARATOR ', ')
+                       FROM dtl_dropin_code_redemptions dr
+                       JOIN dtl_dropin_codes dc ON dc.id = dr.codeId
+                       LEFT JOIN dtl_sessions ds ON ds.id = dc.sessionId
+                       LEFT JOIN dtl_locations dl ON dl.id = ds.locationId
+                      WHERE dr.registrationId = r.id) AS dropin_code
                FROM dtl_registrations r
                JOIN dtl_sessions s ON s.id = r.sessionId
                JOIN dtl_locations l ON l.id = s.locationId
@@ -105,9 +118,13 @@ export default async function RegistrationsPage({
     params.push(country);
   }
   if (search) {
-    sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?)`;
+    sql += ` AND (r.firstName LIKE ? OR r.lastName LIKE ? OR r.email LIKE ? OR r.etransferRef LIKE ?
+              OR pc.code LIKE ?
+              OR EXISTS (SELECT 1 FROM dtl_dropin_code_redemptions dr
+                           JOIN dtl_dropin_codes dc ON dc.id = dr.codeId
+                          WHERE dr.registrationId = r.id AND dc.code LIKE ?))`;
     const like = `%${search}%`;
-    params.push(like, like, like, like);
+    params.push(like, like, like, like, like, like);
   }
   // Staff pick Toronto calendar days; createdAt is stored UTC.
   const fromUtc = from ? torontoDayBoundaryUtc(from, "start") : null;
@@ -133,6 +150,7 @@ export default async function RegistrationsPage({
     payment_method: string;
     etransfer_ref: string | null;
     promo_code: string | null;
+    dropin_code: string | null;
     created_at: string;
     deleted_at: string | null;
     refunded_at: string | null;
@@ -238,7 +256,7 @@ export default async function RegistrationsPage({
       )}
 
       <form method="get" className="flex flex-wrap items-end gap-3 mb-6">
-        <input name="q" defaultValue={search ?? ""} placeholder="Search name, email or ref code"
+        <input name="q" defaultValue={search ?? ""} placeholder="Search name, email, ref or code"
           className="min-h-12 border-2 border-ink px-3 text-lg flex-1 min-w-60" />
         <select name="status" defaultValue={status ?? ""}
           className="min-h-12 border-2 border-ink px-3 text-lg">
@@ -327,7 +345,7 @@ export default async function RegistrationsPage({
               <th className="px-2 py-2">Person</th>
               <th className="px-2 py-2">Booking</th>
               <th className="px-2 py-2">Payment</th>
-              <th className="px-2 py-2">Ref</th>
+              <th className="px-2 py-2">Ref / code</th>
               <th className="px-2 py-2">Waiver</th>
               <th className="px-2 py-2">Actions</th>
             </tr>
@@ -385,6 +403,11 @@ export default async function RegistrationsPage({
                   {r.promo_code && (
                     <span className="mt-2 block whitespace-nowrap text-base text-ink/70">
                       Code: {r.promo_code}
+                    </span>
+                  )}
+                  {r.dropin_code && (
+                    <span className="mt-2 block text-base text-ink/70">
+                      Drop-in code: {r.dropin_code}
                     </span>
                   )}
                 </td>
