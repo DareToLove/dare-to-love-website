@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { q } from "@/lib/db/mysql";
-import { setSessionDateFullness, updateSession, updatePriceOption } from "./actions";
+import { setDinkAndDashNight, setDinkAndDashPrice, setSessionDateFullness, updateSession, updatePriceOption } from "./actions";
 import { toggleVenueActive } from "../venues/actions";
+import { getDinkAndDashPrices } from "@/lib/queries/dink-and-dash";
 import type { SessionDateStatus } from "@/lib/db/types";
 import { CalendarEventButton } from "@/components/admin/CalendarEventButton";
 import { DeleteVenueButton } from "@/components/admin/DeleteVenueButton";
@@ -9,7 +10,7 @@ import { formatTime } from "@/lib/queries/locations";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { countRegistrationsByDate } from "@/lib/capacity";
 import { programChip, PROGRAM_CHIPS } from "@/lib/programs";
-import { formatTimestampToronto, todayToronto } from "@/lib/dates";
+import { formatDateLong, formatTimestampToronto, todayToronto } from "@/lib/dates";
 import {
   WEEKDAY_LABELS,
   monthGrid,
@@ -50,6 +51,8 @@ interface DateRow {
   moved: number;
   /** Why it was called off. Empty on every night nobody wrote a reason for. */
   cancel_reason: string;
+  /** 1 on a Dink & Dash tournament night. */
+  dink_and_dash: number;
   /** Who called it off and when, UTC. Both blank on nights cancelled before 0048. */
   cancelled_by: string;
   cancelled_at: string | null;
@@ -63,6 +66,8 @@ interface PriceRow {
   amount_cents: number;
   sale_start: string | null;
   sale_end: string | null;
+  dink_and_dash: number;
+  regular_cents: number | null;
 }
 
 export default async function CalendarPage({
@@ -119,6 +124,7 @@ export default async function CalendarPage({
             COALESCE(d.startTime, s.startTime) AS start_time,
             COALESCE(d.endTime, s.endTime) AS end_time,
             (d.startTime IS NOT NULL) AS moved, d.cancelReason AS cancel_reason,
+            d.isDinkAndDash AS dink_and_dash,
             d.cancelledBy AS cancelled_by,
             DATE_FORMAT(d.cancelledAt, '%Y-%m-%d %H:%i:%s') AS cancelled_at,
             p.slug AS program_slug, p.name AS program_name
@@ -169,10 +175,12 @@ export default async function CalendarPage({
     for (const [dateId, count] of counts) countByDate.set(dateId, count);
   }
 
+  const ddPrices = await getDinkAndDashPrices();
   const prices = selected
     ? await q<PriceRow>(
         `SELECT CAST(id AS CHAR) AS id, kind, label, amountCents AS amount_cents,
-                saleStart AS sale_start, saleEnd AS sale_end
+                saleStart AS sale_start, saleEnd AS sale_end, dinkAndDash AS dink_and_dash,
+                regularCents AS regular_cents
            FROM dtl_price_options WHERE sessionId = ?`,
         [selected.id]
       )
@@ -308,6 +316,7 @@ export default async function CalendarPage({
                                       ? formatTimestampToronto(entry.cancelled_at)
                                       : null,
                                     program: programChip(entry.program_slug, entry.program_name),
+                                    dinkAndDash: Boolean(entry.dink_and_dash),
                                     registered: countByDate.get(entry.id) ?? 0,
                                     capacity: capacityBySession.get(entry.session_id) ?? 0,
                                   }}
@@ -404,12 +413,16 @@ export default async function CalendarPage({
 
           <h2 className="font-display text-2xl uppercase mt-10 mb-4">Prices</h2>
           <div className="space-y-3 max-w-2xl">
-            {prices.map((p) => (
+            {/* The tournament package is automatic and priced club-wide, so it is
+                not edited here - see the Dink & Dash section below. */}
+            {prices.filter((p) => !p.dink_and_dash).map((p) => (
               <form key={p.id} action={updatePriceOption}
                 className="rounded-xl flex flex-wrap items-end gap-3 border-2 border-ink p-3">
                 <input type="hidden" name="priceOptionId" value={p.id} />
                 <div className="flex-1 min-w-48">
-                  <label className="block font-bold" htmlFor={`label-${p.id}`}>Label ({p.kind})</label>
+                  <label className="block font-bold" htmlFor={`label-${p.id}`}>
+                    Label ({p.kind})
+                  </label>
                   <input id={`label-${p.id}`} name="label" defaultValue={p.label}
                     className="w-full min-h-12 border-2 border-ink px-2 text-lg" />
                 </div>
@@ -419,6 +432,14 @@ export default async function CalendarPage({
                   </label>
                   <input id={`amt-${p.id}`} name="amountDollars" type="number" step="0.01" min={0}
                     defaultValue={(p.amount_cents / 100).toFixed(2)}
+                    className="min-h-12 border-2 border-ink px-2 text-lg w-28" />
+                </div>
+                <div>
+                  {/* Shown struck through on the form when above the price.
+                      Display only - the price is what is charged. */}
+                  <label className="block font-bold" htmlFor={`reg-${p.id}`}>Regular ($, optional)</label>
+                  <input id={`reg-${p.id}`} name="regularDollars" type="number" step="0.01" min={0}
+                    defaultValue={p.regular_cents != null ? (p.regular_cents / 100).toFixed(2) : ""}
                     className="min-h-12 border-2 border-ink px-2 text-lg w-28" />
                 </div>
                 <div>
@@ -436,6 +457,61 @@ export default async function CalendarPage({
                 <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">Save</button>
               </form>
             ))}
+          </div>
+
+          {/* The tournament package and the nights it sells. Sold as a drop-in
+              that books Dink & Dash nights only. The ordinary drop-in still
+              sells those nights for players who want open play. */}
+          <h2 className="font-display text-2xl uppercase mt-10 mb-4">Dink &amp; Dash</h2>
+          <div className="rounded-xl border-2 border-ink p-4 max-w-2xl space-y-6">
+            <p className="text-lg">
+              Dink &amp; Dash nights on the schedule:{" "}
+              <strong>
+                {dates.filter((d) => d.dink_and_dash && d.play_date >= todayToronto()).map((d) => formatDateLong(d.play_date)).join(", ") || "none coming up"}
+              </strong>
+            </p>
+            <p className="text-base text-ink/70">
+              A pickleball court with a Dink &amp; Dash night coming up shows a third choice on its
+              registration form, <strong>Dink &amp; Dash mini tournament with prizes</strong>, that
+              books those nights only. It appears and disappears by itself as nights are marked
+              below. Drop-in stays on sale on those nights for players who just want open play.
+            </p>
+            <form action={setDinkAndDashPrice} className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="sessionId" value={selected.id} />
+              <div>
+                <label className="block font-bold" htmlFor="dd-amount">Tournament price ($, before HST)</label>
+                <input id="dd-amount" name="amountDollars" type="number" step="0.01" min={0}
+                  defaultValue={(ddPrices.priceCents / 100).toFixed(2)}
+                  className="min-h-12 border-2 border-ink px-2 text-lg w-28" />
+              </div>
+              <div>
+                <label className="block font-bold" htmlFor="dd-regular">Regular ($, shown crossed out)</label>
+                <input id="dd-regular" name="regularDollars" type="number" step="0.01" min={0}
+                  defaultValue={ddPrices.regularCents != null ? (ddPrices.regularCents / 100).toFixed(2) : ""}
+                  className="min-h-12 border-2 border-ink px-2 text-lg w-28" />
+              </div>
+              <button className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">
+                Save price for every court
+              </button>
+              <p className="w-full text-base text-ink/70">
+                One price for every court. Changing it updates them all; bookings already made keep
+                what they paid. Leave Regular empty to show just the price.
+              </p>
+            </form>
+            <form action={setDinkAndDashNight} className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="sessionId" value={selected.id} />
+              <div>
+                <label className="block font-bold" htmlFor="dd-night">Night</label>
+                <input id="dd-night" name="playDate" type="date" required
+                  className="min-h-12 border-2 border-ink px-2 text-lg" />
+              </div>
+              <button name="on" value="1" className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">
+                Make it Dink &amp; Dash
+              </button>
+              <button name="on" value="0" className="min-h-12 px-4 border-2 border-ink font-bold text-lg hover:bg-court">
+                Back to open play
+              </button>
+            </form>
           </div>
 
           <h2 className="font-display text-2xl uppercase mt-10 mb-4">

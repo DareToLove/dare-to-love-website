@@ -60,7 +60,7 @@ async function throttled(
 }
 
 export type CodeCheckResult =
-  | { ok: true; code: string; freeNights: number }
+  | { ok: true; code: string; freeNights: number; kind: string }
   | { ok: false; error: string };
 
 /**
@@ -91,7 +91,12 @@ export async function checkDropinCode(
     sessionId
   );
   if (!resolved.ok) return resolved;
-  return { ok: true, code: resolved.code.code, freeNights: resolved.code.free_nights };
+  return {
+    ok: true,
+    code: resolved.code.code,
+    freeNights: resolved.code.free_nights,
+    kind: resolved.code.kind ?? "dropin",
+  };
 }
 
 export type PromoCheckResult =

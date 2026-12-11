@@ -33,6 +33,7 @@ import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate, releaseHold } from "@/lib/queries/holds";
 import { isPickleballSession, paddleForRegistration, rentalNightsFor } from "@/lib/queries/paddles";
 import { isPaddleChoice, paddleNote, paddleRentalCents, type PaddleChoice } from "@/lib/paddle";
+import { CODE_PACKAGE_MISMATCH, NOT_A_DINK_AND_DASH_NIGHT, codeFitsPackage, packageCoversNight } from "@/lib/dink-and-dash";
 import type {
   DropinCode,
   PaymentMethod,
@@ -220,11 +221,13 @@ export async function insertRegistration(
   const priceOption = await one<PriceOption>(
     `SELECT CAST(id AS CHAR) AS id, CAST(sessionId AS CHAR) AS session_id, kind, label,
             amountCents AS amount_cents, windowStart AS window_start, windowEnd AS window_end,
-            saleStart AS sale_start, saleEnd AS sale_end
+            saleStart AS sale_start, saleEnd AS sale_end, dinkAndDash AS dink_and_dash
        FROM dtl_price_options WHERE id = ? AND sessionId = ?`,
     [input.priceOptionId, input.sessionId]
   );
   if (!priceOption) return { ok: false, error: "That package is no longer available." };
+  // MySQL hands TINYINT(1) back as 0/1.
+  priceOption.dink_and_dash = Boolean(priceOption.dink_and_dash);
 
   // Before anything is reserved or written. A banned member is refused here
   // rather than at the form, because this is the one function every booking
@@ -255,6 +258,8 @@ export async function insertRegistration(
     );
     if (!resolved.ok) return resolved;
     code = resolved.code;
+    if (!codeFitsPackage(code.kind, { kind: priceOption.kind, dink_and_dash: priceOption.dink_and_dash }))
+      return { ok: false, error: CODE_PACKAGE_MISMATCH };
   }
 
   let amountCents: number;
@@ -356,6 +361,12 @@ export async function insertRegistration(
       dateRows.length !== checkDateIds.length
     )
       return { ok: false, error: "One of your chosen dates is no longer available." };
+
+    // The tournament package books Dink & Dash nights only; the ordinary
+    // drop-in books any night. The form shows the same rule; this enforces it.
+    const pkg = { kind: priceOption.kind, dink_and_dash: Boolean(priceOption.dink_and_dash) };
+    if (!dateRows.every((d) => packageCoversNight(pkg, { dinkAndDash: Boolean(d.dink_and_dash) })))
+      return { ok: false, error: NOT_A_DINK_AND_DASH_NIGHT };
 
     // A Dink & Dash voucher buys a tournament entry, not a night of open play.
     // Checked here rather than in describeCodeError because it needs the dates.

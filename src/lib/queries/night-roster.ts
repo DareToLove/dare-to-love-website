@@ -171,7 +171,7 @@ export async function dropInPriceCents(sessionId: string): Promise<number | null
   const row = await one<{ amount_cents: number }>(
     `SELECT amountCents AS amount_cents
        FROM dtl_price_options
-      WHERE sessionId = ? AND kind = 'dropin'
+      WHERE sessionId = ? AND kind = 'dropin' AND dinkAndDash = 0
       ORDER BY amountCents
       LIMIT 1`,
     [sessionId]

@@ -40,6 +40,7 @@ import { discountCents } from "@/lib/promo-code";
 import { BookingSummary, type CourtInfo } from "./BookingSummary";
 import { inputCls, labelCls, sectionCls, textareaCls } from "./form-styles";
 import { DateCalendar } from "./DateCalendar";
+import { CODE_PACKAGE_MISMATCH, codeFitsPackage, packageCoversNight } from "@/lib/dink-and-dash";
 import {
   checkDropinCode,
   checkPromoCode,
@@ -75,12 +76,20 @@ export interface PriceChoice {
   window_end: string | null;
   sale_start: string | null;
   sale_end: string | null;
+  /** The Dink & Dash package: books Dink & Dash nights only (src/lib/dink-and-dash.ts). */
+  dink_and_dash?: boolean;
+  /** Regular price, shown struck through when above amount_cents. Display only (0062). */
+  regular_cents?: number | null;
   /**
    * What buying this package also earns, when a campaign is running on it -
    * "Comes with 5 codes to give away". Worked out on the server from the live
    * promotion, because whether a campaign is on is not the browser's to decide.
    */
   offer?: string | null;
+}
+
+function packageOf(p: PriceChoice): { kind: string; dink_and_dash: boolean } {
+  return { kind: p.kind, dink_and_dash: Boolean(p.dink_and_dash) };
 }
 
 export interface DateTile {
@@ -342,6 +351,7 @@ export function RegistrationForm({
   const [appliedCode, setAppliedCode] = useState<{
     code: string;
     freeNights: number;
+    kind: string;
   } | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [codePending, startCodeTransition] = useTransition();
@@ -574,6 +584,13 @@ export function RegistrationForm({
 
   const price = prices.find((p) => p.id === priceId);
   const isDropin = price?.kind === "dropin";
+  // The nights the chosen package can book: the tournament shows only Dink &
+  // Dash nights; the ordinary drop-in shows them all. The same rule
+  // insertRegistration enforces.
+  const packageDates = useMemo(
+    () => (price && isDropin ? dates.filter((d) => packageCoversNight(packageOf(price), d)) : dates),
+    [price, isDropin, dates],
+  );
   const freeNights = isDropin && appliedCode ? appliedCode.freeNights : 0;
 
   const total = useMemo(() => {
@@ -635,7 +652,13 @@ export function RegistrationForm({
         setCodeError(res.error);
         return;
       }
-      setAppliedCode({ code: res.code, freeNights: res.freeNights });
+      // The tournament takes Dink & Dash vouchers only - checked again at submit.
+      if (price && !codeFitsPackage(res.kind, packageOf(price))) {
+        setAppliedCode(null);
+        setCodeError(CODE_PACKAGE_MISMATCH);
+        return;
+      }
+      setAppliedCode({ code: res.code, freeNights: res.freeNights, kind: res.kind });
       setCodeInput(res.code);
     });
   }
@@ -664,11 +687,21 @@ export function RegistrationForm({
 
   function choosePackage(id: string) {
     setPriceId(id);
+    const next = prices.find((p) => p.id === id);
     // A code is worth drop-in nights and nothing else, so it doesn't follow the
-    // player over to a season package.
-    if (prices.find((p) => p.id === id)?.kind !== "dropin") {
+    // player over to a season package - nor an ordinary code over to the
+    // tournament, which takes Dink & Dash vouchers only.
+    if (next?.kind !== "dropin" || (appliedCode && !codeFitsPackage(appliedCode.kind, packageOf(next)))) {
       setAppliedCode(null);
       setCodeError(null);
+    }
+    // Nights the new package cannot book drop out of the basket, so switching
+    // to the tournament never carries an open-play night over.
+    if (next?.kind === "dropin") {
+      const allowed = new Set(
+        dates.filter((d) => packageCoversNight(packageOf(next), d)).map((d) => d.id),
+      );
+      setSelectedDates((cur) => cur.filter((d) => allowed.has(d)));
     }
   }
 
@@ -944,6 +977,15 @@ export function RegistrationForm({
                   )}
                 </span>
                 <strong className="shrink-0 text-right text-xl">
+                  {/* "Reg $25, on for $15": the regular price struck through.
+                      Only ever shown above the real price, which is charged. */}
+                  {p.regular_cents != null && p.regular_cents > p.amount_cents && (
+                    <span className="block text-base font-normal text-ink/60">
+                      <span className="sr-only">Regular price </span>
+                      <s>{formatMoney(p.regular_cents)}</s>
+                      <span className="sr-only">, now</span>
+                    </span>
+                  )}
                   {formatMoney(p.amount_cents)}
                   {p.kind === "dropin" ? `/${unit}` : ""}
                   {p.amount_cents > 0 && (
@@ -958,8 +1000,12 @@ export function RegistrationForm({
             <>
               <div className="mt-6">
                 <p className={labelCls}>Pick your {unit}(s):</p>
+                {/* Keyed by package: the calendar opens on the first month with a
+                    night to book, and the tournament's first night may be months
+                    after the drop-in's. */}
                 <DateCalendar
-                  dates={dates}
+                  key={priceId}
+                  dates={packageDates}
                   selectedIds={selectedDates}
                   onToggle={toggleDate}
                   timeLabel={court.timeLabel}

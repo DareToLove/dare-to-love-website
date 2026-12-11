@@ -64,6 +64,8 @@ export interface PriceOption {
   window_end: string | null;
   sale_start: string | null;
   sale_end: string | null;
+  /** The Dink & Dash package: a drop-in that books Dink & Dash nights only (0061). */
+  dink_and_dash?: boolean;
 }
 
 export interface SessionDate {

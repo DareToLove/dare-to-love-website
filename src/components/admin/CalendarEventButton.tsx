@@ -4,6 +4,7 @@ import { Fragment, useRef, useState, useTransition } from "react";
 import type { ProgramChip } from "@/lib/programs";
 import {
   getDateAttendees,
+  setDinkAndDashNight,
   setSessionDateFullness,
   setSessionDateStatus,
   updateSessionDateTime,
@@ -35,6 +36,8 @@ export interface CalendarEvent {
   cancelledAt: string | null;
   /** Which sport this is - the club runs two out of the same schools. */
   program: ProgramChip;
+  /** A Dink & Dash mini-tournament night rather than open play. */
+  dinkAndDash: boolean;
   /** People expected, and the seats there are. */
   registered: number;
   capacity: number;
@@ -89,6 +92,9 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
           {event.timeLabel}
           {event.moved && !cancelled && <span title="Moved for this date only"> ·moved</span>}
         </span>
+        {event.dinkAndDash && !cancelled && (
+          <span className="block font-bold" title="Dink & Dash tournament night">★ Dink &amp; Dash</span>
+        )}
         {!cancelled && (
           <span className="block font-bold" title="Registered / capacity">
             {event.registered}/{event.capacity}
@@ -115,6 +121,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                 {attendees?.dateLabel ?? event.playDate} · {event.timeLabel}
                 {cancelled && <strong className="text-brand"> · cancelled</strong>}
                 {full && <strong className="text-brand"> · full</strong>}
+                {event.dinkAndDash && <strong> · Dink &amp; Dash night</strong>}
               </p>
               {cancelled && event.cancelReason && (
                 <p className="text-lg">
@@ -272,6 +279,30 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                 <input type="hidden" name="full" value={full ? "0" : "1"} />
                 <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
                   {full ? "Reopen this night" : "Mark this night full"}
+                </button>
+              </form>
+            </>
+          )}
+
+          {/* Dink & Dash on or off for this one night - staff add and drop
+              tournament nights themselves (Marie, 2026-12-11). Players already
+              booked keep what they booked; the form changes from here on. */}
+          {!cancelled && (
+            <>
+              <h3 className="font-bold text-xl mt-6">
+                {event.dinkAndDash ? "Dink & Dash tournament" : "Make it a Dink & Dash night"}
+              </h3>
+              <p className="text-base text-ink/70">
+                {event.dinkAndDash
+                  ? "This night is a Dink & Dash tournament. Turning it back to open play removes the tournament choice for this night; Drop-in still sells it. Bookings already made are unchanged."
+                  : "Marks this night as a Dink & Dash tournament. Pickleball players can then register for the tournament on this night at the club-wide price; Drop-in stays on sale too. Bookings already made are unchanged."}
+              </p>
+              <form action={setDinkAndDashNight} onSubmit={close} className="mt-2">
+                <input type="hidden" name="sessionId" value={event.sessionId} />
+                <input type="hidden" name="playDate" value={event.playDate} />
+                <input type="hidden" name="on" value={event.dinkAndDash ? "0" : "1"} />
+                <button className="min-h-12 px-5 border-2 border-ink font-bold text-lg hover:bg-court">
+                  {event.dinkAndDash ? "Back to open play" : "Make it Dink & Dash"}
                 </button>
               </form>
             </>

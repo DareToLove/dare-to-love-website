@@ -1,3 +1,5 @@
+import { packageCoversNight } from "@/lib/dink-and-dash";
+import { ensureDinkAndDashPackage } from "@/lib/queries/dink-and-dash";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -201,14 +203,35 @@ export default async function RegisterPage({
     };
   });
 
+  // The tournament package is automatic: a pickleball court with a Dink & Dash
+  // night coming up gets one, at the club-wide price, the first time this page
+  // is opened. Staff only mark the nights (src/lib/queries/dink-and-dash.ts).
+  const hasDinkAndDashNight = dates.some((d) => d.dink_and_dash && d.status !== "cancelled");
+  if (hasDinkAndDashNight && session.program_slug === "pickleball") {
+    // Fails open: a hiccup here costs the tournament choice for one page view,
+    // never the court's whole registration page. The next visit tries again.
+    try {
+      await ensureDinkAndDashPackage(sessionId);
+    } catch (e) {
+      console.error("ensureDinkAndDashPackage failed", sessionId, e);
+    }
+  }
+
   const priceRows = await q<PriceChoice>(
     `SELECT CAST(id AS CHAR) AS id, kind, label, amountCents AS amount_cents,
             windowStart AS window_start, windowEnd AS window_end,
-            saleStart AS sale_start, saleEnd AS sale_end
+            saleStart AS sale_start, saleEnd AS sale_end, dinkAndDash AS dink_and_dash,
+            regularCents AS regular_cents
        FROM dtl_price_options WHERE sessionId = ?`,
     [sessionId]
   );
-  const onSale = priceRows.filter((p) => isPriceOptionOnSale(p, today));
+  const onSale = priceRows
+    .filter((p) => isPriceOptionOnSale(p, today))
+    // MySQL hands TINYINT(1) back as 0/1.
+    .map((p) => ({ ...p, dink_and_dash: Boolean(p.dink_and_dash) }))
+    // A court whose tournament nights were all turned off keeps its package
+    // row, but there is nothing to book with it, so the choice disappears.
+    .filter((p) => !p.dink_and_dash || hasDinkAndDashNight);
 
   // What the club is giving away today. Read once for the page: the notice
   // above the form lists them all, and each package carries the line for its
@@ -228,7 +251,13 @@ export default async function RegisterPage({
     session.program_slug === "pickleball" ? await rentalNightsByPrice(sessionId, prices, today) : {};
   // Stable order: season, sessions, dropin
   const kindOrder = { season: 0, session: 1, dropin: 2 } as const;
-  prices.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.amount_cents - b.amount_cents);
+  // The tournament sits after the ordinary drop-in: season, drop-in, Dink & Dash.
+  prices.sort(
+    (a, b) =>
+      kindOrder[a.kind] - kindOrder[b.kind] ||
+      Number(Boolean(a.dink_and_dash)) - Number(Boolean(b.dink_and_dash)) ||
+      a.amount_cents - b.amount_cents
+  );
 
   // Only the campaigns a player could actually act on from this page. A
   // promotion on a package this session does not sell is somebody else's offer.
@@ -324,7 +353,16 @@ export default async function RegisterPage({
   // nothing rather than putting an unbookable night in their basket, and a
   // session that sells no drop-in is left exactly as it was.
   const wantedTile = date ? dateTiles.find((t) => t.date === date) : undefined;
-  const dropinPrice = prices.find((p) => p.kind === "dropin");
+  // The first drop-in package that can book that night. Packages are sorted
+  // with the ordinary drop-in ahead of the tournament, so a Dink & Dash night
+  // opens on plain drop-in and the player picks the tournament if they want it.
+  const dropinPrice = wantedTile
+    ? prices.find(
+        (p) =>
+          p.kind === "dropin" &&
+          packageCoversNight({ kind: p.kind, dink_and_dash: Boolean(p.dink_and_dash) }, wantedTile)
+      )
+    : undefined;
   const preselectNight = Boolean(wantedTile?.available && dropinPrice);
 
   const nextAvailable = dateTiles.find((t) => t.available);

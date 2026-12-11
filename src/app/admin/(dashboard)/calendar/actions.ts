@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireRole } from "@/lib/auth";
+import { setDinkAndDashPrices } from "@/lib/queries/dink-and-dash";
 import { one, exec, q } from "@/lib/db/mysql";
 import { datesInScope } from "@/lib/session-date-status";
 import type { SessionDateStatus } from "@/lib/db/types";
@@ -286,9 +287,18 @@ export async function updatePriceOption(formData: FormData) {
   const saleStart = String(formData.get("saleStart") ?? "").trim() || null;
   const saleEnd = String(formData.get("saleEnd") ?? "").trim() || null;
   if (!Number.isFinite(amount) || amount < 0) return;
+  // Optional and display only: blank clears it. A form without the field (an
+  // older tab) leaves the stored value alone rather than wiping it.
+  const regularField = formData.get("regularDollars");
+  const regular = regularCentsFrom(regularField);
+  if (regular === "invalid") return;
   await exec(
-    `UPDATE dtl_price_options SET label = ?, amountCents = ?, saleStart = ?, saleEnd = ? WHERE id = ?`,
-    [label, amount, saleStart, saleEnd, id]
+    regularField === null
+      ? `UPDATE dtl_price_options SET label = ?, amountCents = ?, saleStart = ?, saleEnd = ? WHERE id = ?`
+      : `UPDATE dtl_price_options SET label = ?, amountCents = ?, saleStart = ?, saleEnd = ?, regularCents = ? WHERE id = ?`,
+    regularField === null
+      ? [label, amount, saleStart, saleEnd, id]
+      : [label, amount, saleStart, saleEnd, regular, id]
   );
   revalidatePath("/admin/calendar");
 }
@@ -353,4 +363,61 @@ export async function setSessionDateFullness(formData: FormData) {
     [target, ...scoped.map((d) => d.id)]
   );
   revalidatePath("/admin/calendar");
+}
+
+/** A regular price typed in dollars: cents, null for blank, or "invalid". */
+function regularCentsFrom(raw: FormDataEntryValue | null): number | null | "invalid" {
+  const text = String(raw ?? "").trim();
+  if (!text) return null;
+  const cents = Math.round(Number(text) * 100);
+  return Number.isFinite(cents) && cents >= 0 ? cents : "invalid";
+}
+
+/** Back to the same court with a message, so the panel the form sat in stays open. */
+function sessionError(sessionId: string, message: string): never {
+  redirect(`/admin/calendar?session=${encodeURIComponent(sessionId)}&error=${encodeURIComponent(message)}`);
+}
+
+/**
+ * The club-wide Dink & Dash price (2026-12-11). Every court's tournament
+ * package is created automatically at this price and follows it when it
+ * changes - see src/lib/queries/dink-and-dash.ts. Bookings already made keep
+ * what they paid.
+ */
+export async function setDinkAndDashPrice(formData: FormData) {
+  await requireRole("admin");
+  const back = String(formData.get("sessionId") ?? "");
+  const fail = (message: string): never =>
+    /^\d+$/.test(back) ? sessionError(back, message) : calendarError(message);
+  const price = Math.round(Number(formData.get("amountDollars")) * 100);
+  const regular = regularCentsFrom(formData.get("regularDollars"));
+  if (!Number.isFinite(price) || price < 0) fail("Enter the tournament price in dollars.");
+  if (regular === "invalid") fail("Enter the regular price in dollars, or leave it empty.");
+  await setDinkAndDashPrices({ priceCents: price, regularCents: regular as number | null });
+  revalidatePath("/admin/calendar");
+}
+
+/**
+ * Marks a night as a Dink & Dash night, or takes the mark off. The master
+ * schedule sets most of them, but nights move - St. Francis Xavier's December
+ * tournament landed on the 14th, which the schedule did not have.
+ *
+ * Bookings already on the night are left as they are: they were taken at the
+ * price on offer when they were made.
+ */
+export async function setDinkAndDashNight(formData: FormData) {
+  await requireRole("admin");
+  const sessionId = String(formData.get("sessionId") ?? "");
+  const playDate = String(formData.get("playDate") ?? "").trim();
+  const on = String(formData.get("on")) === "1";
+  if (!/^\d+$/.test(sessionId)) calendarError("Pick a court first.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(playDate)) sessionError(sessionId, "Pick the night's date.");
+  const res = await exec(
+    `UPDATE dtl_session_dates SET isDinkAndDash = ? WHERE sessionId = ? AND playDate = ?`,
+    [on ? 1 : 0, sessionId, playDate]
+  );
+  if (res.affectedRows === 0)
+    sessionError(sessionId, `This court does not play on ${formatDateLong(playDate)}.`);
+  revalidatePath("/admin/calendar");
+  revalidatePath(`/register/${sessionId}`);
 }
