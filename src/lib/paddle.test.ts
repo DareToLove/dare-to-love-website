@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPaddleChoice, nightsCovered, paddleNote, paddleRentalCents } from "./paddle";
+import { OFFERED_PADDLE_CHOICES, isOfferedPaddleChoice, isPaddleChoice, nightsCovered, paddleNote, paddleRentalCents } from "./paddle";
 
 const nights = [
   { id: "1", play_date: "2026-10-01", status: "available" },
@@ -39,5 +39,14 @@ describe("paddle answers", () => {
   it("says nothing on the roster for a player with their own", () => {
     expect(paddleNote("own", 0)).toBeNull();
     expect(paddleNote("rent_online", 1500)).toBe("Paddle rental paid ($15.00)");
+  });
+});
+
+describe("what the registration form offers", () => {
+  it("no longer offers paddle rental", () => {
+    expect(OFFERED_PADDLE_CHOICES.map((c) => c.id)).toEqual(["own", "buy"]);
+    expect(isOfferedPaddleChoice("rent_online")).toBe(false);
+    expect(isOfferedPaddleChoice("rent_court")).toBe(false);
+    expect(isOfferedPaddleChoice("buy")).toBe(true);
   });
 });

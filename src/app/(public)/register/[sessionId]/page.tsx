@@ -9,7 +9,6 @@ import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { HOLD_COOKIE } from "@/lib/holds";
 import { heldByDate } from "@/lib/queries/holds";
 import { todayToronto } from "@/lib/dates";
-import { rentalNightsByPrice } from "@/lib/queries/paddles";
 import { bookingUnitLabel, isPriceOptionOnSale } from "@/lib/pricing";
 import { formatTime } from "@/lib/queries/locations";
 import { publicSkillBand } from "@/lib/skill-band";
@@ -247,8 +246,6 @@ export default async function RegisterPage({
       ...p,
       offer: offerByKind.get(p.kind) ?? null,
     }));
-  const rentalNights =
-    session.program_slug === "pickleball" ? await rentalNightsByPrice(sessionId, prices, today) : {};
   // Stable order: season, sessions, dropin
   const kindOrder = { season: 0, session: 1, dropin: 2 } as const;
   // The tournament sits after the ordinary drop-in: season, drop-in, Dink & Dash.
@@ -489,7 +486,6 @@ export default async function RegisterPage({
             savedDefaults={savedDefaults}
             paddleQuestion={session.program_slug === "pickleball"}
             parentContact={asksParentContact(session.program_slug)}
-            rentalNightsByPrice={rentalNights}
             whosPlaying={
               /* Under "Your booking", where somebody deciding whether to come
                  is already looking. A guest gets the same panel saying what is

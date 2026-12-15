@@ -50,7 +50,7 @@ import {
 } from "@/app/(public)/register/[sessionId]/actions";
 import { SeatHoldBanner } from "./SeatHoldBanner";
 import { computeAmountCents } from "@/lib/pricing";
-import { PADDLE_CHOICES, paddleRentalCents, type PaddleChoice } from "@/lib/paddle";
+import { OFFERED_PADDLE_CHOICES, type PaddleChoice } from "@/lib/paddle";
 import type {
   RegistrationField,
   RegistrationProblem,
@@ -216,7 +216,6 @@ export function RegistrationForm({
   whosPlaying = null,
   paddleQuestion = false,
   parentContact = false,
-  rentalNightsByPrice = {},
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -277,8 +276,6 @@ export function RegistrationForm({
    * and ticks the box. See asksParentContact() in src/lib/programs.ts.
    */
   parentContact?: boolean;
-  /** Nights a season or session package would rent a paddle for, by price id. */
-  rentalNightsByPrice?: Record<string, number>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -614,11 +611,7 @@ export function RegistrationForm({
       total,
     );
   }, [appliedPromo, total]);
-  // Rental rides on top of what the codes leave, exactly as insertRegistration
-  // adds it - codes buy nights of play, not equipment.
-  const rentalNights = isDropin ? selectedDates.length : (rentalNightsByPrice[priceId] ?? 0);
-  const rentalCents = paddleQuestion ? paddleRentalCents(paddle, rentalNights) : 0;
-  const payable = total - promoDiscount + rentalCents;
+  const payable = total - promoDiscount;
 
   const selection = {
     packageLabel: price?.label ?? null,
@@ -1379,9 +1372,9 @@ export function RegistrationForm({
 
         {paddleQuestion && (
           <fieldset className={sectionCls}>
-            <legend className={labelCls}>Do you need a paddle?</legend>
+            <legend className={labelCls}>Your paddle</legend>
             <div className="mt-2 space-y-2">
-              {PADDLE_CHOICES.map((c) => (
+              {OFFERED_PADDLE_CHOICES.map((c) => (
                 <label key={c.id} className="flex min-h-12 items-center gap-3 text-lg">
                   <input
                     type="radio"
@@ -1395,13 +1388,6 @@ export function RegistrationForm({
                 </label>
               ))}
             </div>
-            {paddle === "rent_online" && (
-              <p className="mt-2 text-lg">
-                {rentalNights > 0
-                  ? `${formatMoney(rentalCents)} for ${rentalNights} night${rentalNights === 1 ? "" : "s"}, added to your total.`
-                  : "Pick your nights and the rental is added to your total."}
-              </p>
-            )}
             {paddle === "buy" && (
               <p className="mt-2 text-lg">The club will email you what paddles it has for sale.</p>
             )}

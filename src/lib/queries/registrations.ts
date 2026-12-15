@@ -31,8 +31,8 @@ import { sanctionsForEmail } from "@/lib/queries/sanctions";
 import { registrationBlock } from "@/lib/sanctions";
 import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate, releaseHold } from "@/lib/queries/holds";
-import { isPickleballSession, paddleForRegistration, rentalNightsFor } from "@/lib/queries/paddles";
-import { isPaddleChoice, paddleNote, paddleRentalCents, type PaddleChoice } from "@/lib/paddle";
+import { isPickleballSession, paddleForRegistration } from "@/lib/queries/paddles";
+import { isOfferedPaddleChoice, paddleNote, type PaddleChoice } from "@/lib/paddle";
 import { CODE_PACKAGE_MISMATCH, NOT_A_DINK_AND_DASH_NIGHT, codeFitsPackage, packageCoversNight } from "@/lib/dink-and-dash";
 import type {
   DropinCode,
@@ -295,19 +295,14 @@ export async function insertRegistration(
     amountCents -= promoDiscount;
   }
 
-  // Paddle rental rides on top of whatever the codes left, and codes never
-  // discount it: a code is worth nights of play, not equipment. Pickleball
-  // only - a basketball or camp form never asks, and a crafted answer there is
-  // ignored rather than charged.
+  // The paddle answer. Pickleball only - a basketball or camp form never asks,
+  // and a crafted answer there is ignored. Rental is no longer offered
+  // (2026-12-14), so a rent answer is treated as "own" rather than charged or
+  // promised; nothing a new booking can say adds to its total.
   const paddle: PaddleChoice =
-    isPaddleChoice(input.paddle) && (await isPickleballSession(input.sessionId)) ? input.paddle : "own";
-  let paddleNights = 0;
-  let rentalCents = 0;
-  if (paddle === "rent_online") {
-    paddleNights = await rentalNightsFor(input.sessionId, priceOption, input.selectedDateIds, today);
-    rentalCents = paddleRentalCents(paddle, paddleNights);
-    amountCents += rentalCents;
-  }
+    isOfferedPaddleChoice(input.paddle) && (await isPickleballSession(input.sessionId)) ? input.paddle : "own";
+  const paddleNights = 0;
+  const rentalCents = 0;
 
   // Capacity check on the dates this registration would occupy.
   const session = await one<{ capacity: number | null; default_capacity: number }>(

@@ -23,6 +23,20 @@ export function isPaddleChoice(value: unknown): value is PaddleChoice {
   return PADDLE_CHOICES.some((c) => c.id === value);
 }
 
+/**
+ * The answers the registration form offers today. Paddle rental was taken off
+ * the form (2026-12-14); the two rent ids stay valid above so bookings that
+ * already rented still read correctly on rosters and in emails.
+ */
+export const OFFERED_PADDLE_CHOICES = PADDLE_CHOICES.filter(
+  (c) => c.id === "own" || c.id === "buy"
+);
+
+/** True only for an answer a new booking may still give. */
+export function isOfferedPaddleChoice(value: unknown): value is PaddleChoice {
+  return OFFERED_PADDLE_CHOICES.some((c) => c.id === value);
+}
+
 /** How the roster and emails name the answer. Null for "own", which needs no action. */
 export function paddleNote(choice: PaddleChoice, rentalCents: number): string | null {
   if (choice === "rent_online") return `Paddle rental paid (${formatCents(rentalCents)})`;
