@@ -60,6 +60,7 @@ export default async function RegistrationsPage({
                     -- The program in front, so a pickleball drop-in and a
                     -- basketball one read differently (Mary, 2026-10-16).
                     CONCAT(p.name, ' · ', po.label) AS package_label,
+                    po.kind AS price_kind,
                     pc.code AS promo_code,
                     -- The drop-in code, and the court it was made for when it
                     -- was made for one, so staff can spot a code used at the
@@ -151,6 +152,7 @@ export default async function RegistrationsPage({
     etransfer_ref: string | null;
     promo_code: string | null;
     dropin_code: string | null;
+    price_kind: string;
     created_at: string;
     deleted_at: string | null;
     refunded_at: string | null;
@@ -427,6 +429,7 @@ export default async function RegistrationsPage({
                   <RowActions registrationId={r.id} status={r.status}
                     paymentMethod={r.payment_method}
                     amountCents={r.amount_cents} deleted={Boolean(r.deleted_at)} refunded={Boolean(r.refunded_at)}
+                    canTakeDropinCode={r.price_kind === "dropin" && !r.dropin_code}
                     waiverOnFile={Boolean(r.waiver_accepted_at)}
                     name={`${r.first_name} ${r.last_name}`} />
                 </td>

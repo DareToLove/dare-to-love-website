@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole, requestActor } from "@/lib/auth";
 import { recordSecurityEvent } from "@/lib/queries/security-events";
-import { exec, one } from "@/lib/db/mysql";
+import { exec, one, q } from "@/lib/db/mysql";
 import { publicSiteOrigin } from "@/lib/site-url";
 import { sendEmailWithStatus } from "@/lib/email/send";
 import { consentRequestHtml } from "@/lib/email/templates";
@@ -26,10 +26,20 @@ import {
   resolvePromoCode,
 } from "@/lib/queries/promo-codes";
 import { discountCents } from "@/lib/promo-code";
+import {
+  getRedemptionForRegistration,
+  recordRedemption,
+  releaseCodeUse,
+  reserveCodeUse,
+  resolveDropinCode,
+} from "@/lib/queries/dropin-codes";
+import { ordinaryDropinCents } from "@/lib/queries/dink-and-dash";
+import { codeNightValueCents } from "@/lib/dink-and-dash";
+import { dropinCodeDiscountCents } from "@/lib/pricing";
 import { isValidDob } from "@/lib/dob";
 import { todayToronto } from "@/lib/dates";
 import { adjustRegistration, type RegistrationAdjustment } from "@/lib/queries/registration-adjustments";
-import type { AgeBracket } from "@/lib/db/types";
+import type { AgeBracket, PriceKind } from "@/lib/db/types";
 
 export async function markPaid(formData: FormData) {
   await requireRole("admin");
@@ -269,6 +279,89 @@ export async function applyPromoToRegistration(formData: FormData) {
   );
   await recordPromoRedemption(resolved.promo.id, id, discount);
   if (reg.amount_cents - discount === 0) await markRegistrationPaid(id);
+
+  revalidatePath("/admin/registrations");
+  redirect(
+    `/admin/registrations?promo=ok&name=${encodeURIComponent(`${reg.first_name} ${reg.last_name}`)}`
+  );
+}
+
+/**
+ * Applies a drop-in code to a drop-in booking made without one - the twin of
+ * applyPromoToRegistration, for the player who had a birthday or free-night
+ * code and registered without typing it in (client, 2026-12-16).
+ *
+ * Every rule the public form applies is applied here too: the code's own
+ * checks (expiry, uses, who it was issued to, new players, which court), a
+ * Dink & Dash voucher only on Dink & Dash nights, and an ordinary code worth
+ * one ordinary drop-in night on the tournament. The use is reserved before the
+ * amount changes, and a code that covers the rest marks the booking paid.
+ */
+export async function applyDropinCodeToRegistration(formData: FormData) {
+  await requireRole("admin");
+  const id = String(formData.get("registrationId"));
+  const raw = String(formData.get("dropinCode") ?? "");
+  const fail = (why: string) =>
+    redirect(`/admin/registrations?promo=${encodeURIComponent(why)}`);
+
+  const reg = await getRegistrationById(id);
+  if (!reg || reg.status !== "pending_payment") return fail("Only a pending booking can take a code.");
+  if (await getRedemptionForRegistration(id)) return fail("This booking already has a drop-in code.");
+
+  const po = await one<{ kind: PriceKind; amount_cents: number; dink_and_dash: number }>(
+    `SELECT kind, amountCents AS amount_cents, dinkAndDash AS dink_and_dash
+       FROM dtl_price_options WHERE id = ?`,
+    [reg.price_option_id]
+  );
+  if (!po || po.kind !== "dropin") return fail("Drop-in codes only work on drop-in bookings.");
+  const nights = await q<{ dink_and_dash: number }>(
+    `SELECT d.isDinkAndDash AS dink_and_dash
+       FROM dtl_registration_dates rd
+       JOIN dtl_session_dates d ON d.id = rd.sessionDateId
+      WHERE rd.registrationId = ?`,
+    [id]
+  );
+  if (nights.length === 0) return fail("This booking has no nights for a code to cover.");
+
+  const resolved = await resolveDropinCode(
+    raw,
+    todayToronto(),
+    reg.email,
+    { firstName: reg.first_name, lastName: reg.last_name },
+    reg.session_id
+  );
+  if (!resolved.ok) return fail(resolved.error);
+  const code = resolved.code;
+  if (code.kind === "dink_and_dash" && !nights.every((n) => n.dink_and_dash))
+    return fail("That voucher is for a Dink & Dash night, and this booking is not one.");
+
+  const dinkAndDash = Boolean(po.dink_and_dash);
+  const value = codeNightValueCents(
+    code.kind,
+    { kind: po.kind, dink_and_dash: dinkAndDash },
+    dinkAndDash ? await ordinaryDropinCents(reg.session_id) : null
+  );
+  const off = dropinCodeDiscountCents(
+    { kind: po.kind, amount_cents: Number(po.amount_cents) },
+    nights.length,
+    code.free_nights,
+    value,
+    reg.amount_cents
+  );
+  if (off <= 0) return fail("That code takes nothing off this booking.");
+  if (!(await reserveCodeUse(code.id))) return fail("That code has been fully used.");
+
+  const res = await exec(
+    `UPDATE dtl_registrations SET amountCents = amountCents - ?
+      WHERE id = ? AND status = 'pending_payment' AND amountCents >= ?`,
+    [off, id, off]
+  );
+  if (res.affectedRows === 0) {
+    await releaseCodeUse(code.id);
+    return fail("That booking changed while the code was being applied. Please try again.");
+  }
+  await recordRedemption(code.id, id, code.free_nights);
+  if (reg.amount_cents - off === 0) await markRegistrationPaid(id);
 
   revalidatePath("/admin/registrations");
   redirect(

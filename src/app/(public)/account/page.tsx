@@ -14,6 +14,7 @@ import { Button } from "@/components/Button";
 import { inputCls, labelCls } from "@/components/form-styles";
 import { CopyButton } from "@/components/CopyButton";
 import { Icon } from "@/components/Icon";
+import { InfoTip } from "@/components/InfoTip";
 import { signOut } from "@/lib/auth-actions";
 import { setPlayerPassword, setRosterVisibility } from "./actions";
 import { isHiddenFromRosters } from "@/lib/queries/session-attendees";
@@ -247,6 +248,11 @@ export default async function AccountPage({
             <p className="eyebrow text-sm text-sun">Player account</p>
             <h1 className="mt-2 font-display text-3xl uppercase sm:text-4xl">My court calendar</h1>
             <p className="mt-2 break-words text-lg text-white/75">{email}</p>
+            <p className="mt-4 max-w-2xl text-lg text-white/90">
+              Welcome! This is your home for everything you have booked with the club: the
+              nights you are playing, what you have paid, and the details we keep for you.
+              Tap any <span aria-hidden="true" className="font-bold">?</span> for a quick explanation.
+            </p>
           </div>
           <form action={signOut}>
             <Button type="submit" variant="ghost">
@@ -255,8 +261,14 @@ export default async function AccountPage({
           </form>
         </div>
         <dl className="grid border-t-2 border-white/25 sm:grid-cols-3">
-          <div className="border-b border-white/20 px-6 py-4 sm:border-b-0 sm:border-r sm:px-8">
-            <dt className="eyebrow text-xs text-white/60">Next night</dt>
+          <div className="relative border-b border-white/20 px-6 py-4 sm:border-b-0 sm:border-r sm:px-8">
+            <dt className="eyebrow text-xs text-white/60">
+              Next night
+              <InfoTip label="Next night" side="above">
+                The next date anyone booked on this email is playing. Choose it on the calendar
+                below to say whether you are coming or to send a substitute.
+              </InfoTip>
+            </dt>
             <dd className="mt-1 text-lg font-bold">
               {upcomingNights[0] ? formatDateLong(upcomingNights[0].play_date) : "Nothing scheduled"}
             </dd>
@@ -264,13 +276,25 @@ export default async function AccountPage({
               <dd className="text-base text-white/65">{upcomingNights[0].location}</dd>
             )}
           </div>
-          <div className="border-b border-white/20 px-6 py-4 sm:border-b-0 sm:border-r sm:px-8">
-            <dt className="eyebrow text-xs text-white/60">Upcoming</dt>
+          <div className="relative border-b border-white/20 px-6 py-4 sm:border-b-0 sm:border-r sm:px-8">
+            <dt className="eyebrow text-xs text-white/60">
+              Upcoming
+              <InfoTip label="Upcoming nights" side="above">
+                How many nights from today on are booked on this email, counting family members
+                you booked for.
+              </InfoTip>
+            </dt>
             <dd className="mt-1 text-2xl font-bold">{upcomingNights.length}</dd>
             <dd className="text-base text-white/65">booked {upcomingNights.length === 1 ? "night" : "nights"}</dd>
           </div>
-          <div className="px-6 py-4 sm:px-8">
-            <dt className="eyebrow text-xs text-white/60">Bookings</dt>
+          <div className="relative px-6 py-4 sm:px-8">
+            <dt className="eyebrow text-xs text-white/60">
+              Bookings
+              <InfoTip label="Bookings" side="above">
+                Every registration made with this email address, past and present, listed under
+                Bookings &amp; payments below.
+              </InfoTip>
+            </dt>
             <dd className="mt-1 text-2xl font-bold">{bookings.length}</dd>
             <dd className="text-base text-white/65">on this email address</dd>
           </div>
@@ -368,12 +392,18 @@ export default async function AccountPage({
         }`}
       >
         <section className="overflow-hidden rounded-2xl border-2 border-ink bg-white">
-          <div className="flex items-start gap-3 border-b-2 border-ink bg-court p-5 sm:p-6">
+          <div className="relative flex items-start gap-3 border-b-2 border-ink bg-court p-5 sm:p-6">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-ink text-white">
               <Icon name="check" className="h-6 w-6" />
             </span>
             <div>
-              <h2 className="font-display text-2xl uppercase">Bookings &amp; payments</h2>
+              <h2 className="font-display text-2xl uppercase">
+                Bookings &amp; payments
+                <InfoTip label="Bookings and payments">
+                  &ldquo;Paid&rdquo; means you are all set. If a booking is waiting for an
+                  e-transfer, send it with the reference shown so the club can match your payment.
+                </InfoTip>
+              </h2>
               <p className="mt-1 text-lg text-ink/70">Everything booked on this email address.</p>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
-import { exec, withTransaction } from "@/lib/db/mysql";
+import { exec, one, withTransaction } from "@/lib/db/mysql";
 import { getSetting, setSetting } from "@/lib/queries/lessons";
 import { DINK_AND_DASH_LABEL } from "@/lib/dink-and-dash";
 
@@ -93,4 +93,20 @@ export async function ensureDinkAndDashPackage(sessionId: string): Promise<void>
       [sessionId, DINK_AND_DASH_LABEL, prices.priceCents, prices.regularCents]
     );
   });
+}
+
+/**
+ * What the court's ordinary drop-in night costs, or null when it sells none.
+ * An ordinary drop-in code spent on the tournament is worth this much a night
+ * (codeNightValueCents in src/lib/dink-and-dash.ts). The cheapest ordinary
+ * drop-in if a court somehow has two, so a code is never worth more than the
+ * night it was meant for.
+ */
+export async function ordinaryDropinCents(sessionId: string): Promise<number | null> {
+  const row = await one<{ cents: number | null }>(
+    `SELECT MIN(amountCents) AS cents FROM dtl_price_options
+      WHERE sessionId = ? AND kind = 'dropin' AND dinkAndDash = 0`,
+    [sessionId]
+  );
+  return row?.cents == null ? null : Number(row.cents);
 }

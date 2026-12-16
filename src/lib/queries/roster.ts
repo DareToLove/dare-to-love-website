@@ -47,6 +47,8 @@ export interface RosterPlayer {
    * booking covers this date at all (see the filter below).
    */
   purchase: PriceKind;
+  /** Set when the seat is a Dink & Dash tournament entry (a drop-in package). */
+  dinkAndDash: boolean;
   /** "Paddle rental paid ($15.00)" and the like, or null when they bring their own. */
   paddle: string | null;
 }
@@ -114,6 +116,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
     emergency_phone: string | null;
     emergency_relationship: string | null;
     kind: string;
+    dink_and_dash: number;
     window_start: string | null;
     window_end: string | null;
     date_ids: string | null;
@@ -128,7 +131,8 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
             pd.emergencyName AS emergency_name, pd.emergencyPhone AS emergency_phone,
             pd.emergencyRelationship AS emergency_relationship,
             pd.allergies, ANY_VALUE(pd.medicalNotes) AS medical_notes,
-            po.kind, po.windowStart AS window_start, po.windowEnd AS window_end,
+            po.kind, po.dinkAndDash AS dink_and_dash,
+            po.windowStart AS window_start, po.windowEnd AS window_end,
             GROUP_CONCAT(rd.sessionDateId) AS date_ids,
             pp.choice AS paddle_choice, pp.rentalCents AS paddle_rental_cents
        FROM dtl_registrations r
@@ -144,7 +148,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
       -- medicalNotes is the exception: it is TEXT, and grouping on it would make
       -- every roster read sort a blob. There is at most one pd row per
       -- registration, so ANY_VALUE is the whole value, not an arbitrary one.
-      GROUP BY r.id, po.kind, po.windowStart, po.windowEnd,
+      GROUP BY r.id, po.kind, po.dinkAndDash, po.windowStart, po.windowEnd,
                pd.emergencyName, pd.emergencyPhone, pd.emergencyRelationship,
                pd.allergies, pp.choice, pp.rentalCents`,
     [date.session_id]
@@ -191,6 +195,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
           subFor: bought,
           // The seat's package, not the sub's: the sub bought nothing.
           purchase: r.kind as PriceKind,
+          dinkAndDash: Boolean(r.dink_and_dash),
           paddle,
         };
       }
@@ -212,6 +217,7 @@ async function playersOn(date: DateRow): Promise<RosterPlayer[]> {
         medicalNotes: r.medical_notes,
         subFor: null,
         purchase: r.kind as PriceKind,
+        dinkAndDash: Boolean(r.dink_and_dash),
         paddle,
       };
     })

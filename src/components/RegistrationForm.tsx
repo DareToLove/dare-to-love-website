@@ -40,7 +40,7 @@ import { discountCents } from "@/lib/promo-code";
 import { BookingSummary, type CourtInfo } from "./BookingSummary";
 import { inputCls, labelCls, sectionCls, textareaCls } from "./form-styles";
 import { DateCalendar } from "./DateCalendar";
-import { CODE_PACKAGE_MISMATCH, codeFitsPackage, packageCoversNight } from "@/lib/dink-and-dash";
+import { codeNightValueCents, packageCoversNight } from "@/lib/dink-and-dash";
 import {
   checkDropinCode,
   checkPromoCode,
@@ -50,7 +50,6 @@ import {
 } from "@/app/(public)/register/[sessionId]/actions";
 import { SeatHoldBanner } from "./SeatHoldBanner";
 import { computeAmountCents } from "@/lib/pricing";
-import { OFFERED_PADDLE_CHOICES, type PaddleChoice } from "@/lib/paddle";
 import type {
   RegistrationField,
   RegistrationProblem,
@@ -214,8 +213,8 @@ export function RegistrationForm({
   initialPriceId,
   gateToken = null,
   whosPlaying = null,
-  paddleQuestion = false,
   parentContact = false,
+  ordinaryDropinCents = null,
 }: {
   sessionId: string;
   prices: PriceChoice[];
@@ -269,13 +268,13 @@ export function RegistrationForm({
    * into the browser for a guest to read out of the payload.
    */
   whosPlaying?: React.ReactNode;
-  /** Pickleball asks whether they need a paddle; other sports do not. */
-  paddleQuestion?: boolean;
   /**
    * A youth court: the email and phone are a parent's unless the player is 17+
    * and ticks the box. See asksParentContact() in src/lib/programs.ts.
    */
   parentContact?: boolean;
+  /** The court's ordinary drop-in price: what an ordinary code is worth on the tournament. */
+  ordinaryDropinCents?: number | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -331,7 +330,6 @@ export function RegistrationForm({
   const [allergies, setAllergies] = useState("");
   const [medicalNotes, setMedicalNotes] = useState("");
   const [heardAbout, setHeardAbout] = useState("");
-  const [paddle, setPaddle] = useState<PaddleChoice>("own");
   const [waiver, setWaiver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
@@ -589,14 +587,23 @@ export function RegistrationForm({
     [price, isDropin, dates],
   );
   const freeNights = isDropin && appliedCode ? appliedCode.freeNights : 0;
+  // An ordinary code on the tournament is worth one ordinary night, not the
+  // whole tournament fee - the same rule insertRegistration charges by.
+  const freeNightValue =
+    price && appliedCode ? codeNightValueCents(appliedCode.kind, packageOf(price), ordinaryDropinCents) : null;
 
   const total = useMemo(() => {
     if (!price) return 0;
     if (price.kind !== "dropin") return price.amount_cents;
     return selectedDates.length
-      ? computeAmountCents(price, selectedDates.length, freeNights)
+      ? computeAmountCents(price, selectedDates.length, freeNights, freeNightValue)
       : 0;
-  }, [price, selectedDates, freeNights]);
+  }, [price, selectedDates, freeNights, freeNightValue]);
+  // What the code takes off in dollars, shown when it is not whole nights.
+  const codeOffCents =
+    isDropin && price && freeNightValue !== null && selectedDates.length
+      ? price.amount_cents * selectedDates.length - total
+      : null;
 
   // Recomputed from the code's own terms against the current total, exactly as
   // insertRegistration will at submit. Capping the preview's figure instead
@@ -623,7 +630,7 @@ export function RegistrationForm({
           .map((d) => ({ date: d.date }))
       : [],
     totalCents: payable,
-    appliedCode: isDropin ? appliedCode : null,
+    appliedCode: isDropin && appliedCode ? { ...appliedCode, offCents: codeOffCents } : null,
     appliedPromo: appliedPromo
       ? { label: appliedPromo.label, discountCents: promoDiscount }
       : null,
@@ -643,12 +650,6 @@ export function RegistrationForm({
       if (!res.ok) {
         setAppliedCode(null);
         setCodeError(res.error);
-        return;
-      }
-      // The tournament takes Dink & Dash vouchers only - checked again at submit.
-      if (price && !codeFitsPackage(res.kind, packageOf(price))) {
-        setAppliedCode(null);
-        setCodeError(CODE_PACKAGE_MISMATCH);
         return;
       }
       setAppliedCode({ code: res.code, freeNights: res.freeNights, kind: res.kind });
@@ -682,9 +683,9 @@ export function RegistrationForm({
     setPriceId(id);
     const next = prices.find((p) => p.id === id);
     // A code is worth drop-in nights and nothing else, so it doesn't follow the
-    // player over to a season package - nor an ordinary code over to the
-    // tournament, which takes Dink & Dash vouchers only.
-    if (next?.kind !== "dropin" || (appliedCode && !codeFitsPackage(appliedCode.kind, packageOf(next)))) {
+    // player over to a season package. It does follow them between the
+    // ordinary drop-in and the tournament; what it is worth is recomputed.
+    if (next?.kind !== "dropin") {
       setAppliedCode(null);
       setCodeError(null);
     }
@@ -818,7 +819,6 @@ export function RegistrationForm({
         medicalNotes: medicalNotes.trim() || null,
         dropinCode: isDropin && appliedCode ? appliedCode.code : null,
         promoCode: appliedPromo ? appliedPromo.code : null,
-        paddle: paddleQuestion ? paddle : null,
         guardianName: parentContact && !contactsSelf ? guardianName.trim() || null : null,
         contactsSelf: parentContact ? contactsSelf : null,
         gateToken,
@@ -1040,8 +1040,9 @@ export function RegistrationForm({
                     aria-live="polite"
                     className="mt-2 text-lg font-bold text-go"
                   >
-                    {appliedCode.code} applied - {appliedCode.freeNights} night
-                    {appliedCode.freeNights === 1 ? "" : "s"} free.
+                    {freeNightValue !== null
+                      ? `${appliedCode.code} applied - ${formatMoney(freeNightValue)} off ${appliedCode.freeNights === 1 ? "your Dink & Dash night" : `each of up to ${appliedCode.freeNights} Dink & Dash nights`}.`
+                      : `${appliedCode.code} applied - ${appliedCode.freeNights} night${appliedCode.freeNights === 1 ? "" : "s"} free.`}
                   </p>
                 )}
                 {codeError && (
@@ -1369,30 +1370,6 @@ export function RegistrationForm({
             </div>
           )}
         </fieldset>
-
-        {paddleQuestion && (
-          <fieldset className={sectionCls}>
-            <legend className={labelCls}>Your paddle</legend>
-            <div className="mt-2 space-y-2">
-              {OFFERED_PADDLE_CHOICES.map((c) => (
-                <label key={c.id} className="flex min-h-12 items-center gap-3 text-lg">
-                  <input
-                    type="radio"
-                    name="paddle"
-                    value={c.id}
-                    checked={paddle === c.id}
-                    onChange={() => setPaddle(c.id)}
-                    className="h-6 w-6"
-                  />
-                  {c.label}
-                </label>
-              ))}
-            </div>
-            {paddle === "buy" && (
-              <p className="mt-2 text-lg">The club will email you what paddles it has for sale.</p>
-            )}
-          </fieldset>
-        )}
 
         {/* Emergency contact */}
         {/* Everyone gives one, not only youth players: the club plays in school

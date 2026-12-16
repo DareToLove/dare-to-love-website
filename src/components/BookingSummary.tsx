@@ -22,7 +22,8 @@ export interface SummarySelection {
   dates: { date: string }[];
   totalCents: number;
   /** A redeemed drop-in code, so the discount is visible before paying. */
-  appliedCode: { code: string; freeNights: number } | null;
+  /** offCents is set when the code took dollars off rather than whole nights. */
+  appliedCode: { code: string; freeNights: number; offCents?: number | null } | null;
   /** Money off from a promo code, already capped at the package total. */
   appliedPromo: { label: string; discountCents: number } | null;
 }
@@ -95,8 +96,14 @@ export function BookingSummary({
                   <span>{selection.appliedCode.code}</span>
                   <span>
                     &minus;
-                    {Math.min(selection.appliedCode.freeNights, selection.dates.length)} {unit}
-                    {Math.min(selection.appliedCode.freeNights, selection.dates.length) === 1 ? "" : "s"}
+                    {selection.appliedCode.offCents != null ? (
+                      formatMoney(selection.appliedCode.offCents)
+                    ) : (
+                      <>
+                        {Math.min(selection.appliedCode.freeNights, selection.dates.length)} {unit}
+                        {Math.min(selection.appliedCode.freeNights, selection.dates.length) === 1 ? "" : "s"}
+                      </>
+                    )}
                   </span>
                 </p>
               )}

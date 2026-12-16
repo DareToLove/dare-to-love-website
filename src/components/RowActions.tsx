@@ -2,6 +2,7 @@
 
 import {
   applyPromoToRegistration,
+  applyDropinCodeToRegistration,
   markPaid,
   cancelRegistration,
   checkCardPayment,
@@ -24,6 +25,7 @@ export function RowActions({
   deleted = false,
   refunded = false,
   amountCents,
+  canTakeDropinCode = false,
 }: {
   registrationId: string;
   status: string;
@@ -35,6 +37,8 @@ export function RowActions({
   deleted?: boolean;
   refunded?: boolean;
   amountCents?: number;
+  /** A drop-in booking with no drop-in code on it yet. */
+  canTakeDropinCode?: boolean;
 }) {
   if (deleted) return (
     <form action={recoverRegistration}>
@@ -79,6 +83,18 @@ export function RowActions({
             className="min-h-10 w-40 border-2 border-ink px-2 uppercase" />
           <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
             Apply code
+          </button>
+        </form>
+      )}
+      {status === "pending_payment" && canTakeDropinCode && (
+        // The same, for a birthday or free-night code: drop-in bookings only,
+        // and only one drop-in code per booking.
+        <form action={applyDropinCodeToRegistration} className="flex gap-1">
+          <input type="hidden" name="registrationId" value={registrationId} />
+          <input name="dropinCode" required placeholder="Drop-in code" aria-label="Drop-in code"
+            className="min-h-10 w-40 border-2 border-ink px-2 uppercase" />
+          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
+            Apply drop-in code
           </button>
         </form>
       )}

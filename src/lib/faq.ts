@@ -23,7 +23,7 @@ export const FAQS: FaqEntry[] = [
   {
     question: "I have never played pickleball. Am I going to be out of place?",
     answer:
-      "No. Sessions are grouped by skill level, and beginners are expected - most of our players started with us. Paddles are available to buy - say so when you register or ask for a lesson. Wear indoor court shoes and bring water.",
+      "No. Sessions are grouped by skill level, and beginners are expected - most of our players started with us. Paddles are available to buy from the club shop. Wear indoor court shoes and bring water.",
   },
   {
     question: "How do I pay?",

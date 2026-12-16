@@ -37,17 +37,29 @@ export const NOT_A_DINK_AND_DASH_NIGHT =
   "The Dink & Dash tournament is only on Dink & Dash nights. Please pick one of those dates.";
 
 /**
- * Whether a drop-in code may be spent on a package.
- *
- * A code is worth free nights at the package's own price, so an ordinary
- * free-night code spent on the tournament would be worth the tournament fee.
- * The tournament takes Dink & Dash vouchers only; those vouchers already refuse
- * any night that is not a Dink & Dash night.
+ * What the ordinary drop-in costs, used when a court has no ordinary drop-in
+ * package to read it from. Every court's is $10 (scripts/data/schedule-2026-27.ts).
  */
-export function codeFitsPackage(codeKind: string, pkg: PackageForNights): boolean {
-  if (pkg.dink_and_dash) return codeKind === "dink_and_dash";
-  return true;
-}
+export const ORDINARY_DROPIN_FALLBACK_CENTS = 1000;
 
-export const CODE_PACKAGE_MISMATCH =
-  "That code is for ordinary drop-in nights. The Dink & Dash tournament takes Dink & Dash vouchers only.";
+/**
+ * What one free night of a drop-in code is worth on a package, in cents, or
+ * null when it covers the whole night.
+ *
+ * - A Dink & Dash voucher covers a whole tournament night, and a whole ordinary
+ *   night too.
+ * - An ordinary code (birthday, new player, cancellation, ...) covers a whole
+ *   ordinary drop-in night. On the tournament it is worth one ordinary drop-in
+ *   night - $10 off - and the player pays the rest (client, 2026-12-16). It
+ *   used to make the tournament free, which was never what those codes were
+ *   for.
+ */
+export function codeNightValueCents(
+  codeKind: string,
+  pkg: PackageForNights,
+  ordinaryDropinCents: number | null
+): number | null {
+  if (pkg.kind === "dropin" && pkg.dink_and_dash && codeKind !== "dink_and_dash")
+    return ordinaryDropinCents ?? ORDINARY_DROPIN_FALLBACK_CENTS;
+  return null;
+}

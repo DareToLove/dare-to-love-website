@@ -208,9 +208,9 @@ export async function listDropinCodes(): Promise<CodeListRow[]> {
 /** The code applied to a registration, for the confirmation email. */
 export async function getRedemptionForRegistration(
   registrationId: string
-): Promise<{ code: string; nights_free: number } | null> {
-  return one<{ code: string; nights_free: number }>(
-    `SELECT c.code, r.nightsFree AS nights_free
+): Promise<{ code: string; kind: string; nights_free: number } | null> {
+  return one<{ code: string; kind: string; nights_free: number }>(
+    `SELECT c.code, c.kind, r.nightsFree AS nights_free
        FROM dtl_dropin_code_redemptions r
        JOIN dtl_dropin_codes c ON c.id = r.codeId
       WHERE r.registrationId = ?`,

@@ -179,7 +179,7 @@ export function CalendarEventButton({ event }: { event: CalendarEvent }) {
                             <span className="block text-sm">sub for {p.subFor}</span>
                           )}
                         </td>
-                        <td className="border border-ink p-2">{priceKindLabel(p.purchase)}{p.paddle && <span className="block font-bold">{p.paddle}</span>}</td>
+                        <td className="border border-ink p-2">{priceKindLabel(p.purchase, p.dinkAndDash)}{p.paddle && <span className="block font-bold">{p.paddle}</span>}</td>
                         <td className="border border-ink p-2">{p.skill}</td>
                         <td className="border border-ink p-2">
                           {p.status === "paid" ? "Paid" : `Pending (${p.method})`}

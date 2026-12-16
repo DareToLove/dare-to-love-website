@@ -2,6 +2,7 @@ import type { Registration } from "@/lib/db/types";
 import { formatPriceForMethod, formatSubtotalPlusHst, formatTotalWithHst } from "@/lib/tax";
 import { membershipOffer, type MembershipOffer } from "@/lib/pkl-membership";
 import { formatDateLong } from "@/lib/dates";
+import { formatCents } from "@/lib/money";
 import { esc } from "../html";
 import { wrap, sisterSite } from "../layout";
 import { onSisterSite, whatToBring } from "@/lib/programs";
@@ -92,13 +93,20 @@ const membershipBlock = (m: MembershipOffer) => {
 export interface RedeemedCode {
   code: string;
   nightsFree: number;
+  /**
+   * Set when the code took a dollar amount off rather than whole nights - an
+   * ordinary code on a Dink & Dash night is worth one ordinary drop-in.
+   */
+  offCents?: number | null;
 }
 
 const codeLine = (r: RedeemedCode | null) =>
   r
-    ? `<p>Code <strong>${esc(r.code)}</strong> applied: ${r.nightsFree} night${
-        r.nightsFree === 1 ? "" : "s"
-      } free.</p>`
+    ? r.offCents != null
+      ? `<p>Code <strong>${esc(r.code)}</strong> applied: ${esc(formatCents(r.offCents))} off.</p>`
+      : `<p>Code <strong>${esc(r.code)}</strong> applied: ${r.nightsFree} night${
+          r.nightsFree === 1 ? "" : "s"
+        } free.</p>`
     : "";
 
 /** One gift code a bundle purchase earned, for the buyer to hand out. */

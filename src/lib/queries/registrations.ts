@@ -33,11 +33,13 @@ import { loadCapacityRegs } from "@/lib/queries/capacity-db";
 import { heldByDate, releaseHold } from "@/lib/queries/holds";
 import { isPickleballSession, paddleForRegistration } from "@/lib/queries/paddles";
 import { isOfferedPaddleChoice, paddleNote, type PaddleChoice } from "@/lib/paddle";
-import { CODE_PACKAGE_MISMATCH, NOT_A_DINK_AND_DASH_NIGHT, codeFitsPackage, packageCoversNight } from "@/lib/dink-and-dash";
+import { NOT_A_DINK_AND_DASH_NIGHT, codeNightValueCents, packageCoversNight } from "@/lib/dink-and-dash";
+import { ordinaryDropinCents } from "@/lib/queries/dink-and-dash";
 import type {
   DropinCode,
   PaymentMethod,
   PriceOption,
+  PriceKind,
   Registration,
   RegistrationStatus,
 } from "@/lib/db/types";
@@ -244,6 +246,8 @@ export async function insertRegistration(
   // package is rejected rather than silently ignored.
   const typedCode = normalizeCode(input.dropinCode ?? "");
   let code: DropinCode | null = null;
+  // What each free night of the code is worth here; null = the whole night.
+  let freeNightValue: number | null = null;
   if (typedCode) {
     if (priceOption.kind !== "dropin")
       return { ok: false, error: "Codes only work on the drop-in package." };
@@ -258,8 +262,14 @@ export async function insertRegistration(
     );
     if (!resolved.ok) return resolved;
     code = resolved.code;
-    if (!codeFitsPackage(code.kind, { kind: priceOption.kind, dink_and_dash: priceOption.dink_and_dash }))
-      return { ok: false, error: CODE_PACKAGE_MISMATCH };
+    // An ordinary code on the tournament takes an ordinary night's price off
+    // rather than the whole tournament fee.
+    const ordinary = priceOption.dink_and_dash ? await ordinaryDropinCents(input.sessionId) : null;
+    freeNightValue = codeNightValueCents(
+      code.kind,
+      { kind: priceOption.kind, dink_and_dash: priceOption.dink_and_dash },
+      ordinary
+    );
   }
 
   let amountCents: number;
@@ -267,7 +277,8 @@ export async function insertRegistration(
     amountCents = computeAmountCents(
       priceOption,
       input.selectedDateIds.length,
-      code?.free_nights ?? 0
+      code?.free_nights ?? 0,
+      freeNightValue
     );
   } catch {
     return { ok: false, error: "Please pick at least one date for drop-in." };
@@ -609,6 +620,33 @@ export async function sessionSummaryFor(
   };
 }
 
+/**
+ * The code line for the confirmation email. An ordinary code on the Dink &
+ * Dash tournament took a dollar amount off, not a whole night, and the email
+ * says so - "1 night free" on a booking that still cost $15 reads as an error.
+ */
+async function describeRedemption(
+  registration: Registration,
+  redemption: { code: string; kind: string; nights_free: number },
+  nightCount: number
+): Promise<{ code: string; nightsFree: number; offCents: number | null }> {
+  const plain = { code: redemption.code, nightsFree: redemption.nights_free, offCents: null };
+  const po = await one<{ kind: PriceKind; amount_cents: number; dink_and_dash: number }>(
+    `SELECT kind, amountCents AS amount_cents, dinkAndDash AS dink_and_dash
+       FROM dtl_price_options WHERE id = ?`,
+    [registration.price_option_id]
+  );
+  if (!po || !po.dink_and_dash) return plain;
+  const value = codeNightValueCents(
+    redemption.kind,
+    { kind: po.kind, dink_and_dash: true },
+    await ordinaryDropinCents(registration.session_id)
+  );
+  if (value === null) return plain;
+  const nights = Math.min(Math.max(0, redemption.nights_free), nightCount);
+  return { ...plain, offCents: nights * Math.min(value, po.amount_cents) };
+}
+
 /** Fire the right emails for a registration in its current status. */
 export async function sendRegistrationEmails(
   registration: Registration,
@@ -618,9 +656,7 @@ export async function sendRegistrationEmails(
   if (!summary) return;
 
   const redemption = await getRedemptionForRegistration(registration.id);
-  const redeemed = redemption
-    ? { code: redemption.code, nightsFree: redemption.nights_free }
-    : null;
+  const redeemed = redemption ? await describeRedemption(registration, redemption, summary.nights?.length ?? redemption.nights_free) : null;
 
   if (registration.status === "paid") {
     // The codes this purchase earned, if any. Fetched here rather than passed

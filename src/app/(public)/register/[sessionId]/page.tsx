@@ -224,6 +224,13 @@ export default async function RegisterPage({
        FROM dtl_price_options WHERE sessionId = ?`,
     [sessionId]
   );
+  // What an ordinary drop-in code is worth on the tournament: one ordinary
+  // night (codeNightValueCents). Read from every row, on sale or not, the same
+  // way insertRegistration reads it, so the preview and the charge agree.
+  const ordinaryDropins = priceRows
+    .filter((p) => p.kind === "dropin" && !p.dink_and_dash)
+    .map((p) => Number(p.amount_cents));
+  const ordinaryDropinCents = ordinaryDropins.length ? Math.min(...ordinaryDropins) : null;
   const onSale = priceRows
     .filter((p) => isPriceOptionOnSale(p, today))
     // MySQL hands TINYINT(1) back as 0/1.
@@ -484,8 +491,8 @@ export default async function RegisterPage({
             people={people}
             pklDefaults={pklDefaults}
             savedDefaults={savedDefaults}
-            paddleQuestion={session.program_slug === "pickleball"}
             parentContact={asksParentContact(session.program_slug)}
+            ordinaryDropinCents={ordinaryDropinCents}
             whosPlaying={
               /* Under "Your booking", where somebody deciding whether to come
                  is already looking. A guest gets the same panel saying what is
