@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
                     DATE_FORMAT(r.dob, '%Y-%m-%d') AS dob,
                     r.ageBracket AS age_bracket, r.skillLevel AS skill_level,
                     r.city, r.region, r.country, r.postalCode AS postal_code,
-                    l.name AS location, po.label AS package, r.amountCents AS amount_cents,
+                    l.name AS location, COALESCE(r.packageLabel, po.label) AS package, r.amountCents AS amount_cents,
                     r.paymentMethod AS payment_method, r.status, r.etransferRef AS etransfer_ref,
                     r.createdAt AS created_at,
                     r.deletedAt AS deleted_at,

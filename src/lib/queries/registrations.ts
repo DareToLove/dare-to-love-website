@@ -436,14 +436,16 @@ export async function insertRegistration(
   try {
     const res = await exec(
       `INSERT INTO dtl_registrations
-         (confirmationToken, sessionId, priceOptionId, firstName, lastName, email, phone, dob, ageBracket,
+         (confirmationToken, sessionId, priceOptionId, packageLabel, firstName, lastName, email, phone, dob, ageBracket,
           skillLevel, amountCents, paymentMethod, status, etransferRef, heardAbout, city, region,
           country, waiverAcceptedAt)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         confirmationToken,
         input.sessionId,
         input.priceOptionId,
+        // The name as sold, so renaming the package later leaves this booking be.
+        priceOption.label,
         input.firstName.trim(),
         input.lastName.trim(),
         input.email.trim().toLowerCase(),
@@ -593,8 +595,11 @@ export async function sessionSummaryFor(
   );
   if (!s) return null;
   const po = await one<{ label: string }>(
-    `SELECT label FROM dtl_price_options WHERE id = ?`,
-    [registration.price_option_id]
+    `SELECT COALESCE(r.packageLabel, po.label) AS label
+       FROM dtl_registrations r
+       JOIN dtl_price_options po ON po.id = r.priceOptionId
+      WHERE r.id = ?`,
+    [registration.id]
   );
   // The nights a drop-in bought, so the email says which night they are
   // coming (Lillian, 2026-09-30: "I received notification but there is no

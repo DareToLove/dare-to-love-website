@@ -80,9 +80,10 @@ export function RowActions({
         <form action={applyPromoToRegistration} className="flex gap-1">
           <input type="hidden" name="registrationId" value={registrationId} />
           <input name="promoCode" required placeholder="Promo code" aria-label="Promo code"
-            className="min-h-10 w-40 border-2 border-ink px-2 uppercase" />
-          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
-            Apply code
+            className="min-h-10 w-40 border-2 border-ink px-2 text-sm uppercase" />
+          <button aria-label="Apply promo code"
+            className="min-h-10 px-3 border-2 border-ink font-bold whitespace-nowrap hover:bg-court">
+            Apply
           </button>
         </form>
       )}
@@ -92,9 +93,11 @@ export function RowActions({
         <form action={applyDropinCodeToRegistration} className="flex gap-1">
           <input type="hidden" name="registrationId" value={registrationId} />
           <input name="dropinCode" required placeholder="Drop-in code" aria-label="Drop-in code"
-            className="min-h-10 w-40 border-2 border-ink px-2 uppercase" />
-          <button className="min-h-10 px-3 border-2 border-ink font-bold hover:bg-court">
-            Apply drop-in code
+            className="min-h-10 w-40 border-2 border-ink px-2 text-sm uppercase" />
+          {/* One short word: a longer label wraps and stretches the whole row. */}
+          <button aria-label="Apply drop-in code"
+            className="min-h-10 px-3 border-2 border-ink font-bold whitespace-nowrap hover:bg-court">
+            Apply
           </button>
         </form>
       )}

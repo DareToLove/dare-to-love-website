@@ -195,7 +195,7 @@ export async function getMemberRegistrations(
 ): Promise<MemberRegistration[]> {
   return q<MemberRegistration>(
     `SELECT CAST(r.id AS CHAR) AS id, l.name AS location,
-            CONCAT(p.name, ' · ', po.label) AS package_label, po.kind,
+            CONCAT(p.name, ' · ', COALESCE(r.packageLabel, po.label)) AS package_label, po.kind,
             r.amountCents AS amount_cents, r.status, r.paymentMethod AS payment_method,
             r.etransferRef AS etransfer_ref, r.createdAt AS created_at,
             GROUP_CONCAT(DATE_FORMAT(d.playDate, '%Y-%m-%d') ORDER BY d.playDate) AS dates
@@ -207,7 +207,7 @@ export async function getMemberRegistrations(
        LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
        LEFT JOIN dtl_session_dates d ON d.id = rd.sessionDateId
       ${PERSON_WHERE}
-      GROUP BY r.id, l.name, p.name, po.label, po.kind
+      GROUP BY r.id, l.name, p.name, r.packageLabel, po.label, po.kind
       ORDER BY r.createdAt DESC`,
     [normalizeEmail(email), normalizeName(name)]
   );

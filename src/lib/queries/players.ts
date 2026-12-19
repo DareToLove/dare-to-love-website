@@ -80,7 +80,7 @@ export async function getBookingsForEmail(email: string): Promise<PlayerBooking[
     `SELECT CAST(r.id AS CHAR) AS id,
             CONCAT(r.firstName, ' ', r.lastName) AS name,
             l.name AS location, pr.name AS program,
-            po.label AS package_label, po.kind,
+            COALESCE(r.packageLabel, po.label) AS package_label, po.kind,
             r.amountCents AS amount_cents, r.status,
             r.paymentMethod AS payment_method,
             r.etransferRef AS etransfer_ref, r.createdAt AS created_at,
@@ -93,7 +93,7 @@ export async function getBookingsForEmail(email: string): Promise<PlayerBooking[
        LEFT JOIN dtl_registration_dates rd ON rd.registrationId = r.id
        LEFT JOIN dtl_session_dates d ON d.id = rd.sessionDateId
       WHERE r.email = ?
-      GROUP BY r.id, r.firstName, r.lastName, l.name, pr.name, po.label, po.kind
+      GROUP BY r.id, r.firstName, r.lastName, l.name, pr.name, r.packageLabel, po.label, po.kind
       ORDER BY r.createdAt DESC`,
     [normalizeEmail(email)]
   );

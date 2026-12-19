@@ -292,6 +292,16 @@ export async function updatePriceOption(formData: FormData) {
   const regularField = formData.get("regularDollars");
   const regular = regularCentsFrom(regularField);
   if (regular === "invalid") return;
+  // A new name is for new bookings only (Marie, 2026-12-18). Bookings store
+  // their package name when made; this catches any row written without one,
+  // before the old name is gone.
+  await exec(
+    `UPDATE dtl_registrations r
+       JOIN dtl_price_options po ON po.id = r.priceOptionId
+        SET r.packageLabel = po.label
+      WHERE r.priceOptionId = ? AND r.packageLabel IS NULL`,
+    [id]
+  );
   await exec(
     regularField === null
       ? `UPDATE dtl_price_options SET label = ?, amountCents = ?, saleStart = ?, saleEnd = ? WHERE id = ?`
